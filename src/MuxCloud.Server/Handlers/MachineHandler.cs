@@ -49,7 +49,7 @@ namespace MuxCloud.Server.Handlers
             EnrollRequest request = Api.ReadJson<EnrollRequest>(ctx, rc);
             EnrollResult result = await _Server.Machines.EnrollAsync(request, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 201, new EnrollResponse { MachineId = result.Machine.Id, MachineSecret = result.Secret, MachineName = result.Machine.Name }).ConfigureAwait(false);
-            if (!result.Reenrolled) await _Server.PublishMachineAsync(result.Machine.UserId, result.Machine.Id, "machine.updated").ConfigureAwait(false);
+            if (!result.Reenrolled) await _Server.Fanout.PublishMachineAsync(result.Machine.UserId, result.Machine.Id, "machine.updated").ConfigureAwait(false);
         }
 
         /// <summary>
@@ -123,7 +123,7 @@ namespace MuxCloud.Server.Handlers
             RenameRequest request = Api.ReadJson<RenameRequest>(ctx, rc);
             Machine machine = await _Server.Machines.RenameAsync(principal.User, Api.PathValue(ctx, _ItemPath, "id"), request.Name, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(machine, _Server.Registry.IsOnline(machine.Id))).ConfigureAwait(false);
-            await _Server.PublishMachineAsync(machine.UserId, machine.Id, "machine.updated").ConfigureAwait(false);
+            await _Server.Fanout.PublishMachineAsync(machine.UserId, machine.Id, "machine.updated").ConfigureAwait(false);
         }
 
         /// <summary>

@@ -1,12 +1,9 @@
 namespace MuxCloud.Server
 {
     using System;
-    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
-    using MuxCloud.Core.Models;
-    using MuxCloud.Core.Responses;
     using MuxCloud.Core.Security;
     using MuxCloud.Core.Services;
     using MuxCloud.Core.Services.Implementations;
@@ -121,6 +118,14 @@ namespace MuxCloud.Server
         public IBillingProvider Billing { get; set; } = new NullBillingProvider();
 
         /// <summary>
+        /// Machine, account, and entitlement event fan-out (available after <see cref="StartAsync"/>).
+        /// </summary>
+        public MachineEventFanout Fanout
+        {
+            get { return _Fanout ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
         /// Request history capture.
         /// </summary>
         public RequestHistoryService RequestHistory
@@ -191,6 +196,7 @@ namespace MuxCloud.Server
         private AuditService? _Audit = null;
         private RequestHistoryService? _RequestHistory = null;
         private DeviceService? _Devices = null;
+        private MachineEventFanout? _Fanout = null;
         private ExpoPushSender? _ExpoSender = null;
         private Webserver? _Webserver = null;
         private Task? _Maintenance = null;
@@ -244,14 +250,13 @@ namespace MuxCloud.Server
             _RequestHistory = new RequestHistoryService(_Database, Settings.RequestHistory, (string line) => LogError(line));
             _ExpoSender = new ExpoPushSender(Settings.Push);
             _Devices = new DeviceService(_Database, Settings.Push, _Entitlements, _ExpoSender) { Log = (string line) => LogError(line) };
-            _Machines.MachineRevoked += OnMachineRevoked;
-            _Accounts.UserDisconnected += OnUserDisconnected;
-            _Entitlements.Changed += OnEntitlementsChanged;
+            _Fanout = new MachineEventFanout(this);
             MuxCloudTelemetry.RegisterGauges(() => Registry.Count, () => Events.Count);
 
             _Webserver = BuildWebserver();
             _Webserver.Start(_Stopping.Token);
-            _Maintenance = Task.Run(() => MaintenanceAsync(_Stopping.Token), CancellationToken.None);
+            MaintenanceLoop maintenance = new MaintenanceLoop(_Database, _RequestHistory, (string line) => Log(line), (string line) => LogError(line));
+            _Maintenance = Task.Run(() => maintenance.RunAsync(_Stopping.Token), CancellationToken.None);
             Log("listening on " + BaseUrl + " (public " + Settings.Server.PublicUrl + ")" + (Dashboard.Available ? ", dashboard from " + Dashboard.Root : ", no dashboard at " + Dashboard.Root));
         }
 
@@ -278,53 +283,6 @@ namespace MuxCloud.Server
             catch (Exception e)
             {
                 LogError("stop failed: " + e.Message);
-            }
-        }
-
-        /// <summary>
-        /// Publish a machine event with its current state to the owner's event sockets.
-        /// </summary>
-        /// <param name="userId">Owner.</param>
-        /// <param name="machineId">Machine.</param>
-        /// <param name="type">machine.online, machine.offline, or machine.updated.</param>
-        /// <returns>Task.</returns>
-        public async Task PublishMachineAsync(string userId, string machineId, string type)
-        {
-            try
-            {
-                Machine? machine = await Database.Machines.ReadAsync(machineId, CancellationToken.None).ConfigureAwait(false);
-                if (machine == null) return;
-                Events.Publish(userId, new EventMessage { Type = type, Machine = DtoMapper.ToDto(machine, Registry.IsOnline(machineId)) });
-            }
-            catch (Exception e)
-            {
-                LogError("event publish failed for " + machineId + ": " + e.Message);
-            }
-        }
-
-        /// <summary>
-        /// Apply a machine.status push.
-        /// </summary>
-        /// <param name="machine">Machine.</param>
-        /// <param name="status">Status.</param>
-        /// <returns>Task.</returns>
-        public async Task HandleMachineStatusAsync(Machine machine, MachineStatusPayload status)
-        {
-            ArgumentNullException.ThrowIfNull(machine);
-            ArgumentNullException.ThrowIfNull(status);
-            try
-            {
-                await Database.Machines.UpdateStatusAsync(machine.Id, status.ActiveRuns, status.AwaitingApproval, status.RemoteToolApproval, status.MuxVersion, DateTime.UtcNow, CancellationToken.None).ConfigureAwait(false);
-                await PublishMachineAsync(machine.UserId, machine.Id, "machine.updated").ConfigureAwait(false);
-                if (DeviceService.IsNotifiable(status.Kind))
-                {
-                    Machine current = await Database.Machines.ReadAsync(machine.Id, CancellationToken.None).ConfigureAwait(false) ?? machine;
-                    await Devices.NotifyAsync(current, status, CancellationToken.None).ConfigureAwait(false);
-                }
-            }
-            catch (Exception e)
-            {
-                LogError("machine status failed for " + machine.Id + ": " + e.Message);
             }
         }
 
@@ -515,72 +473,6 @@ namespace MuxCloud.Server
             ctx.Response.Headers.Add("Access-Control-Allow-Origin", origin);
             ctx.Response.Headers.Add("Access-Control-Allow-Credentials", "true");
             ctx.Response.Headers.Add("Vary", "Origin");
-        }
-
-        private async Task MaintenanceAsync(CancellationToken token)
-        {
-            try
-            {
-                using (PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromHours(1)))
-                {
-                    do
-                    {
-                        try
-                        {
-                            int pruned = await RequestHistory.PruneAsync(token).ConfigureAwait(false);
-                            await Database.OneTimeTokens.DeleteExpiredAsync(DateTime.UtcNow.AddDays(-1), token).ConfigureAwait(false);
-                            if (pruned > 0) Log("pruned " + pruned + " request history entries");
-                        }
-                        catch (Exception e) when (!(e is OperationCanceledException))
-                        {
-                            LogError("maintenance failed: " + e.Message);
-                        }
-                    }
-                    while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false));
-                }
-            }
-            catch (OperationCanceledException)
-            {
-            }
-        }
-
-        private void OnMachineRevoked(object? sender, MachineRevokedEventArgs e)
-        {
-            _ = Task.Run(async () =>
-            {
-                MachineTunnel? tunnel = Registry.Get(e.MachineId);
-                if (tunnel != null) await tunnel.CloseAsync(TunnelCloseCodes.Revoked, e.Deleted ? "machine removed" : "machine revoked").ConfigureAwait(false);
-                if (e.Deleted) Events.Publish(e.UserId, new EventMessage { Type = "machine.removed", MachineId = e.MachineId });
-                else await PublishMachineAsync(e.UserId, e.MachineId, "machine.updated").ConfigureAwait(false);
-            });
-        }
-
-        private void OnUserDisconnected(object? sender, User user)
-        {
-            _ = Task.Run(async () =>
-            {
-                List<MachineTunnel> tunnels = Registry.ForUser(user.Id);
-                foreach (MachineTunnel tunnel in tunnels) await tunnel.CloseAsync(TunnelCloseCodes.Revoked, "account disabled").ConfigureAwait(false);
-                await Events.DisconnectUserAsync(user.Id).ConfigureAwait(false);
-            });
-        }
-
-        private void OnEntitlementsChanged(object? sender, string accountId)
-        {
-            _ = Task.Run(async () =>
-            {
-                try
-                {
-                    Account? account = await Database.Accounts.ReadAsync(accountId, CancellationToken.None).ConfigureAwait(false);
-                    if (account == null) return;
-                    EffectiveEntitlements entitlements = await Entitlements.GetAsync(accountId, CancellationToken.None).ConfigureAwait(false);
-                    Events.Publish(account.OwnerUserId, new EventMessage { Type = "subscription.updated", Entitlements = entitlements });
-                }
-                catch (Exception ex)
-                {
-                    LogError("entitlement event failed for " + accountId + ": " + ex.Message);
-                }
-            });
         }
 
         #endregion

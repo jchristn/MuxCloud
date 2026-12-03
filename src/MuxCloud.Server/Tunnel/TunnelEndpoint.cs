@@ -156,7 +156,7 @@ namespace MuxCloud.Server.Tunnel
 
             MuxCloudTelemetry.Handshake("success");
             _Server.Log("tunnel up " + machine.Id + " (" + machine.Name + ") connection " + record.Id + " from " + ip);
-            await _Server.PublishMachineAsync(machine.UserId, machine.Id, "machine.online").ConfigureAwait(false);
+            await _Server.Fanout.PublishMachineAsync(machine.UserId, machine.Id, "machine.online").ConfigureAwait(false);
             using (CancellationTokenSource heartbeat = CancellationTokenSource.CreateLinkedTokenSource(token, tunnel.Lifetime))
             {
                 Task beat = Task.Run(() => HeartbeatAsync(tunnel, heartbeat.Token), CancellationToken.None);
@@ -284,7 +284,7 @@ namespace MuxCloud.Server.Tunnel
 
                     break;
                 case TunnelMessageTypes.MachineStatus:
-                    if (envelope.MachineStatus != null) _ = Task.Run(() => _Server.HandleMachineStatusAsync(machine, envelope.MachineStatus));
+                    if (envelope.MachineStatus != null) _ = Task.Run(() => _Server.Fanout.HandleMachineStatusAsync(machine, envelope.MachineStatus));
                     break;
                 default:
                     break;
@@ -338,7 +338,7 @@ namespace MuxCloud.Server.Tunnel
             }
 
             _Server.Log("tunnel down " + machine.Id + " connection " + tunnel.Connection.Id + " code " + tunnel.Connection.CloseCode + (offline ? String.Empty : " (replaced)"));
-            if (offline) await _Server.PublishMachineAsync(machine.UserId, machine.Id, "machine.offline").ConfigureAwait(false);
+            if (offline) await _Server.Fanout.PublishMachineAsync(machine.UserId, machine.Id, "machine.offline").ConfigureAwait(false);
         }
 
         private static async Task CloseAsync(WebSocketSession session, int code, string reason)
