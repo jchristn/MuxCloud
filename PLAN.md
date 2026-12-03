@@ -1,6 +1,6 @@
 # Mux Cloud Plan
 
-Status: approved direction, decisions recorded in section 9 (2026-11-17). Implementation has not started.
+Status: 2.0.0 shipped from this plan (decisions in section 9, 2026-11-17). Mux 3.0.0, the next release of both products, is planned in [ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md) and built on `feature/v3.0.0` in both repositories; its decisions are recorded in section 9.1. Where the two documents disagree about 3.0.0, ENDPOINT_SYNC_PLAN.md wins.
 
 Production runs at `https://app.usemux.ai` (one environment, no staging). The marketing site at `https://usemux.ai` (`~/Websites/usemux.ai`) gains Log in and Sign up links to the app. Email goes out through Mailgun from `hello@latticetech.ai`. The operator is Lattice AI, LLC.
 
@@ -29,10 +29,10 @@ Reference patterns: Armada Proxy (`~/Code/Armada`, tunnel and relay), Xeno (`~/C
             v                                v
   +------------------------------------------------------------+
   |                     MuxCloud.Server                         |
-  |  /v1.0/api/*        accounts, machines, billing, auth       |
-  |  /v1.0/events       per-user live events (machine online)   |
+  |  /v3.0/api/*        accounts, machines, billing, auth       |
+  |  /v3.0/events       per-user live events (machine online)   |
   |  /m/{machineId}/*   relay to a machine (REST, SSE, WS)      |
-  |  /v1.0/tunnel       machine tunnel endpoint                 |
+  |  /v3.0/tunnel       machine tunnel endpoint                 |
   |  ConnectionRegistry (in memory)   Database (Postgres, etc)  |
   +------------------------------------------------------------+
             ^  one persistent outbound WSS per machine
@@ -109,7 +109,7 @@ Correlation uses cloud-generated `streamId` and `channelId` values. The cloud ke
 
 ### 2.3 Handshake and machine credentials
 
-1. **Enrollment** (once per machine, over HTTPS). The user enters email and password in any mux surface. Mux calls `POST /v1.0/api/machines/enroll` with those credentials plus `machineName`, `hostname`, `os`, `muxVersion`, and a stable `fingerprint` (SHA-256 of machine name and config directory, like Armada). The cloud verifies the password, checks the `machines.max` entitlement, and returns `machineId` and a one-time-shown `machineSecret` (`mcs_` plus 48 high-entropy characters). Mux stores those in `settings.json` under `cloud`. **The password is never stored on the machine.** Re-enrolling the same fingerprint for the same user reuses the machine record and rotates the secret.
+1. **Enrollment** (once per machine, over HTTPS). The user enters email and password in any mux surface. Mux calls `POST /v3.0/api/machines/enroll` with those credentials plus `machineName`, `hostname`, `os`, `muxVersion`, and a stable `fingerprint` (SHA-256 of machine name and config directory, like Armada). The cloud verifies the password, checks the `machines.max` entitlement, and returns `machineId` and a one-time-shown `machineSecret` (`mcs_` plus 48 high-entropy characters). Mux stores those in `settings.json` under `cloud`. **The password is never stored on the machine.** Re-enrolling the same fingerprint for the same user reuses the machine record and rotates the secret.
 2. **Handshake** (every connection). The first frame is `tunnel.hello` with `proof = hex(HMAC-SHA256(machineSecret, "mux-tunnel:" + machineId + ":" + timestampUtc + ":" + nonce))`. The cloud stores the secret AES-256-GCM encrypted (an HMAC proof needs the secret itself, so a one-way verifier cannot work), with a key derived from the signing key, and only its last four characters in clear. It checks the timestamp is within plus or minus 120 seconds, rejects replayed nonces for 5 minutes, and compares in constant time. A failed handshake counts toward a per-IP and per-machine lockout.
 3. **Revocation.** Deleting a machine or revoking its credential in the dashboard closes the live tunnel with `4403 revoked`. The machine stops reconnecting and shows "Disconnected from Mux Cloud: credential revoked" with a prompt to sign in again.
 
@@ -143,12 +143,12 @@ Version 1 runs one `MuxCloud.Server` node. A machine's tunnel terminates on that
 Interactive login is email and password. It returns an opaque access token (60 minutes, AES-256 with a random IV per AUTHENTICATION.md) backed by an `authsessions` row, plus a rotating refresh token (30 days, stored hashed) for mobile.
 
 - **Browser:** the access token lives in an `HttpOnly; Secure; SameSite=Strict` cookie, not localStorage, because the relayed mux dashboard is same-origin HTML the cloud does not author. The cookie also travels on WebSocket upgrades, which solves the "browsers cannot set upgrade headers" gap. State-changing relay requests and WS upgrades must carry an `Origin` that matches the cloud origin.
-- **Mobile:** `Authorization: Bearer` for REST. For WebSockets, a single-use ticket from `POST /v1.0/api/ws-tickets` (30-second lifetime) passed as `?ticket=`. Tokens live in `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), with optional biometric unlock, following Armada.Mobile.
+- **Mobile:** `Authorization: Bearer` for REST. For WebSockets, a single-use ticket from `POST /v3.0/api/ws-tickets` (30-second lifetime) passed as `?ticket=`. Tokens live in `expo-secure-store` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), with optional biometric unlock, following Armada.Mobile.
 
 Signup, verification, and reset follow Xeno's onboarding flow:
-- `POST /v1.0/api/auth/signup` creates the user inactive and emails a verification link.
-- `POST /v1.0/api/auth/verify` activates the user.
-- `POST /v1.0/api/auth/password/forgot` and `/reset` handle password reset.
+- `POST /v3.0/api/auth/signup` creates the user inactive and emails a verification link.
+- `POST /v3.0/api/auth/verify` activates the user.
+- `POST /v3.0/api/auth/password/forgot` and `/reset` handle password reset.
 - Auth routes are rate limited per IP and per email, with lockout.
 - An optional captcha follows Xeno's `Onboarding.Captcha` pattern.
 
@@ -159,14 +159,14 @@ Everything under `/m/{machineId}/` is relayed after the prefix is stripped:
 | Cloud path | Machine path |
 | --- | --- |
 | `GET /m/{machineId}/dashboard` | `GET /dashboard` (rendered with base path, no API key) |
-| `ANY /m/{machineId}/v1.0/api/*` | `ANY /v1.0/api/*` (SSE streams through) |
-| `WS /m/{machineId}/v1.0/ws` | `WS /v1.0/ws` |
+| `ANY /m/{machineId}/v3.0/api/*` | `ANY /v3.0/api/*` (SSE streams through) |
+| `WS /m/{machineId}/v3.0/ws` | `WS /v3.0/ws` |
 
 Each relay request authenticates the cloud user, loads the machine by `(tenantId, machineId)` (returning 404 for another tenant's machine), checks the `web.access` or `mobile.access` entitlement, and checks that the machine is online (503 `machine_offline` if not). The cloud's request-history capture **excludes relay routes**, so no conversation content lands in the cloud database. Only method, path template, status, duration, and byte counts are recorded for relay traffic.
 
 ### 3.3 Live account events
 
-`WS /v1.0/events` gives each signed-in client a per-user stream: `machine.online`, `machine.offline`, `machine.updated` (name, version, active runs), `machine.removed`, `subscription.updated`. The machine list on web and mobile updates without polling. Its structure is documented in `WEBSOCKETS_API.md` alongside the tunnel.
+`WS /v3.0/events` gives each signed-in client a per-user stream: `machine.online`, `machine.offline`, `machine.updated` (name, version, active runs), `machine.removed`, `subscription.updated`. The machine list on web and mobile updates without polling. Its structure is documented in `WEBSOCKETS_API.md` alongside the tunnel.
 
 ---
 
@@ -217,7 +217,7 @@ Conventions, taken from the requirements and from what worked in Xeno and Armada
 - **Request pipeline:** an `ExecuteRouteAsync` wrapper maps exceptions to status codes and to the `{ "error": "<Code>", "message": "..." }` body. Authorization uses `RequestContext` and `RequirePermissionAsync`, as in Xeno.
 - **Database:** hand-written SQL per engine. All four engines (`Sqlite`, `Postgresql`, `Mysql`, `SqlServer`). Ordered `SchemaMigration` with a `schema_migrations` table. SQLite is the dev default and Postgres runs in production.
 - **IDs:** PrettyId k-sortable, with prefixes in `Constants.cs`: `ten_`, `usr_`, `crd_`, `ses_`, `acct_`, `mch_`, `mcn_`, `pln_`, `pfe_`, `sub_`, `eno_`, `evf_` (email verification), `pwr_` (password reset), `aud_`, `req_`, `str_` (stream), `chn_` (channel).
-- **Routes:** a single versioned tree. `/v1.0/api/...` for REST, matching Mux. No duplicate `/api/v1` tree.
+- **Routes:** a single versioned tree. `/v3.0/api/...` for REST, matching Mux. No duplicate `/api/v1` tree.
 - **Settings:** settings file `muxcloud.json` with `MUXCLOUD_*` env overrides. Logging via SyslogLogging. Telemetry via Watson 7.1+ built-ins plus a `muxcloud_*` Meter and ActivitySource.
 - **Tests:** Touchstone, with one shared suite run by `Test.Automated`, `Test.Xunit3`, and `Test.Nunit`. The provider matrix runs in CI against MySQL 8.4, Postgres 16, and SQL Server 2022. AOT is recorded as "Not supported" initially, with the reason in the README.
 - **Docker:** `.yaml` files, curl healthchecks against `127.0.0.1` at `interval: 5s` and `retries: 2`, `depends_on` with `service_healthy`, and `update.bat` / `update.sh` plus a factory reset.
@@ -241,15 +241,15 @@ Live online state comes from the `ConnectionRegistry` in memory. `lastSeenUtc` i
 
 | Area | Routes |
 | --- | --- |
-| Health | `GET /v1.0/api/health` |
-| Auth | `POST /v1.0/api/auth/signup`, `/verify`, `/verify/resend`, `/login`, `/refresh`, `/logout`, `/password/forgot`, `/password/reset`, `GET /v1.0/api/auth/me` |
-| Account | `GET` and `PUT /v1.0/api/account` (profile), `POST /v1.0/api/account/password`, `GET` and `DELETE /v1.0/api/account/sessions[/{id}]`, `DELETE /v1.0/api/account` |
-| Machines | `POST /v1.0/api/machines/enroll`, `GET /v1.0/api/machines` (filter: `online`, `name`), `GET`, `PUT` (rename), and `DELETE /v1.0/api/machines/{id}`, `POST /v1.0/api/machines/{id}/revoke`, `GET /v1.0/api/machines/{id}/connections` |
-| Billing | `GET /v1.0/api/billing/plans`, `GET /v1.0/api/billing/subscription`, `GET /v1.0/api/billing/entitlements`, and later `POST /checkout`, `POST /portal`, `POST /webhooks/{provider}` |
-| Tickets | `POST /v1.0/api/ws-tickets` |
+| Health | `GET /v3.0/api/health` |
+| Auth | `POST /v3.0/api/auth/signup`, `/verify`, `/verify/resend`, `/login`, `/refresh`, `/logout`, `/password/forgot`, `/password/reset`, `GET /v3.0/api/auth/me` |
+| Account | `GET` and `PUT /v3.0/api/account` (profile), `POST /v3.0/api/account/password`, `GET` and `DELETE /v3.0/api/account/sessions[/{id}]`, `DELETE /v3.0/api/account` |
+| Machines | `POST /v3.0/api/machines/enroll`, `GET /v3.0/api/machines` (filter: `online`, `name`), `GET`, `PUT` (rename), and `DELETE /v3.0/api/machines/{id}`, `POST /v3.0/api/machines/{id}/revoke`, `GET /v3.0/api/machines/{id}/connections` |
+| Billing | `GET /v3.0/api/billing/plans`, `GET /v3.0/api/billing/subscription`, `GET /v3.0/api/billing/entitlements`, and later `POST /checkout`, `POST /portal`, `POST /webhooks/{provider}` |
+| Tickets | `POST /v3.0/api/ws-tickets` |
 | Admin | Users, accounts, plans, overrides, audit, request history, settings (system admin only) |
 | Relay | `/m/{machineId}/...` (section 3.2) |
-| WebSocket | `/v1.0/tunnel`, `/v1.0/events` (WEBSOCKETS_API.md) |
+| WebSocket | `/v3.0/tunnel`, `/v3.0/events` (WEBSOCKETS_API.md) |
 
 ### 5.3 Cloud dashboard pages
 
@@ -271,7 +271,7 @@ Expo plus React Native plus expo-router, structured after Armada.Mobile:
 
 - **Screens:** sign in, sign up, machines (tab), machine detail with conversations, conversation, new conversation, approvals inbox, account, settings.
 - **Shared code:** `sharing.config.js` and Metro aliases reuse the dashboard's `api/`, `types/`, and `i18n/` modules. A `parity.json` maps every relevant machine and conversation feature to a mobile screen.
-- **Conversation transport:** `POST /m/{id}/v1.0/api/chat/stream` (SSE through the relay) to send and stream, and `WS /m/{id}/v1.0/ws` subscribed by session to watch runs started elsewhere.
+- **Conversation transport:** `POST /m/{id}/v3.0/api/chat/stream` (SSE through the relay) to send and stream, and `WS /m/{id}/v3.0/ws` subscribed by session to watch runs started elsewhere.
 - **Push notifications** (Expo Push) for "tool approval waiting" and "run finished" on machines the user is watching. The machine emits these as `machine.status` events and the cloud fans them out. Payloads carry no conversation content.
 - **Layouts** for phones and tablets: split view on tablets, with the machine and conversation list beside the conversation.
 
@@ -314,9 +314,9 @@ The engineering review of Mux found several gaps the cloud depends on. They are 
 
 1. **Approval requests are missing from the WebSocket.** Today an approval prompt only goes out on the SSE response of `/chat/stream`. A WebSocket subscriber sees `tool_call_proposed` and nothing else, while `docs/REST_API.md` claims an `approval_required` event exists. Fix: emit an `approval_requested` frame into the `RunHandle` ring (so `subscribe` replays it), and an `approval_resolved` frame. Make the WS `approve` action honor `runId` rather than "most recently attached run".
 2. **The always-on hub is read-only.** `Mux.Agent` and Desktop's embedded server host `MuxServer` with `allowInteractiveTools: false`, so any tool that would prompt is denied. When the machine is connected to the cloud and `cloud.allowRemoteToolApproval` is true (the default), the hub hosts with interactive approvals on, so writes prompt the remote user instead of failing.
-3. **The dashboard HTML embeds the local API key** (`var API_KEY="__MUX_API_KEY__"`) and uses absolute `/v1.0/...` paths. Fix: add a `__MUX_BASE_PATH__` placeholder and a `BASE` variable. Prefix inside the single `api()` helper, the one direct `fetch("/v1.0/api/chat/stream")`, and the three WebSocket URL builders (factored into one `wsUrl()`). When the request carries `X-Mux-Relay: cloud`, render an empty API key and use `X-Mux-Base-Path`. That is roughly six edits in `DashboardTemplate.cs` plus `DashboardPage.Render`.
+3. **The dashboard HTML embeds the local API key** (`var API_KEY="__MUX_API_KEY__"`) and uses absolute `/v3.0/...` paths. Fix: add a `__MUX_BASE_PATH__` placeholder and a `BASE` variable. Prefix inside the single `api()` helper, the one direct `fetch("/v3.0/api/chat/stream")`, and the three WebSocket URL builders (factored into one `wsUrl()`). When the request carries `X-Mux-Relay: cloud`, render an empty API key and use `X-Mux-Base-Path`. That is roughly six edits in `DashboardTemplate.cs` plus `DashboardPage.Render`.
 4. **New conversations have no working-directory choice.** The dashboard never sends `WorkingDirectory`, so web chats run in the hub process's current directory. Fix:
-   - Add `GET /v1.0/api/workspaces`, returning the working directories of recent sessions (most recent first) plus the user's home directory, as suggestions. Any existing directory is accepted.
+   - Add `GET /v3.0/api/workspaces`, returning the working directories of recent sessions (most recent first) plus the user's home directory, as suggestions. Any existing directory is accepted.
    - Expose `WorkingDirectory` on `SessionSummary` and `SessionDetailDto`.
    - Add a directory picker to the dashboard's new-chat flow, which the mobile app and VS Code can share.
 5. **Settings persistence.** `LoadSettings` rewrites `settings.json` on every load. The new `cloud` block must be copied in `NormalizeSettingsForPersistence` or it is silently deleted, and it needs a test in the settings suites.
@@ -344,7 +344,7 @@ Then the feature itself:
    - Tray agent: a menu item showing state and offering Connect or Disconnect.
    - Every surface shows the same states: Disabled, Connecting, Connected, Reconnecting (with the reason), Signed out, Revoked.
 10. **Docs:**
-    - New `WEBSOCKETS_API.md` at the Mux repo root, documenting `/v1.0/ws` fully: connect, auth, every `eventType`, every client `action`, replay semantics, approval frames. Today that material is a short section of `docs/REST_API.md`.
+    - New `WEBSOCKETS_API.md` at the Mux repo root, documenting `/v3.0/ws` fully: connect, auth, every `eventType`, every client `action`, replay semantics, approval frames. Today that material is a short section of `docs/REST_API.md`.
     - A "Mux Cloud tunnel (client side)" section in `WEBSOCKETS_API.md` that links to this repo's protocol reference.
     - Updates to `docs/REST_API.md` (workspaces, session working directory, relay headers), `docs/CONFIG.md` (the `cloud` block), `README.md`, and `CHANGELOG.md`.
 11. **Tests:**
@@ -404,7 +404,7 @@ Phases 1 and 2 can run in parallel once phase 0 fixes the protocol contracts.
 
 Resolved with you on 2026-11-17:
 
-1. **Identity model.** Each signup gets a personal tenant and account. Email is unique across the whole service, and login is email and password only, with no tenant ID. Team sharing of machines comes later as tenant membership. This is a recorded departure from AUTHENTICATION.md, which makes email unique per tenant and uses `x-tenant-guid` at login.
+1. **Identity model.** Each signup gets a personal tenant and account. Email is unique across the whole service, and login is email and password only, with no tenant ID. This is a recorded departure from AUTHENTICATION.md, which makes email unique per tenant and uses `x-tenant-guid` at login. **Updated for 3.0.0 (D13, D24):** users stay global identities with service-wide unique email, and tenancy becomes real. A user can belong to several tenants through memberships with roles, picks a tenant after signing in (automatically when there is only one), and every session and token is bound to exactly one tenant. Switching tenants issues a new session. Machines belong to a tenant. The departure from AUTHENTICATION.md is now limited to global email uniqueness and selecting the tenant after login instead of at it.
 2. **Password hashing.** PBKDF2-SHA256, 600,000 iterations, per-user salt, with `passwordAlgorithm` stored so the cost can be raised later. This is a recorded departure from the plain SHA-256 in AUTHENTICATION.md.
 3. **Remote tool approval.** On by default when a machine is connected. The owner disables it with `cloud.allowRemoteToolApproval: false`.
 4. **Working directories.** Remote users may start conversations in any existing directory. Recent session directories are offered as suggestions.
@@ -412,13 +412,51 @@ Resolved with you on 2026-11-17:
 
 Defaults I will use unless you say otherwise:
 
-6. **Protocol package location.** `MuxCloud.Protocol` lives here and is published to NuGet, and Mux consumes the package. For local development, an MSBuild property switches Mux to a `ProjectReference` at `../MuxCloud`.
+6. **Protocol package location.** `MuxCloud.Protocol` lives here and is published to NuGet, and Mux consumes the package. For local development, an MSBuild property switches Mux to a `ProjectReference` at `../MuxCloud`. On `feature/v3.0.0` the switch is back in Mux (`MuxCloudRoot` in `src/Directory.Build.props`) because 3.0.0 is unpublished: Mux builds against a MuxCloud checkout when one is present, and CI provides it.
 7. **Hosting.** `https://app.usemux.ai` serves the dashboard, REST API, relay, tunnel, and events on one origin. There is no staging environment. It runs on a single node for version 1, with Postgres in production, behind a TLS-terminating reverse proxy that supports WebSocket upgrades. Still open, needed before deployment but not before building: the hosting provider.
 8. **Email.** Mailgun through SendWithMailgun from `no-reply@usemux.ai` (sending domain `mg.usemux.ai`), as in Xeno and BjjWithJoel. The File provider is used for development.
-9. **MFA.** TOTP comes after version 1.
+9. **MFA.** TOTP comes after version 1. In 3.0.0, TOTP with recovery codes is opt-in per account (P3.9).
 10. **Mux version.** The branch name suggests 2.0.0. Per VERSIONING.md I will not change Mux's version number until you explicitly ask.
 11. **Cross-machine conversation view** on the web dashboard. In version 1. It costs one fan-out per online machine.
 12. **Parity.** Full parity with no exceptions. Remote users can do everything a local user can, including editing the machine's `cloud` block.
 13. **Domain.** `app.usemux.ai` for the app. `usemux.ai` stays the marketing site and links to the app.
-14. **Git.** Commit and push at each milestone: MuxCloud on `main`, Mux on `feature/v2.0.0`.
+14. **Git.** For 2.0.0: MuxCloud on `main`, Mux on `feature/v2.0.0`. For 3.0.0: all work on `feature/v3.0.0` in both repositories, committed and pushed at each green milestone, and nothing reaches `main` until the owner approves the merge.
 15. **Legal.** Terms and privacy for Lattice AI, LLC, drafted from the BjjWithJoel legal pages, with placeholders for you to fill in.
+
+### 9.1 Mux 3.0.0 decisions (2026-12-03)
+
+The full text, with reasons, is in [ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md) section 1. Owner decisions:
+
+- **D1.** One release, 3.0.0, across every artifact of both products, on `feature/v3.0.0` in both repositories.
+- **D2.** Scope: full compliance with `~/Code/Agents/requirements`, two manageability passes, and endpoint sync.
+- **D3.** Endpoint secrets are end-to-end encrypted. The cloud stores ciphertext only.
+- **D4.** Sync opt-in is per machine and all or nothing, with a per-endpoint "This machine only" exclude. Off by default.
+- **D5.** Conflicts merge by field. The change the cloud ordered last wins, the losing value goes to the changelog, and the user can restore it in one click.
+- **D6.** The cloud dashboard and mobile app can edit the synced set directly, even with every machine offline.
+- **D7.** The whole-endpoints-list route survives only as a download of `endpoints.json`. Every write is per endpoint.
+- **D8.** Mux's local web dashboard is rewritten in React, sharing what fits with this dashboard.
+- **D9.** 3.0 clients require Mux 3.0 machines, and 3.0 machines require a 3.0 cloud.
+- **D10.** Every user-visible string on every surface goes through i18n, including the TUI and CLI. Machine-readable output stays untranslated.
+- **D11.** Mux's local server gets the parts of AUTHENTICATION.md that fit a single-user server. Mux Cloud gets the full model: multi-tenancy, RBAC, API key credentials, and TOTP MFA.
+- **D24.** Mux Cloud is multi-tenant: tenants have members with roles, machines belong to a tenant, and one user can belong to several tenants.
+- **D25.** API paths track the product major version: Mux `/v3.0/api` and `/v3.0/ws`; Mux Cloud `/v3.0/api`, `/v3.0/events`, and `/v3.0/tunnel`. The relay prefix `/m/{machineId}` is unchanged.
+- **D26.** Tunnel protocol version 3. A 2.x machine's tunnel is closed with 4426 and a message to update mux.
+- **D27.** No 2.x releases. Every `/v1.0/*` request to a 3.0 component returns `426 ClientUpgradeRequired` in the 2.x error shape.
+- **D28.** Benchmarks are built in 3.0.0 but do not block the release.
+- **D29.** Endpoint export masks secrets by default; a separate audited route exports them unmasked.
+
+Defaults adopted unless the owner overrides them:
+
+- **D12.** No `/v1.0` compatibility adapters; 2.x error shapes are used only for the `426` answer.
+- **D13.** Global user identity with tenant memberships and tenant-bound sessions (decision 1 above).
+- **D14.** Recorded departures: the source-generated `TunnelJsonContext` partial class, Vite 8, the dashboard folder naming, `/v3.0/api/auth/*` token endpoints, the dashboard served from the server image, and no `active` or `last_update_utc` columns on append-only logs.
+- **D15.** Sync opt-in is carried by the `endpoints.sync` tunnel capability.
+- **D16.** All endpoint field values are encrypted, not just secrets.
+- **D17.** `AutoApproveTools`, `ToolAutoApproveSeconds`, `MaxAgentIterations`, and `IsDefault` never sync.
+- **D18.** No passphrase crosses the network; machines receive the sync key wrapped to their own public key.
+- **D19.** The cloud orders sync operations with a per-space sequence; wall clocks never decide anything.
+- **D20.** Source size budget: over 500 lines warns, over 800 fails unless baselined, and baselined files cannot grow.
+- **D21.** `GET /v3.0/api/endpoints/export` masks secrets; `POST /v3.0/api/endpoints/export/unmasked` returns them, audited, `no-store`, never captured, and rate limited. A recorded departure from AUTHENTICATION.md at the owner's request.
+- **D22.** One TypeScript client for the Mux API, shared by the Mux dashboard, VS Code, this dashboard, and the mobile app.
+- **D23.** Sync is not gated on a billing plan feature.
+- **D30.** One sync space per user per tenant.

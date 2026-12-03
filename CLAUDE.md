@@ -1,8 +1,9 @@
 # Mux Cloud: agent instructions
 
 Mux Cloud is the hosted relay that lets a developer use the mux agents on their own machines from a browser or
-phone. Read `PLAN.md` first: it holds the architecture and every decision made with the owner. The tunnel protocol
-reference is `WEBSOCKETS_API.md`; the REST reference is `REST_API.md`.
+phone. Read `PLAN.md` first: it holds the architecture and every decision made with the owner. Mux 3.0.0, the current
+work, is planned in `ENDPOINT_SYNC_PLAN.md` beside it (section 0 is written for the executing agent; the analysis behind
+it is in `docs/v3/`). The tunnel protocol reference is `WEBSOCKETS_API.md`; the REST reference is `REST_API.md`.
 
 ## Rules that are easy to miss
 
@@ -14,8 +15,12 @@ reference is `WEBSOCKETS_API.md`; the REST reference is `REST_API.md`.
 - **Versions.** Never change a version number unless the owner explicitly asks (`~/Code/Agents/requirements/VERSIONING.md`).
   0.x releases are alpha.
 - **No em-dashes anywhere**: code, comments, docs, Postman descriptions, commit messages.
-- **Git.** Commit and push at each green milestone: MuxCloud on `main`. Mux changes go only on the Mux branch
-  `feature/v2.0.0`, never Mux `main`, until validated end to end.
+- **Git.** All work goes on `feature/v3.0.0` in both repositories (MuxCloud and Mux) until the owner approves the
+  merge. Commit and push at each green milestone. Never commit to, merge to, or push `main`, and never force-push.
+- **Publishing and production.** Publish nothing (NuGet, Docker Hub, VS Code Marketplace, app stores, GitHub releases)
+  and touch nothing in production (`app.usemux.ai`) without the owner's explicit go-ahead.
+- **Cross-repository build.** Mux builds against this checkout's `MuxCloud.Protocol` (Mux's `MuxCloudRoot`, default
+  `../MuxCloud`) until 3.0.0 is published, so keep both repositories on `feature/v3.0.0` side by side.
 - **Loopback** is `127.0.0.1`, never `localhost`, in binds, clients, tests, SDKs, and health probes.
 
 ## Code style (strict)
@@ -39,6 +44,7 @@ dotnet build src/MuxCloud.sln
 dotnet run --project src/Test.Automated --framework net10.0
 dotnet test src/Test.Xunit3
 dotnet test src/Test.Nunit
+scripts/check-source.sh
 ```
 
 All suites live in `src/Test.Shared` and are listed in `MuxCloudSuites.All`. Suite and case identifiers use letters,
