@@ -70,7 +70,7 @@ The file name predates the wider scope; the owner asked for `ENDPOINT_SYNC_PLAN.
 | --- | --- |
 | Mux | `dotnet build src/Mux.sln` (zero warnings) |
 | Mux | `dotnet run --project src/Test.Automated/Test.Automated.csproj --framework net8.0` and `--framework net10.0` |
-| Mux | `dotnet test src/Test.Xunit/Test.Xunit.csproj`, `dotnet test src/Test.Nunit/Test.Nunit.csproj` (Test.Xunit becomes Test.Xunit3 in P5.3) |
+| Mux | `dotnet test src/Test.Xunit3/Test.Xunit3.csproj`, `dotnet test src/Test.Nunit/Test.Nunit.csproj` (Test.Xunit became Test.Xunit3 in P5.3) |
 | Mux | VS Code extension: `npm ci && npm test` in `src/Mux.VSCode`; dashboard (after P4.1): `npm ci && npm test && npm run test:e2e` in `dashboard/` |
 | MuxCloud | `dotnet build src/MuxCloud.sln` |
 | MuxCloud | `dotnet run --project src/Test.Automated --framework net10.0`, `dotnet test src/Test.Xunit3`, `dotnet test src/Test.Nunit` |
@@ -278,6 +278,13 @@ Relayed requests keep working because the tunnel forwarder authenticates them, a
 
 Tests: `LocalServerSecuritySuite` with cases `DashboardHasNoKey`, `BootstrapCodeSingleUse`, `BootstrapCodeExpires`, `HostHeaderRebindingRejected`, `CorsClosedByDefault`, `ConstantTimeCompare`, `KeyNotOnCommandLine`, `FailedAuthRateLimited`, `RequestIdEchoed`, `CloudLoginLoopbackOnly`, and `RelayedRequestsStillWork`. Done when: the suite passes and the dashboard works locally and through the relay.
 
+Phase 1 notes (as built, 2026-12-03):
+- The dashboard HTML is still served without authentication, but it carries no secret, and every data call requires the session cookie or the bearer key.
+- A server started without a configured key generates one for the life of the process. There is no unauthenticated mode.
+- `Host` accepts `127.0.0.1`, `[::1]`, and the configured bind name; `localhost` only when it is the configured bind name; any IP literal on a wildcard bind.
+- `/openapi.json` still sends `Access-Control-Allow-Origin: *` (set by Watson's OpenAPI handler; the document holds no secrets). The sign-in screen is English only until P4.2.
+- `LocalServerSecuritySuite` also has `WebSocketTicketsReplaceKeyInUrl`; `POST /v3.0/api/ws-tickets` landed here rather than in P3.2.
+
 ---
 
 ## 5. Phase 2: manageability pass 1 and endpoint data integrity
@@ -290,11 +297,11 @@ Pass 1 splits the files the later phases must change, so new code lands in small
 | --- | --- | --- |
 | P2.1 | `Mux.Core/Settings/SettingsLoader.cs` (1,939) | Thin static facade over instance stores, each with async variants: `ConfigDirectory`, `AtomicFile` (also makes `settings.json` writes atomic), `ConfigSeeder`, `EndpointStore`, `EndpointsFile`, `EndpointResolver`, `SettingsStore`, `SettingsNormalizer`, `SettingsEnvironmentOverrides`, `PromptStore`, `McpServerStore`, `KeybindingStore`, `SubagentStore`, `PricingStore`, `SkillIndexStore`, `EnvironmentReferenceExpander`. The seven nested wrapper types get their own files. |
 | P2.2 | `Mux.Cli/App/MuxTuiApp.cs` (7,726) | Collaborators behind a narrow `ITuiShell` interface (notices, modals, sidebar and footer refresh, the sync context): `TuiEndpointController`, `TuiFirstRunWizard`, `TuiThemeController`, `TuiSessionController`, `TuiTurnRunner`, `TuiComposerController`, `TuiMemoryCommands`, `TuiMcpController`, `TuiSkillsController`, `TuiLoopsController`, `TuiProcessesController`, `TuiCloudCommands`, `TuiUsageView`, `TuiCommandCatalogBuilder`. `MuxTuiApp` keeps construction, layout, the render loop, and the shell. |
-| P2.3 | `Mux.Desktop/Shell/MainWindow.cs` (4,738) | `MainWindowLayoutBuilder`, `ConversationTabsController`, `ModelPickerController`, `DesktopSlashCommandRouter`, `TranscriptRenderer`, `ThreadPersistenceController`, `ThemeLocaleController`, `NativeMenuBuilder`, `OverviewPanel`, `WindowLauncher` |
-| P2.4 | `Mux.Server/Documentation/ApiDoc.cs` (2,347) | `ApiDocTags`, `ApiDocConfiguration`, `OpenApiBuilders`, and one route class plus one schema registrar per tag. Phase 3 rewrites the content for `/v3.0`, so this split is the frame it lands in. |
-| P2.5 | DTO files with many types: `Models/ConfigDtos.cs` (15 types), `ChatDtos.cs` (14), `ServerDtos.cs` (12), `RunDtos.cs`, `SettingsDto.cs`, `UsageDtos.cs`, extra types in `Routes/EndpointRoutes.cs` and `Cli/Commands/EndpointCommand.cs` (6) | One type per file, into `Requests/` and `Responses/` folders ready for P3.1 |
+| P2.3 | `Mux.Desktop/Shell/MainWindow.cs` (4,738) | `MainWindowLayoutBuilder`, `ConversationTabsController`, `ModelPickerController`, `DesktopSlashCommandRouter`, `TranscriptRenderer`, `ThreadPersistenceController`, `ThemeLocaleController`, `NativeMenuBuilder`, `OverviewPanel`, `WindowLauncher`, plus `ComposerController` and `TurnController` (needed to bring `MainWindow` under 800 lines) |
+| P2.4 | `Mux.Server/Documentation/ApiDoc.cs` (2,347) | `ApiDocTags`, `ApiDocConfiguration`, `OpenApiBuilders`, and one route class plus one schema registrar per tag, with `ApiDoc` kept as a one-method `Configure` facade. Phase 3 rewrites the content for `/v3.0`, so this split is the frame it lands in. |
+| P2.5 | DTO files with many types: `Models/ConfigDtos.cs` (15 types), `ChatDtos.cs` (14), `ServerDtos.cs` (12), `RunDtos.cs`, `SettingsDto.cs`, `UsageDtos.cs`, extra types in `Routes/EndpointRoutes.cs` and `Cli/Commands/EndpointCommand.cs` (7) | One type per file, into `Requests/` and `Responses/` folders ready for P3.1 |
 | P2.6 | `Mux.Server/Routes/ChatRoutes.cs` (1,161) | `ChatRoutes` (registration), `ChatStreamHandler`, `ChatApprovalRoutes`, `ModelLoadRoutes`, `ChatTurnPersister`, `ChatEventMapper`, `BrowserInteractionBroker`. Split now because P3.1 rewrites every route. |
-| P2.7 | `Mux.Desktop.Core/I18n/DesktopStrings.cs` (10,826, generated) and `DashboardStrings.cs` (2,478) | `tools/i18n/gen.js` emits one class per locale. P4.2 replaces the source of truth, so keep this split mechanical. |
+| P2.7 | `Mux.Desktop.Core/I18n/DesktopStrings.cs` (10,826, generated) and `DashboardStrings.cs` (2,478) | `tools/i18n/gen.js` emits one class per locale (desktop locales in two parts to stay under 800 lines). P4.2 replaces the source of truth, so keep this split mechanical. |
 
 `DashboardTemplate.cs` (3,387) is not split. Phase 4 replaces it with the React dashboard and deletes it.
 
@@ -331,6 +338,13 @@ Each of these is a bug in 2.1.0, found during analysis (`mux-endpoint-analysis.m
 **P2.13 Every writer on the new path.** The TUI and desktop call `EndpointMutations` directly. REST callers reach it through the P3.1 routes. Done when: nothing outside `EndpointStore` calls `SaveEndpoints`, and the P2.11 suite passes.
 
 **P2.14 File watcher and change events.** `EndpointsFileWatcher` (modeled on `SessionStoreWatcher`, with its debounce and poll fallback) and a general `ConfigFileWatcher` raise `endpoints_changed` and `config_changed` for any change to the files, including hand edits and other processes. Every surface subscribes and reloads: the desktop model picker and Endpoints window, the TUI endpoint controller, the dashboard, and VS Code. Tests: `EndpointStoreSuite`, `EndpointMutationsSuite`, `EndpointsWatcherSuite` (section 12.2).
+
+Phase 2 notes (as built, 2026-12-03):
+- Until P3.1 removes it, the whole-list `PUT /v3.0/api/endpoints` is an upsert matched by id, then name. Endpoints not sent are kept; deleting goes only through `DELETE`.
+- `EndpointStore` keeps an id index by name (`endpoints.ids.json`) so ids that an older version dropped are restored. The lock is `endpoints.lock` in the active config directory (not a fixed `~/.mux`), so overrides and tests stay isolated.
+- REST mutations record origin `rest` for every caller until P3 adds a relay marker to the request.
+- P2.10 keeps the two existing suites (`HttpApi`, `TunnelRelay`) in their own files rather than splitting further, so case ids and result history are unchanged.
+- P2.7 removed the em-dashes and `localhost` from the authored desktop strings rather than carrying them into the generated per-locale files.
 
 ---
 
