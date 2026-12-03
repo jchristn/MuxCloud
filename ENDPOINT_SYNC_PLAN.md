@@ -152,7 +152,7 @@ Every artifact moves to 3.0.0 in phase 0 (task P0.2):
 | MuxCloud mobile app | `src/MuxCloud.Mobile/package.json`, `STORE_VERSION` in `app.config.ts` (store version 3.0.0; the build number and Android `versionCode` rise as usual) | 2.0.0 |
 | Docker image tags | Build scripts | 2.0.0 |
 | Mux dashboard (new) | Its `package.json` | n/a |
-| Mux SDKs `sdk/typescript` (`@mux/sdk`) and `sdk/python` | `package.json`, `pyproject.toml` | 1.5.0, an independent line. Both exist today and drive the CLI's JSONL contract; they are not the REST client of D22. Left at 1.5.0 in phase 0 pending the owner's call (phase 0 notes). |
+| Mux SDKs `sdk/typescript` (`@mux/sdk`) and `sdk/python` | `package.json`, `pyproject.toml` | 1.5.0, an independent line. Both exist today and drive the CLI's JSONL contract; they are not the REST client of D22. Owner decision 2026-12-03: both move to the single 3.0.0 version (done with P1.1's first commit in Mux). |
 | API path version, both products (D25) | Route registrations, clients, SDKs, docs, Postman | `/v1.0` |
 | Tunnel protocol version (D26) | `TunnelProtocol.CurrentVersion` and `MinimumSupportedVersion` in `MuxCloud.Protocol` | 1 |
 
@@ -250,7 +250,7 @@ As built: one implementation, `scripts/check-source.cs` (a .NET 10 file-based ap
 **P0.6 Appendices.** The analysis behind this plan is already in `docs/v3/` (see Appendices). Keep it as reference. Update the audits only if a fix invalidates a row, and add a dated note when you do.
 
 **Phase 0 notes for the owner (2026-12-03).**
-- **SDK versions and D22.** `sdk/typescript` is not new: it is `@mux/sdk` 1.5.0, a driver for the CLI's JSONL contract, beside `sdk/python` 1.5.0 (audit row RR-7 now carries a dated note). Two questions: whether the two SDKs join the single 3.0.0 version, and where the D22 REST client lives (a module in `@mux/sdk`, or a new package such as `sdk/typescript-api`). Both versions stay at 1.5.0 until decided. P4.1 needs the answer, phase 1 does not.
+- **SDK versions and D22.** `sdk/typescript` is not new: it is `@mux/sdk` 1.5.0, a driver for the CLI's JSONL contract, beside `sdk/python` 1.5.0 (audit row RR-7 now carries a dated note). Two questions: whether the two SDKs join the single 3.0.0 version, and where the D22 REST client lives (a module in `@mux/sdk`, or a new package such as `sdk/typescript-api`). Owner decisions 2026-12-03: both SDKs move to 3.0.0; the D22 home is still open (P4.1 needs it, phase 1 does not). Mobile audit:check: the owner approved upgrading or allowlisting the new advisories (done early in phase 1).
 - **Mobile `audit:check`.** `npm run verify` in `src/MuxCloud.Mobile` fails at `audit:check` on `main` as well as on the branch: five advisories published since the allowlist was last reviewed (cross-spawn, glob, minimatch, node-forge, terser) and one allowlist entry no longer reported. CI does not run this step. Triage is a security call for the owner.
 
 ---
