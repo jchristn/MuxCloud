@@ -37,7 +37,7 @@ namespace MuxCloud.Server.Http
             string? bearer = Bearer(ctx);
             if (bearer != null)
             {
-                AuthenticatedPrincipal? principal = await server.Accounts.ValidateAccessTokenAsync(bearer, ctx.Token).ConfigureAwait(false);
+                AuthenticatedPrincipal? principal = await server.Sessions.ValidateAccessTokenAsync(bearer, ctx.Token).ConfigureAwait(false);
                 if (principal != null)
                 {
                     rc.Principal = principal;
@@ -50,7 +50,7 @@ namespace MuxCloud.Server.Http
             string? cookie = Cookies.Read(ctx.Request.RetrieveHeaderValue("Cookie"), Constants.SessionCookieName);
             if (cookie != null)
             {
-                AuthenticatedPrincipal? principal = await server.Accounts.ValidateAccessTokenAsync(cookie, ctx.Token).ConfigureAwait(false);
+                AuthenticatedPrincipal? principal = await server.Sessions.ValidateAccessTokenAsync(cookie, ctx.Token).ConfigureAwait(false);
                 if (principal != null)
                 {
                     rc.Principal = principal;

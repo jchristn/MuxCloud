@@ -47,11 +47,35 @@ namespace MuxCloud.Server
         }
 
         /// <summary>
-        /// Account service.
+        /// Account service: profile, deletion, and administrative user updates.
         /// </summary>
         public AccountService Accounts
         {
             get { return _Accounts ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// Signup service: signup and email verification.
+        /// </summary>
+        public SignupService Signups
+        {
+            get { return _Signups ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// Session service: sign in, refresh, validation, and revocation.
+        /// </summary>
+        public SessionService Sessions
+        {
+            get { return _Sessions ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// Password service: forgot, reset, change, and administrative set.
+        /// </summary>
+        public PasswordService Passwords
+        {
+            get { return _Passwords ?? throw new InvalidOperationException("The server has not started."); }
         }
 
         /// <summary>
@@ -159,6 +183,9 @@ namespace MuxCloud.Server
         private readonly CancellationTokenSource _Stopping = new CancellationTokenSource();
         private DatabaseDriverBase? _Database = null;
         private AccountService? _Accounts = null;
+        private SignupService? _Signups = null;
+        private SessionService? _Sessions = null;
+        private PasswordService? _Passwords = null;
         private MachineService? _Machines = null;
         private EntitlementService? _Entitlements = null;
         private AuditService? _Audit = null;
@@ -207,8 +234,13 @@ namespace MuxCloud.Server
             TokenProtector protector = new TokenProtector(Settings.Auth.SigningKey);
             _Audit = new AuditService(_Database) { OnError = (string line) => LogError(line) };
             _Entitlements = new EntitlementService(_Database);
-            _Accounts = new AccountService(_Database, Settings, protector, Email, _Audit);
-            _Machines = new MachineService(_Database, Settings, protector, _Accounts, _Entitlements, Email, _Audit);
+            OneTimeTokenService oneTimeTokens = new OneTimeTokenService(_Database);
+            AttemptLimiter anonymousLimiter = new AttemptLimiter(Settings.Auth.AnonymousRequestsPerHour, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+            _Sessions = new SessionService(_Database, Settings, protector, _Audit);
+            _Passwords = new PasswordService(_Database, Settings, Email, _Audit, _Sessions, oneTimeTokens, anonymousLimiter);
+            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter);
+            _Accounts = new AccountService(_Database, Email, _Audit);
+            _Machines = new MachineService(_Database, Settings, protector, _Sessions, _Entitlements, Email, _Audit);
             _RequestHistory = new RequestHistoryService(_Database, Settings.RequestHistory, (string line) => LogError(line));
             _ExpoSender = new ExpoPushSender(Settings.Push);
             _Devices = new DeviceService(_Database, Settings.Push, _Entitlements, _ExpoSender) { Log = (string line) => LogError(line) };

@@ -70,7 +70,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             ChangePasswordRequest request = Api.ReadJson<ChangePasswordRequest>(ctx, rc);
-            await _Server.Accounts.ChangePasswordAsync(principal, request.CurrentPassword, request.NewPassword, ctx.Token).ConfigureAwait(false);
+            await _Server.Passwords.ChangePasswordAsync(principal, request.CurrentPassword, request.NewPassword, ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
@@ -83,7 +83,7 @@ namespace MuxCloud.Server.Handlers
         public async Task SessionsAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            PagedResult<AuthSession> page = await _Server.Accounts.ListSessionsAsync(principal.User, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            PagedResult<AuthSession> page = await _Server.Sessions.ListSessionsAsync(principal.User, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map((AuthSession s) => DtoMapper.ToDto(s, principal.Session.Id))).ConfigureAwait(false);
         }
 
@@ -97,7 +97,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             string id = Api.PathValue(ctx, "/v3.0/api/account/sessions/{id}", "id");
-            await _Server.Accounts.RevokeSessionAsync(principal.User, id, ctx.Token).ConfigureAwait(false);
+            await _Server.Sessions.RevokeSessionAsync(principal.User, id, ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 

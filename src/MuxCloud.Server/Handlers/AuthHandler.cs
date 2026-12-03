@@ -45,7 +45,7 @@ namespace MuxCloud.Server.Handlers
         public async Task SignupAsync(HttpContextBase ctx, RequestContext rc)
         {
             SignupRequest request = Api.ReadJson<SignupRequest>(ctx, rc);
-            User user = await _Server.Accounts.SignupAsync(request, rc.SourceIp, ctx.Token).ConfigureAwait(false);
+            User user = await _Server.Signups.SignupAsync(request, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 201, new SignupResponse { UserId = user.Id, Email = user.Email, Status = user.EmailVerifiedUtc == null ? "pending_verification" : "active" }).ConfigureAwait(false);
         }
 
@@ -58,7 +58,7 @@ namespace MuxCloud.Server.Handlers
         public async Task VerifyAsync(HttpContextBase ctx, RequestContext rc)
         {
             TokenRequest request = Api.ReadJson<TokenRequest>(ctx, rc);
-            User user = await _Server.Accounts.VerifyEmailAsync(request.Token, ctx.Token).ConfigureAwait(false);
+            User user = await _Server.Signups.VerifyEmailAsync(request.Token, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new VerifiedResponse { Email = user.Email }).ConfigureAwait(false);
         }
 
@@ -71,7 +71,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ResendAsync(HttpContextBase ctx, RequestContext rc)
         {
             EmailRequest request = Api.ReadJson<EmailRequest>(ctx, rc);
-            await _Server.Accounts.ResendVerificationAsync(request.Email, rc.SourceIp, ctx.Token).ConfigureAwait(false);
+            await _Server.Signups.ResendVerificationAsync(request.Email, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse()).ConfigureAwait(false);
         }
 
@@ -84,7 +84,7 @@ namespace MuxCloud.Server.Handlers
         public async Task LoginAsync(HttpContextBase ctx, RequestContext rc)
         {
             LoginRequest request = Api.ReadJson<LoginRequest>(ctx, rc);
-            LoginResult result = await _Server.Accounts.LoginAsync(request, rc.SourceIp, rc.UserAgent, ctx.Token).ConfigureAwait(false);
+            LoginResult result = await _Server.Sessions.LoginAsync(request, rc.SourceIp, rc.UserAgent, ctx.Token).ConfigureAwait(false);
             await SendLoginAsync(ctx, rc, result, String.Equals(result.Session.Client, "mobile", StringComparison.Ordinal)).ConfigureAwait(false);
         }
 
@@ -101,7 +101,7 @@ namespace MuxCloud.Server.Handlers
             bool fromBody = !String.IsNullOrWhiteSpace(request.RefreshToken);
             string? token = fromBody ? request.RefreshToken : Cookies.Read(ctx.Request.RetrieveHeaderValue("Cookie"), Constants.RefreshCookieName);
             if (!fromBody && !_Server.Origins.IsAllowed(rc.Origin)) throw new ApiException(403, "OriginNotAllowed", "Cookie refreshes must come from " + _Server.Settings.Server.PublicUrl + ".");
-            LoginResult result = await _Server.Accounts.RefreshAsync(token, rc.SourceIp, ctx.Token).ConfigureAwait(false);
+            LoginResult result = await _Server.Sessions.RefreshAsync(token, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await SendLoginAsync(ctx, rc, result, fromBody).ConfigureAwait(false);
         }
 
@@ -114,7 +114,7 @@ namespace MuxCloud.Server.Handlers
         public async Task LogoutAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            await _Server.Accounts.RevokeSessionAsync(principal.Session, "signed out", ctx.Token).ConfigureAwait(false);
+            await _Server.Sessions.RevokeSessionAsync(principal.Session, "signed out", ctx.Token).ConfigureAwait(false);
             foreach (string cookie in Cookies.Clear(_Server.Origins.SecureCookies)) ctx.Response.Headers.Add("Set-Cookie", cookie);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
@@ -128,7 +128,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ForgotAsync(HttpContextBase ctx, RequestContext rc)
         {
             EmailRequest request = Api.ReadJson<EmailRequest>(ctx, rc);
-            await _Server.Accounts.ForgotPasswordAsync(request.Email, rc.SourceIp, ctx.Token).ConfigureAwait(false);
+            await _Server.Passwords.ForgotPasswordAsync(request.Email, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse()).ConfigureAwait(false);
         }
 
@@ -141,7 +141,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ResetAsync(HttpContextBase ctx, RequestContext rc)
         {
             ResetPasswordRequest request = Api.ReadJson<ResetPasswordRequest>(ctx, rc);
-            await _Server.Accounts.ResetPasswordAsync(request.Token, request.Password, ctx.Token).ConfigureAwait(false);
+            await _Server.Passwords.ResetPasswordAsync(request.Token, request.Password, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new ResetResponse()).ConfigureAwait(false);
         }
 

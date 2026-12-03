@@ -116,7 +116,7 @@ namespace MuxCloud.Server.Handlers
             AdminSetPasswordRequest request = Api.ReadJson<AdminSetPasswordRequest>(ctx, rc);
             User user = await ReadUserAsync(ctx, "/v3.0/api/admin/users/{id}/password").ConfigureAwait(false);
             string? keep = user.Id == admin.User.Id ? admin.Session.Id : null;
-            await _Server.Accounts.AdminSetPasswordAsync(user, request.Password, keep, ctx.Token).ConfigureAwait(false);
+            await _Server.Passwords.AdminSetPasswordAsync(user, request.Password, keep, ctx.Token).ConfigureAwait(false);
             await _Server.Audit.WriteAsync("admin.user.password.set", "success", user.TenantId, admin.User.Id, "user", user.Id, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
@@ -131,7 +131,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
             User user = await ReadUserAsync(ctx, "/v3.0/api/admin/users/{id}/password-reset").ConfigureAwait(false);
-            await _Server.Accounts.AdminSendPasswordResetAsync(user, ctx.Token).ConfigureAwait(false);
+            await _Server.Passwords.AdminSendPasswordResetAsync(user, ctx.Token).ConfigureAwait(false);
             await _Server.Audit.WriteAsync("admin.user.password.reset", "success", user.TenantId, admin.User.Id, "user", user.Id, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse()).ConfigureAwait(false);
         }

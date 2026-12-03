@@ -34,7 +34,7 @@ namespace MuxCloud.Core.Services
         private readonly DatabaseDriverBase _Db;
         private readonly MuxCloudSettings _Settings;
         private readonly TokenProtector _Protector;
-        private readonly AccountService _Accounts;
+        private readonly SessionService _Sessions;
         private readonly EntitlementService _Entitlements;
         private readonly IAccountNotifier _Notifier;
         private readonly AuditService _Audit;
@@ -49,24 +49,24 @@ namespace MuxCloud.Core.Services
         /// <param name="db">Database.</param>
         /// <param name="settings">Settings.</param>
         /// <param name="protector">Secret protector.</param>
-        /// <param name="accounts">Account service (credential checks).</param>
+        /// <param name="sessions">Session service (credential checks).</param>
         /// <param name="entitlements">Entitlement service.</param>
         /// <param name="notifier">Notifier.</param>
         /// <param name="audit">Audit service.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public MachineService(DatabaseDriverBase db, MuxCloudSettings settings, TokenProtector protector, AccountService accounts, EntitlementService entitlements, IAccountNotifier notifier, AuditService audit)
+        public MachineService(DatabaseDriverBase db, MuxCloudSettings settings, TokenProtector protector, SessionService sessions, EntitlementService entitlements, IAccountNotifier notifier, AuditService audit)
         {
             ArgumentNullException.ThrowIfNull(db);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(protector);
-            ArgumentNullException.ThrowIfNull(accounts);
+            ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(entitlements);
             ArgumentNullException.ThrowIfNull(notifier);
             ArgumentNullException.ThrowIfNull(audit);
             _Db = db;
             _Settings = settings;
             _Protector = protector;
-            _Accounts = accounts;
+            _Sessions = sessions;
             _Entitlements = entitlements;
             _Notifier = notifier;
             _Audit = audit;
@@ -92,7 +92,7 @@ namespace MuxCloud.Core.Services
             string hostname = Optional(request.Hostname, 200, "hostname");
             string os = Optional(request.Os, 200, "os");
             string muxVersion = Optional(request.MuxVersion, 64, "muxVersion");
-            User user = await _Accounts.AuthenticateCredentialsAsync(request.Email, request.Password, sourceIp, "machine.enroll", token).ConfigureAwait(false);
+            User user = await _Sessions.AuthenticateCredentialsAsync(request.Email, request.Password, sourceIp, "machine.enroll", token).ConfigureAwait(false);
             string secret = TunnelProof.CreateMachineSecret();
             Machine? existing = await _Db.Machines.ReadByFingerprintAsync(user.TenantId, user.Id, fingerprint, token).ConfigureAwait(false);
             if (existing != null)

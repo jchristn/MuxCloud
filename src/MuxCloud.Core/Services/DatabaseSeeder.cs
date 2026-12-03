@@ -5,6 +5,7 @@ namespace MuxCloud.Core.Services
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
+    using MuxCloud.Core.Helpers;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Security;
     using MuxCloud.Core.Settings;
@@ -51,7 +52,7 @@ namespace MuxCloud.Core.Services
                 log?.Invoke("seeded system tenant " + tenant.Id);
             }
 
-            string adminEmail = AccountService.NormalizeEmail(settings.Admin.Email);
+            string adminEmail = AccountInput.NormalizeEmail(settings.Admin.Email);
             User? admin = await db.Users.ReadByEmailAsync(adminEmail, token).ConfigureAwait(false);
             if (admin == null)
             {

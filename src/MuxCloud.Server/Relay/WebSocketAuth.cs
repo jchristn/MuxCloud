@@ -38,7 +38,7 @@ namespace MuxCloud.Server.Relay
             {
                 TicketEntry? entry = server.Tickets.Redeem(ticket);
                 if (entry == null) return null;
-                AuthenticatedPrincipal? principal = await server.Accounts.ValidateSessionAsync(entry.TenantId, entry.UserId, entry.SessionId, ctx.Token).ConfigureAwait(false);
+                AuthenticatedPrincipal? principal = await server.Sessions.ValidateSessionAsync(entry.TenantId, entry.UserId, entry.SessionId, ctx.Token).ConfigureAwait(false);
                 if (principal == null) return null;
                 rc.Principal = principal;
                 rc.AuthScheme = AuthSchemeEnum.Ticket;
@@ -47,7 +47,7 @@ namespace MuxCloud.Server.Relay
 
             string? cookie = Cookies.Read(ctx.Request.RetrieveHeaderValue("Cookie"), Constants.SessionCookieName);
             if (cookie == null || !server.Origins.IsAllowed(rc.Origin)) return null;
-            AuthenticatedPrincipal? fromCookie = await server.Accounts.ValidateAccessTokenAsync(cookie, ctx.Token).ConfigureAwait(false);
+            AuthenticatedPrincipal? fromCookie = await server.Sessions.ValidateAccessTokenAsync(cookie, ctx.Token).ConfigureAwait(false);
             if (fromCookie == null) return null;
             rc.Principal = fromCookie;
             rc.AuthScheme = AuthSchemeEnum.Cookie;

@@ -36,6 +36,21 @@ namespace Test.Shared
         public AccountService Accounts { get; }
 
         /// <summary>
+        /// Signup service.
+        /// </summary>
+        public SignupService Signups { get; }
+
+        /// <summary>
+        /// Session service.
+        /// </summary>
+        public SessionService Sessions { get; }
+
+        /// <summary>
+        /// Password service.
+        /// </summary>
+        public PasswordService Passwords { get; }
+
+        /// <summary>
         /// Entitlement service.
         /// </summary>
         public EntitlementService Entitlements { get; }
@@ -56,8 +71,13 @@ namespace Test.Shared
             TokenProtector protector = new TokenProtector(settings.Auth.SigningKey);
             AuditService audit = new AuditService(db);
             Entitlements = new EntitlementService(db) { CacheLifetime = TimeSpan.Zero };
-            Accounts = new AccountService(db, settings, protector, Notifier, audit);
-            Machines = new MachineService(db, settings, protector, Accounts, Entitlements, Notifier, audit);
+            OneTimeTokenService oneTimeTokens = new OneTimeTokenService(db);
+            AttemptLimiter anonymousLimiter = new AttemptLimiter(settings.Auth.AnonymousRequestsPerHour, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+            Sessions = new SessionService(db, settings, protector, audit);
+            Passwords = new PasswordService(db, settings, Notifier, audit, Sessions, oneTimeTokens, anonymousLimiter);
+            Signups = new SignupService(db, settings, Notifier, audit, Passwords, oneTimeTokens, anonymousLimiter);
+            Accounts = new AccountService(db, Notifier, audit);
+            Machines = new MachineService(db, settings, protector, Sessions, Entitlements, Notifier, audit);
         }
 
         /// <summary>
