@@ -25,7 +25,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/index.tsx",
       "api": [
-        "GET /v1.0/api/overview"
+        "GET /v3.0/api/overview"
       ]
     },
     {
@@ -35,7 +35,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/index.tsx",
       "api": [
-        "GET /v1.0/api/overview"
+        "GET /v3.0/api/overview"
       ]
     },
     {
@@ -59,7 +59,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/index.tsx",
       "api": [
-        "GET /v1.0/api/sessions"
+        "GET /v3.0/api/sessions"
       ]
     },
     {
@@ -69,7 +69,7 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "POST /v1.0/api/chat/stream"
+        "POST /v3.0/api/chat/stream"
       ]
     },
     {
@@ -100,7 +100,7 @@
       "status": "implemented",
       "screen": "components/ApprovalCard.tsx",
       "api": [
-        "POST /v1.0/api/chat/approve",
+        "POST /v3.0/api/chat/approve",
         "WS approval_requested"
       ]
     },
@@ -111,7 +111,7 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "POST /v1.0/api/runs/{runId}/cancel"
+        "POST /v3.0/api/runs/{runId}/cancel"
       ]
     },
     {
@@ -121,8 +121,8 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "GET /v1.0/api/endpoints",
-        "POST /v1.0/api/model/load"
+        "GET /v3.0/api/endpoints",
+        "POST /v3.0/api/model/load"
       ]
     },
     {
@@ -132,7 +132,7 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "PUT /v1.0/api/sessions"
+        "PUT /v3.0/api/sessions"
       ]
     },
     {
@@ -142,7 +142,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/new.tsx",
       "api": [
-        "GET /v1.0/api/workspaces"
+        "GET /v3.0/api/workspaces"
       ]
     },
     {
@@ -173,7 +173,7 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "POST /v1.0/api/skills/expand"
+        "POST /v3.0/api/skills/expand"
       ]
     },
     {
@@ -193,8 +193,8 @@
       "status": "implemented",
       "screen": "components/TurnView.tsx",
       "api": [
-        "GET /v1.0/api/runs/{id}",
-        "GET /v1.0/api/usage/summary?session="
+        "GET /v3.0/api/runs/{id}",
+        "GET /v3.0/api/usage/summary?session="
       ]
     },
     {
@@ -210,7 +210,7 @@
       "feature": "@file completion while typing",
       "status": "implemented",
       "api": [
-        "GET /v1.0/api/files/complete"
+        "GET /v3.0/api/files/complete"
       ],
       "screen": "components/ConversationView.tsx"
     },
@@ -221,7 +221,7 @@
       "status": "implemented",
       "screen": "components/ConversationList.tsx",
       "api": [
-        "GET /v1.0/api/sessions"
+        "GET /v3.0/api/sessions"
       ]
     },
     {
@@ -245,7 +245,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/conversation/[sessionId].tsx",
       "api": [
-        "GET /v1.0/api/sessions/detail"
+        "GET /v3.0/api/sessions/detail"
       ]
     },
     {
@@ -255,7 +255,7 @@
       "status": "implemented",
       "screen": "components/SessionActions.tsx",
       "api": [
-        "PUT /v1.0/api/sessions"
+        "PUT /v3.0/api/sessions"
       ]
     },
     {
@@ -265,7 +265,7 @@
       "status": "implemented",
       "screen": "components/SessionActions.tsx",
       "api": [
-        "POST /v1.0/api/sessions/{id}/metadata"
+        "POST /v3.0/api/sessions/{id}/metadata"
       ]
     },
     {
@@ -275,7 +275,7 @@
       "status": "implemented",
       "screen": "components/SessionActions.tsx",
       "api": [
-        "GET /v1.0/api/sessions/export"
+        "GET /v3.0/api/sessions/export"
       ]
     },
     {
@@ -285,7 +285,7 @@
       "status": "implemented",
       "screen": "components/SessionActions.tsx",
       "api": [
-        "DELETE /v1.0/api/sessions"
+        "DELETE /v3.0/api/sessions"
       ]
     },
     {
@@ -309,7 +309,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/endpoints/detail"
+        "GET /v3.0/api/endpoints/detail"
       ]
     },
     {
@@ -319,7 +319,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "PUT /v1.0/api/endpoints"
+        "PUT /v3.0/api/endpoints"
       ]
     },
     {
@@ -329,7 +329,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "DELETE /v1.0/api/endpoints"
+        "DELETE /v3.0/api/endpoints"
       ]
     },
     {
@@ -346,8 +346,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/endpoints/models",
-        "POST /v1.0/api/endpoints/import"
+        "GET /v3.0/api/endpoints/models",
+        "POST /v3.0/api/endpoints/import"
       ]
     },
     {
@@ -357,9 +357,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/mcp-servers",
-        "PUT /v1.0/api/mcp-servers",
-        "DELETE /v1.0/api/mcp-servers"
+        "GET /v3.0/api/mcp-servers",
+        "PUT /v3.0/api/mcp-servers",
+        "DELETE /v3.0/api/mcp-servers"
       ]
     },
     {
@@ -369,7 +369,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "POST /v1.0/api/mcp-servers/validate"
+        "POST /v3.0/api/mcp-servers/validate"
       ]
     },
     {
@@ -379,8 +379,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/prompts",
-        "PUT /v1.0/api/prompts"
+        "GET /v3.0/api/prompts",
+        "PUT /v3.0/api/prompts"
       ]
     },
     {
@@ -397,8 +397,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/catalog.tsx",
       "api": [
-        "GET /v1.0/api/prompts/catalog",
-        "PUT /v1.0/api/prompts/catalog"
+        "GET /v3.0/api/prompts/catalog",
+        "PUT /v3.0/api/prompts/catalog"
       ]
     },
     {
@@ -408,8 +408,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/subagents",
-        "PUT /v1.0/api/subagents"
+        "GET /v3.0/api/subagents",
+        "PUT /v3.0/api/subagents"
       ]
     },
     {
@@ -419,8 +419,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/hooks",
-        "PUT /v1.0/api/hooks"
+        "GET /v3.0/api/hooks",
+        "PUT /v3.0/api/hooks"
       ]
     },
     {
@@ -430,8 +430,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "GET /v1.0/api/hooks",
-        "PUT /v1.0/api/hooks"
+        "GET /v3.0/api/hooks",
+        "PUT /v3.0/api/hooks"
       ]
     },
     {
@@ -441,9 +441,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/keybindings.tsx",
       "api": [
-        "GET /v1.0/api/keybindings/commands",
-        "GET /v1.0/api/keybindings",
-        "PUT /v1.0/api/keybindings"
+        "GET /v3.0/api/keybindings/commands",
+        "GET /v3.0/api/keybindings",
+        "PUT /v3.0/api/keybindings"
       ]
     },
     {
@@ -453,8 +453,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
       "api": [
-        "GET /v1.0/api/skills",
-        "GET /v1.0/api/skills/categories"
+        "GET /v3.0/api/skills",
+        "GET /v3.0/api/skills/categories"
       ]
     },
     {
@@ -464,7 +464,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
       "api": [
-        "PUT /v1.0/api/skills/enabled"
+        "PUT /v3.0/api/skills/enabled"
       ]
     },
     {
@@ -474,9 +474,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
       "api": [
-        "GET /v1.0/api/skills/detail",
-        "PUT /v1.0/api/skills/body",
-        "PUT /v1.0/api/skills/category"
+        "GET /v3.0/api/skills/detail",
+        "PUT /v3.0/api/skills/body",
+        "PUT /v3.0/api/skills/category"
       ]
     },
     {
@@ -486,8 +486,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
       "api": [
-        "POST /v1.0/api/skills",
-        "DELETE /v1.0/api/skills"
+        "POST /v3.0/api/skills",
+        "DELETE /v3.0/api/skills"
       ]
     },
     {
@@ -497,9 +497,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
       "api": [
-        "GET /v1.0/api/skills/packs",
-        "POST /v1.0/api/skills/packs/install",
-        "POST /v1.0/api/skills/packs/remove"
+        "GET /v3.0/api/skills/packs",
+        "POST /v3.0/api/skills/packs/install",
+        "POST /v3.0/api/skills/packs/remove"
       ]
     },
     {
@@ -509,7 +509,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/summary"
+        "GET /v3.0/api/usage/summary"
       ]
     },
     {
@@ -526,7 +526,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/timeseries"
+        "GET /v3.0/api/usage/timeseries"
       ]
     },
     {
@@ -536,7 +536,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/breakdown"
+        "GET /v3.0/api/usage/breakdown"
       ]
     },
     {
@@ -546,7 +546,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/errors"
+        "GET /v3.0/api/usage/errors"
       ]
     },
     {
@@ -556,7 +556,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/heatmap"
+        "GET /v3.0/api/usage/heatmap"
       ]
     },
     {
@@ -566,7 +566,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/events"
+        "GET /v3.0/api/usage/events"
       ]
     },
     {
@@ -576,8 +576,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/filters",
-        "GET /v1.0/api/sessions"
+        "GET /v3.0/api/usage/filters",
+        "GET /v3.0/api/sessions"
       ]
     },
     {
@@ -586,7 +586,7 @@
       "feature": "Stacked chart split by model, endpoint, or provider; bars or lines; chart CSV export",
       "status": "implemented",
       "api": [
-        "GET /v1.0/api/usage/timeseries/split"
+        "GET /v3.0/api/usage/timeseries/split"
       ],
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx"
     },
@@ -603,7 +603,7 @@
       "feature": "Delete usage history",
       "status": "not-applicable",
       "api": [
-        "DELETE /v1.0/api/usage/events"
+        "DELETE /v3.0/api/usage/events"
       ],
       "reason": "A destructive bulk operation kept to the web and local dashboards, which show the full history being deleted."
     },
@@ -614,8 +614,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/pricing.tsx",
       "api": [
-        "GET /v1.0/api/usage/pricing",
-        "PUT /v1.0/api/usage/pricing"
+        "GET /v3.0/api/usage/pricing",
+        "PUT /v3.0/api/usage/pricing"
       ]
     },
     {
@@ -625,8 +625,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/settings.tsx",
       "api": [
-        "GET /v1.0/api/settings",
-        "PUT /v1.0/api/settings"
+        "GET /v3.0/api/settings",
+        "PUT /v3.0/api/settings"
       ]
     },
     {
@@ -650,8 +650,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/palettes.tsx",
       "api": [
-        "GET /v1.0/api/palettes",
-        "PUT /v1.0/api/palettes/active"
+        "GET /v3.0/api/palettes",
+        "PUT /v3.0/api/palettes/active"
       ]
     },
     {
@@ -661,8 +661,8 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/palettes.tsx",
       "api": [
-        "PUT /v1.0/api/palettes",
-        "DELETE /v1.0/api/palettes"
+        "PUT /v3.0/api/palettes",
+        "DELETE /v3.0/api/palettes"
       ]
     },
     {
@@ -693,7 +693,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
       "api": [
-        "GET /v1.0/api/usage/summary"
+        "GET /v3.0/api/usage/summary"
       ]
     },
     {
@@ -703,7 +703,7 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
       "api": [
-        "POST /v1.0/api/model/load"
+        "POST /v3.0/api/model/load"
       ]
     },
     {
@@ -727,8 +727,8 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "POST /v1.0/api/model/load",
-        "GET /v1.0/api/endpoints/detail"
+        "POST /v3.0/api/model/load",
+        "GET /v3.0/api/endpoints/detail"
       ]
     },
     {
@@ -745,7 +745,7 @@
       "status": "implemented",
       "screen": "components/ChatSheets.tsx",
       "api": [
-        "GET /v1.0/api/runs/{id}"
+        "GET /v3.0/api/runs/{id}"
       ]
     },
     {
@@ -755,9 +755,9 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "GET /v1.0/api/checkpoints",
-        "POST /v1.0/api/checkpoints/undo",
-        "POST /v1.0/api/checkpoints/redo"
+        "GET /v3.0/api/checkpoints",
+        "POST /v3.0/api/checkpoints/undo",
+        "POST /v3.0/api/checkpoints/redo"
       ]
     },
     {
@@ -767,9 +767,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/memory.tsx",
       "api": [
-        "GET /v1.0/api/memory",
-        "POST /v1.0/api/memory",
-        "DELETE /v1.0/api/memory"
+        "GET /v3.0/api/memory",
+        "POST /v3.0/api/memory",
+        "DELETE /v3.0/api/memory"
       ]
     },
     {
@@ -779,9 +779,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/worktrees.tsx",
       "api": [
-        "GET /v1.0/api/worktrees",
-        "POST /v1.0/api/worktrees/prune",
-        "DELETE /v1.0/api/worktrees"
+        "GET /v3.0/api/worktrees",
+        "POST /v3.0/api/worktrees/prune",
+        "DELETE /v3.0/api/worktrees"
       ]
     },
     {
@@ -791,7 +791,7 @@
       "status": "implemented",
       "screen": "components/ChatSheets.tsx",
       "api": [
-        "GET /v1.0/api/context/instructions"
+        "GET /v3.0/api/context/instructions"
       ]
     },
     {
@@ -801,7 +801,7 @@
       "status": "implemented",
       "screen": "components/ConversationList.tsx",
       "api": [
-        "GET /v1.0/api/runs"
+        "GET /v3.0/api/runs"
       ]
     },
     {
@@ -811,8 +811,8 @@
       "status": "implemented",
       "screen": "components/AskUserSheet.tsx",
       "api": [
-        "POST /v1.0/api/chat/stream (AskUser)",
-        "POST /v1.0/api/chat/answer"
+        "POST /v3.0/api/chat/stream (AskUser)",
+        "POST /v3.0/api/chat/answer"
       ]
     },
     {
@@ -822,7 +822,7 @@
       "status": "implemented",
       "screen": "components/ConversationView.tsx",
       "api": [
-        "POST /v1.0/api/sessions/{id}/compact"
+        "POST /v3.0/api/sessions/{id}/compact"
       ]
     },
     {
@@ -832,8 +832,8 @@
       "status": "implemented",
       "screen": "components/ChatSheets.tsx",
       "api": [
-        "GET /v1.0/api/trust",
-        "PUT /v1.0/api/trust"
+        "GET /v3.0/api/trust",
+        "PUT /v3.0/api/trust"
       ]
     },
     {
@@ -857,10 +857,10 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/processes.tsx",
       "api": [
-        "GET /v1.0/api/processes",
-        "GET /v1.0/api/processes/{id}/output",
-        "POST /v1.0/api/processes/{id}/stop",
-        "DELETE /v1.0/api/processes"
+        "GET /v3.0/api/processes",
+        "GET /v3.0/api/processes/{id}/output",
+        "POST /v3.0/api/processes/{id}/stop",
+        "DELETE /v3.0/api/processes"
       ]
     },
     {
@@ -870,9 +870,9 @@
       "status": "implemented",
       "screen": "app/(app)/machines/[machineId]/manage/search.tsx",
       "api": [
-        "GET /v1.0/api/search",
-        "PUT /v1.0/api/search",
-        "DELETE /v1.0/api/search/providers/{name}"
+        "GET /v3.0/api/search",
+        "PUT /v3.0/api/search",
+        "DELETE /v3.0/api/search/providers/{name}"
       ]
     }
   ]

@@ -158,9 +158,9 @@ namespace MuxCloud.Server.Services
         {
             if (isRelay) return true;
             if (String.IsNullOrEmpty(path)) return false;
-            if (path.Equals("/v1.0/api/health", StringComparison.OrdinalIgnoreCase)) return false;
-            if (path.StartsWith("/v1.0/api/", StringComparison.OrdinalIgnoreCase)) return true;
-            return path.Equals("/v1.0/tunnel", StringComparison.OrdinalIgnoreCase) || path.Equals("/v1.0/events", StringComparison.OrdinalIgnoreCase);
+            if (path.Equals("/v3.0/api/health", StringComparison.OrdinalIgnoreCase)) return false;
+            if (path.StartsWith("/v3.0/api/", StringComparison.OrdinalIgnoreCase)) return true;
+            return path.Equals("/v3.0/tunnel", StringComparison.OrdinalIgnoreCase) || path.Equals("/v3.0/events", StringComparison.OrdinalIgnoreCase);
         }
 
         private static Dictionary<string, string> Redact(NameValueCollection? headers)

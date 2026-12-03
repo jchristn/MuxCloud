@@ -12,7 +12,7 @@ namespace MuxCloud.Protocol
         #region Public-Members
 
         /// <summary>
-        /// Machine-local path, for example <c>/v1.0/ws</c>.
+        /// Machine-local path, for example <c>/v3.0/ws</c>.
         /// </summary>
         [JsonPropertyName("path")]
         public string Path

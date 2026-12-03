@@ -36,7 +36,7 @@ namespace Test.Shared.Suites
                 }),
                 Cases.Sync(suite, "HttpRoundTrip", "Request, response start, chunk, and end envelopes carry the stream id and bytes", () =>
                 {
-                    HttpRequestPayload request = new HttpRequestPayload { Method = "post", Path = "/v1.0/api/chat/stream", Query = "?a=1", BodyBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3 }) };
+                    HttpRequestPayload request = new HttpRequestPayload { Method = "post", Path = "/v3.0/api/chat/stream", Query = "?a=1", BodyBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3 }) };
                     request.Headers["Content-Type"] = "application/json";
                     TunnelEnvelope parsed = TunnelProtocol.Deserialize(TunnelProtocol.Serialize(TunnelProtocol.CreateHttpRequest("str_1", request)));
                     TestAssert.Equal("str_1", parsed.Id, "stream id");
@@ -52,8 +52,8 @@ namespace Test.Shared.Suites
                 }),
                 Cases.Sync(suite, "WsRoundTrip", "WebSocket channel envelopes round trip", () =>
                 {
-                    TunnelEnvelope open = TunnelProtocol.Deserialize(TunnelProtocol.Serialize(TunnelProtocol.CreateWsOpen("chn_1", new WsOpenPayload { Path = "/v1.0/ws", Subprotocols = new List<string> { "mux" } })));
-                    TestAssert.Equal("/v1.0/ws", open.WsOpen!.Path, "path");
+                    TunnelEnvelope open = TunnelProtocol.Deserialize(TunnelProtocol.Serialize(TunnelProtocol.CreateWsOpen("chn_1", new WsOpenPayload { Path = "/v3.0/ws", Subprotocols = new List<string> { "mux" } })));
+                    TestAssert.Equal("/v3.0/ws", open.WsOpen!.Path, "path");
                     TunnelEnvelope frame = TunnelProtocol.Deserialize(TunnelProtocol.Serialize(TunnelProtocol.CreateWsFrame("chn_1", "{\"action\":\"subscribe\"}")));
                     TestAssert.Equal("{\"action\":\"subscribe\"}", frame.WsFrame!.Text, "text survives escaping");
                     TunnelEnvelope close = TunnelProtocol.Deserialize(TunnelProtocol.Serialize(TunnelProtocol.CreateWsClose("chn_1", 1, "bye")));
@@ -81,10 +81,10 @@ namespace Test.Shared.Suites
                 }),
                 Cases.Sync(suite, "TunnelUri", "Server URLs map to tunnel and HTTP URIs", () =>
                 {
-                    TestAssert.Equal("wss://app.usemux.ai/v1.0/tunnel", TunnelProtocol.ToTunnelUri(null).ToString(), "default");
-                    TestAssert.Equal("ws://127.0.0.1:8800/v1.0/tunnel", TunnelProtocol.ToTunnelUri("http://127.0.0.1:8800").ToString(), "http becomes ws");
+                    TestAssert.Equal("wss://app.usemux.ai/v3.0/tunnel", TunnelProtocol.ToTunnelUri(null).ToString(), "default");
+                    TestAssert.Equal("ws://127.0.0.1:8800/v3.0/tunnel", TunnelProtocol.ToTunnelUri("http://127.0.0.1:8800").ToString(), "http becomes ws");
                     TestAssert.Equal("wss://example.test/custom", TunnelProtocol.ToTunnelUri("https://example.test/custom/").ToString(), "explicit path kept");
-                    TestAssert.Equal("https://app.usemux.ai/v1.0/api/machines/enroll", TunnelProtocol.ToHttpUri("wss://app.usemux.ai", TunnelProtocol.EnrollPath).ToString(), "enroll URI");
+                    TestAssert.Equal("https://app.usemux.ai/v3.0/api/machines/enroll", TunnelProtocol.ToHttpUri("wss://app.usemux.ai", TunnelProtocol.EnrollPath).ToString(), "enroll URI");
                     TestAssert.Throws<ArgumentException>(() => TunnelProtocol.ToTunnelUri("ftp://x"), "ftp rejected");
                     TestAssert.Throws<ArgumentException>(() => TunnelProtocol.ToTunnelUri("not a url"), "relative rejected");
                 }),

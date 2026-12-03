@@ -215,21 +215,21 @@ test.describe('real mux through Mux Cloud', () => {
     await expect.poll(() => cloudStatus(hubA), { timeout: 30_000 }).toContain('Mux Cloud : Connected');
 
     // Bearer clients: mobile login, ws-ticket, and the events socket see machine-b come online.
-    const loginRes = await fetch(base + '/v1.0/api/auth/login', {
+    const loginRes = await fetch(base + '/v3.0/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password, client: 'mobile' }),
     });
     expect(loginRes.status).toBe(200);
     const bearer = ((await loginRes.json()) as { accessToken: string }).accessToken;
-    const ticketRes = await fetch(base + '/v1.0/api/ws-tickets', {
+    const ticketRes = await fetch(base + '/v3.0/api/ws-tickets', {
       method: 'POST',
       headers: { Authorization: 'Bearer ' + bearer },
     });
     expect(ticketRes.status).toBe(201);
     const ticket = ((await ticketRes.json()) as { ticket: string }).ticket;
     const events: string[] = [];
-    const ws = new WebSocket(base.replace(/^http/, 'ws') + '/v1.0/events?ticket=' + encodeURIComponent(ticket));
+    const ws = new WebSocket(base.replace(/^http/, 'ws') + '/v3.0/events?ticket=' + encodeURIComponent(ticket));
     ws.onmessage = (m) => events.push(String(m.data));
     await expect.poll(() => events.some((e) => e.includes('server.connected'))).toBe(true);
 
@@ -241,11 +241,11 @@ test.describe('real mux through Mux Cloud', () => {
     const rowB = await machineRow(page, 'machine-b');
     await expect(rowB.getByText('Online')).toBeVisible({ timeout: 30_000 });
 
-    const list = await fetch(base + '/v1.0/api/machines', { headers: { Authorization: 'Bearer ' + bearer } });
+    const list = await fetch(base + '/v3.0/api/machines', { headers: { Authorization: 'Bearer ' + bearer } });
     const items = ((await list.json()) as { items: { id: string; online: boolean }[] }).items;
     expect(items.map((m) => m.id).sort()).toEqual([hubA.machineId, hubB.machineId].sort());
 
-    const relayed = await fetch(base + '/m/' + hubA.machineId + '/v1.0/api/sessions', {
+    const relayed = await fetch(base + '/m/' + hubA.machineId + '/v3.0/api/sessions', {
       headers: { Authorization: 'Bearer ' + bearer },
     });
     expect(relayed.status).toBe(200);
@@ -367,7 +367,7 @@ test.describe('real mux through Mux Cloud', () => {
     await expect
       .poll(
         async () => {
-          const res = await page.request.post('/m/' + hubA.machineId + '/v1.0/api/chat/approve', {
+          const res = await page.request.post('/m/' + hubA.machineId + '/v3.0/api/chat/approve', {
             headers: { Origin: base, 'Content-Type': 'application/json' },
             data: { RunId: 'run_none', ToolCallId: 'call_none', Decision: 'y' },
           });
@@ -403,13 +403,13 @@ test.describe('real mux through Mux Cloud', () => {
 
   test('request history never records relay bodies', async () => {
     test.skip(!adminEmail || !adminPassword, 'set MUXCLOUD_REAL_ADMIN_EMAIL and MUXCLOUD_REAL_ADMIN_PASSWORD');
-    const res = await fetch(base + '/v1.0/api/auth/login', {
+    const res = await fetch(base + '/v3.0/api/auth/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email: adminEmail, password: adminPassword, client: 'mobile' }),
     });
     const admin = ((await res.json()) as { accessToken: string }).accessToken;
-    const list = await fetch(base + '/v1.0/api/request-history?pathContains=%2Fm%2F&pageSize=100', {
+    const list = await fetch(base + '/v3.0/api/request-history?pathContains=%2Fm%2F&pageSize=100', {
       headers: { Authorization: 'Bearer ' + admin },
     });
     expect(list.status).toBe(200);
@@ -418,7 +418,7 @@ test.describe('real mux through Mux Cloud', () => {
     expect(relays.length).toBeGreaterThan(0);
     for (const entry of relays.slice(0, 20)) {
       const detail = (await (
-        await fetch(base + '/v1.0/api/request-history/' + entry.id, { headers: { Authorization: 'Bearer ' + admin } })
+        await fetch(base + '/v3.0/api/request-history/' + entry.id, { headers: { Authorization: 'Bearer ' + admin } })
       ).json()) as Record<string, unknown>;
       expect(detail.requestBody ?? '').toBe('');
       expect(detail.responseBody ?? '').toBe('');

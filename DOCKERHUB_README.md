@@ -31,7 +31,7 @@ services:
       timeout: 5s
       retries: 2
   muxcloud-server:
-    image: jchristn77/muxcloud-server:v2.0.0
+    image: jchristn77/muxcloud-server:v3.0.0
     depends_on:
       postgres:
         condition: service_healthy
@@ -46,7 +46,7 @@ services:
       MUXCLOUD_ADMIN_PASSWORD: change-me-too
       MUXCLOUD_PUBLIC_URL: http://127.0.0.1:8800
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://127.0.0.1:8800/v1.0/api/health"]
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:8800/v3.0/api/health"]
       interval: 5s
       timeout: 5s
       retries: 2
@@ -56,7 +56,7 @@ Then open `http://127.0.0.1:8800` and sign in as `admin@muxcloud.local`.
 
 ## Configuration
 
-Mount a `muxcloud.json` at `/app/muxcloud.json` or use environment variables (`MUXCLOUD_PUBLIC_URL`, `MUXCLOUD_DB_*`, `MUXCLOUD_AUTH_SIGNING_KEY`, `MUXCLOUD_ADMIN_*`, `MUXCLOUD_EMAIL_PROVIDER`, `MUXCLOUD_MAILGUN_API_KEY`). Behind a TLS reverse proxy, set `MUXCLOUD_PUBLIC_URL` to the https origin and allow WebSocket upgrades on `/v1.0/tunnel`, `/v1.0/events`, and `/m/`.
+Mount a `muxcloud.json` at `/app/muxcloud.json` or use environment variables (`MUXCLOUD_PUBLIC_URL`, `MUXCLOUD_DB_*`, `MUXCLOUD_AUTH_SIGNING_KEY`, `MUXCLOUD_ADMIN_*`, `MUXCLOUD_EMAIL_PROVIDER`, `MUXCLOUD_MAILGUN_API_KEY`). Behind a TLS reverse proxy, set `MUXCLOUD_PUBLIC_URL` to the https origin and allow WebSocket upgrades on `/v3.0/tunnel`, `/v3.0/events`, and `/m/`.
 
 Volumes: `/app/data` (SQLite and generated files), `/app/logs`, `/app/email-outbox` (File email provider).
 

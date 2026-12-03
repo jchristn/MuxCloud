@@ -4,7 +4,7 @@ namespace MuxCloud.Core.Responses
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Response of POST /v1.0/api/machines/enroll.
+    /// Response of POST /v3.0/api/machines/enroll.
     /// </summary>
     public class EnrollResponse
     {

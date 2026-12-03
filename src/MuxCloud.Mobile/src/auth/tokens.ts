@@ -1,6 +1,6 @@
 import { readSecret, secureKey, writeSecret } from '@/storage/secure';
 
-/** Tokens returned by `POST /v1.0/api/auth/login` with `client: "mobile"` and by `/auth/refresh`. */
+/** Tokens returned by `POST /v3.0/api/auth/login` with `client: "mobile"` and by `/auth/refresh`. */
 export interface TokenSet {
   accessToken: string;
   accessTokenExpiresUtc?: string;

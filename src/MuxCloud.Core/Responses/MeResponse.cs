@@ -5,7 +5,7 @@ namespace MuxCloud.Core.Responses
     using MuxCloud.Core.Models;
 
     /// <summary>
-    /// Response of GET /v1.0/api/auth/me.
+    /// Response of GET /v3.0/api/auth/me.
     /// </summary>
     public class MeResponse
     {

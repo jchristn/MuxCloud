@@ -5,7 +5,7 @@ namespace MuxCloud.Core.Requests
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Body of POST and PUT /v1.0/api/admin/plans.
+    /// Body of POST and PUT /v3.0/api/admin/plans.
     /// </summary>
     public class PlanSaveRequest
     {

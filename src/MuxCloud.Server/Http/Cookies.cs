@@ -34,7 +34,7 @@ namespace MuxCloud.Server.Http
         /// <returns>Set-Cookie value.</returns>
         public static string Refresh(string refreshToken, int maxAgeSeconds, bool secure)
         {
-            return Build(Constants.RefreshCookieName, refreshToken, "/v1.0/api/auth", maxAgeSeconds, secure);
+            return Build(Constants.RefreshCookieName, refreshToken, "/v3.0/api/auth", maxAgeSeconds, secure);
         }
 
         /// <summary>
@@ -47,7 +47,7 @@ namespace MuxCloud.Server.Http
             return new List<string>
             {
                 Build(Constants.SessionCookieName, String.Empty, "/", 0, secure),
-                Build(Constants.RefreshCookieName, String.Empty, "/v1.0/api/auth", 0, secure)
+                Build(Constants.RefreshCookieName, String.Empty, "/v3.0/api/auth", 0, secure)
             };
         }
 

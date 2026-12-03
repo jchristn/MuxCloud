@@ -35,7 +35,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// GET /v1.0/api/account.
+        /// GET /v3.0/api/account.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -47,7 +47,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// PUT /v1.0/api/account.
+        /// PUT /v3.0/api/account.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -61,7 +61,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/account/password.
+        /// POST /v3.0/api/account/password.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -75,7 +75,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/account/sessions.
+        /// GET /v3.0/api/account/sessions.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -88,7 +88,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/account/sessions/{id}.
+        /// DELETE /v3.0/api/account/sessions/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -96,13 +96,13 @@ namespace MuxCloud.Server.Handlers
         public async Task RevokeSessionAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            string id = Api.PathValue(ctx, "/v1.0/api/account/sessions/{id}", "id");
+            string id = Api.PathValue(ctx, "/v3.0/api/account/sessions/{id}", "id");
             await _Server.Accounts.RevokeSessionAsync(principal.User, id, ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/account.
+        /// DELETE /v3.0/api/account.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>

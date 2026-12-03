@@ -16,7 +16,7 @@ const SERVER = 'https://app.usemux.ai';
 describe('AuthController', () => {
   it('signs in as a mobile client and persists the tokens per server', async () => {
     const storage = memoryTokenStorage();
-    const { impl, calls } = fakeFetch({ 'POST /v1.0/api/auth/login': [{ status: 200, body: login(1) }] });
+    const { impl, calls } = fakeFetch({ 'POST /v3.0/api/auth/login': [{ status: 200, body: login(1) }] });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl, deviceName: 'Test phone' });
     await auth.signIn(' ada@example.com ', 'pw');
     expect(calls[0].body).toEqual({ email: 'ada@example.com', password: 'pw', client: 'mobile', deviceName: 'Test phone' });
@@ -29,8 +29,8 @@ describe('AuthController', () => {
     const storage = memoryTokenStorage();
     await storage.save(SERVER, { accessToken: 'mca_1', refreshToken: 'mcr_1' });
     const { impl, calls } = fakeFetch({
-      'GET /v1.0/api/auth/me': [{ status: 401, body: { error: 'InvalidToken' } }, { status: 200, body: { user, sessionId: 'ses_1', entitlements: {} } }],
-      'POST /v1.0/api/auth/refresh': [{ status: 200, body: login(2) }],
+      'GET /v3.0/api/auth/me': [{ status: 401, body: { error: 'InvalidToken' } }, { status: 200, body: { user, sessionId: 'ses_1', entitlements: {} } }],
+      'POST /v3.0/api/auth/refresh': [{ status: 200, body: login(2) }],
     });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
     await auth.restore();
@@ -45,7 +45,7 @@ describe('AuthController', () => {
   it('shares one refresh between concurrent callers (refresh tokens rotate)', async () => {
     const storage = memoryTokenStorage();
     await storage.save(SERVER, { accessToken: 'a', refreshToken: 'r' });
-    const { impl, calls } = fakeFetch({ 'POST /v1.0/api/auth/refresh': [{ status: 200, body: login(3) }] });
+    const { impl, calls } = fakeFetch({ 'POST /v3.0/api/auth/refresh': [{ status: 200, body: login(3) }] });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
     await auth.restore().catch(() => undefined);
     const results = await Promise.all([auth.refresh(), auth.refresh(), auth.refresh()]);
@@ -57,8 +57,8 @@ describe('AuthController', () => {
     const storage = memoryTokenStorage();
     await storage.save(SERVER, { accessToken: 'a', refreshToken: 'r' });
     const { impl } = fakeFetch({
-      'GET /v1.0/api/auth/me': [{ status: 401, body: { error: 'InvalidToken' } }],
-      'POST /v1.0/api/auth/refresh': [{ status: 401, body: { error: 'InvalidToken' } }],
+      'GET /v3.0/api/auth/me': [{ status: 401, body: { error: 'InvalidToken' } }],
+      'POST /v3.0/api/auth/refresh': [{ status: 401, body: { error: 'InvalidToken' } }],
     });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
     await auth.restore();
@@ -82,8 +82,8 @@ describe('AuthController', () => {
     const storage = memoryTokenStorage();
     const now = Date.parse('2026-11-17T12:00:00Z');
     const { impl, calls } = fakeFetch({
-      'POST /v1.0/api/auth/login': [{ status: 200, body: login(1, '2026-11-17T12:00:10Z') }],
-      'POST /v1.0/api/auth/refresh': [{ status: 200, body: login(2) }],
+      'POST /v3.0/api/auth/login': [{ status: 200, body: login(1, '2026-11-17T12:00:10Z') }],
+      'POST /v3.0/api/auth/refresh': [{ status: 200, body: login(2) }],
     });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl, now: () => now });
     await auth.signIn('ada@example.com', 'pw');
@@ -94,8 +94,8 @@ describe('AuthController', () => {
   it('gets a single-use WebSocket ticket with the bearer token', async () => {
     const storage = memoryTokenStorage();
     const { impl, calls } = fakeFetch({
-      'POST /v1.0/api/auth/login': [{ status: 200, body: login(1) }],
-      'POST /v1.0/api/ws-tickets': [{ status: 201, body: { ticket: 'wst_1', expiresUtc: '2999-01-01T00:00:00Z' } }],
+      'POST /v3.0/api/auth/login': [{ status: 200, body: login(1) }],
+      'POST /v3.0/api/ws-tickets': [{ status: 201, body: { ticket: 'wst_1', expiresUtc: '2999-01-01T00:00:00Z' } }],
     });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
     await auth.signIn('ada@example.com', 'pw');

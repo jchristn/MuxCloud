@@ -68,7 +68,7 @@ case "${1:-}" in
     nohup dotnet "$dll" --config "$STACK_DIR/muxcloud.json" >"$STACK_DIR/logs/console.log" 2>&1 &
     echo $! >"$pidfile"
     for _ in $(seq 1 60); do
-      if curl -fsS "$URL/v1.0/api/health" >/dev/null 2>&1; then echo "Mux Cloud is up at $URL (data in $STACK_DIR)"; exit 0; fi
+      if curl -fsS "$URL/v3.0/api/health" >/dev/null 2>&1; then echo "Mux Cloud is up at $URL (data in $STACK_DIR)"; exit 0; fi
       sleep 1
     done
     echo "The server did not answer on $URL; see $STACK_DIR/logs/console.log" >&2
@@ -85,7 +85,7 @@ case "${1:-}" in
     if running; then kill "$(cat "$pidfile")"; rm -f "$pidfile"; echo "Stopped."; else echo "Not running."; fi
     ;;
   status)
-    if running && curl -fsS "$URL/v1.0/api/health"; then echo; else echo "Not running."; exit 1; fi
+    if running && curl -fsS "$URL/v3.0/api/health"; then echo; else echo "Not running."; exit 1; fi
     ;;
   verify)
     latest="$(ls -t "$STACK_DIR"/email/* 2>/dev/null | head -1 || true)"

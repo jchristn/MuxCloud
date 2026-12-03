@@ -38,7 +38,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// POST /v1.0/api/devices: 201 for a new device, 200 when the token was already registered.
+        /// POST /v3.0/api/devices: 201 for a new device, 200 when the token was already registered.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -52,7 +52,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/devices.
+        /// GET /v3.0/api/devices.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -65,7 +65,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/devices/{id}.
+        /// DELETE /v3.0/api/devices/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -73,7 +73,7 @@ namespace MuxCloud.Server.Handlers
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            await _Server.Devices.DeleteAsync(principal.User, Api.PathValue(ctx, "/v1.0/api/devices/{id}", "id"), ctx.Token).ConfigureAwait(false);
+            await _Server.Devices.DeleteAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/devices/{id}", "id"), ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 

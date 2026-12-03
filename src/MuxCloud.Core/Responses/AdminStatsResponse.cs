@@ -4,7 +4,7 @@ namespace MuxCloud.Core.Responses
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Response of GET /v1.0/api/admin/stats.
+    /// Response of GET /v3.0/api/admin/stats.
     /// </summary>
     public class AdminStatsResponse
     {

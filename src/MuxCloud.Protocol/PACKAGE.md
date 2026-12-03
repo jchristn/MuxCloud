@@ -1,7 +1,7 @@
 # MuxCloud.Protocol
 
 Wire contracts for the Mux Cloud tunnel. A mux machine keeps one persistent outbound WebSocket to Mux Cloud
-(`wss://app.usemux.ai/v1.0/tunnel`). The cloud relays REST, streamed (SSE), and WebSocket traffic from the Mux Cloud
+(`wss://app.usemux.ai/v3.0/tunnel`). The cloud relays REST, streamed (SSE), and WebSocket traffic from the Mux Cloud
 dashboard and mobile app down that tunnel to the machine's local `mux serve` API.
 
 The package contains the envelope and payload models, the handshake proof helpers, close and error codes,

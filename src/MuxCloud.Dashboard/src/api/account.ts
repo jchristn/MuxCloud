@@ -1,7 +1,7 @@
 import type { ApiClient } from './client';
 import type { AccountUpdateRequest, AuthSession, Page, PageQuery, PasswordChangeRequest, User } from '../types';
 
-const base = '/v1.0/api/account';
+const base = '/v3.0/api/account';
 
 /** Account routes (REST_API.md "Account"). */
 export const accountApi = {

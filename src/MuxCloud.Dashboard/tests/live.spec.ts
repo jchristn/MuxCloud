@@ -96,7 +96,7 @@ test.describe('live server', () => {
     const select = page.getByLabel('API operation');
     const value = await select.evaluate(
       (el) =>
-        Array.from((el as HTMLSelectElement).options).find((o) => /^GET\s+\/v1\.0\/api\/health/.test(o.text))?.value ??
+        Array.from((el as HTMLSelectElement).options).find((o) => /^GET\s+\/v3\.0\/api\/health/.test(o.text))?.value ??
         '',
     );
     await select.selectOption(value);

@@ -18,7 +18,7 @@ namespace MuxCloud.Server.Handlers
     {
         #region Private-Members
 
-        private const string _ItemPath = "/v1.0/api/machines/{id}";
+        private const string _ItemPath = "/v3.0/api/machines/{id}";
         private readonly MuxCloudServer _Server;
 
         #endregion
@@ -39,7 +39,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// POST /v1.0/api/machines/enroll.
+        /// POST /v3.0/api/machines/enroll.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -53,7 +53,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/machines/sign-out. Anonymous; the body carries a sign-out proof over the machine secret.
+        /// POST /v3.0/api/machines/sign-out. Anonymous; the body carries a sign-out proof over the machine secret.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -66,7 +66,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/machines.
+        /// GET /v3.0/api/machines.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -99,7 +99,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/machines/{id}.
+        /// GET /v3.0/api/machines/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -112,7 +112,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// PUT /v1.0/api/machines/{id}.
+        /// PUT /v3.0/api/machines/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -127,7 +127,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/machines/{id}/revoke.
+        /// POST /v3.0/api/machines/{id}/revoke.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -135,12 +135,12 @@ namespace MuxCloud.Server.Handlers
         public async Task RevokeAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Machine machine = await _Server.Machines.RevokeAsync(principal.User, Api.PathValue(ctx, "/v1.0/api/machines/{id}/revoke", "id"), ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.RevokeAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/machines/{id}/revoke", "id"), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(machine, false)).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/machines/{id}.
+        /// DELETE /v3.0/api/machines/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -153,7 +153,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/machines/{id}/connections.
+        /// GET /v3.0/api/machines/{id}/connections.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -161,7 +161,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ConnectionsAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Machine machine = await _Server.Machines.ReadForUserAsync(principal.User, Api.PathValue(ctx, "/v1.0/api/machines/{id}/connections", "id"), ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.ReadForUserAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/machines/{id}/connections", "id"), ctx.Token).ConfigureAwait(false);
             PagedResult<MachineConnection> page = await _Server.Database.MachineConnections.EnumerateAsync(machine.TenantId, machine.Id, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }

@@ -12,7 +12,7 @@ Conversations stay on your machines. Mux Cloud stores your account and the list 
 
 The hosted service runs at [app.usemux.ai](https://app.usemux.ai). The code is MIT licensed, and you can run your own.
 
-> **Status:** 2.0.0, in step with mux 2.0.0. [PLAN.md](PLAN.md) has the architecture, decisions, and roadmap.
+> **Status:** 3.0.0 in development on `feature/v3.0.0`, in step with mux 3.0.0 ([ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md)). 2.0.0 is the released version. [PLAN.md](PLAN.md) has the architecture, decisions, and roadmap.
 
 ## How it works
 
@@ -22,10 +22,10 @@ The hosted service runs at [app.usemux.ai](https://app.usemux.ai). The code is M
         v                    v
  +---------------------------------------------+
  |              MuxCloud.Server                 |
- |  /v1.0/api/*   accounts, machines, billing   |
- |  /v1.0/events  live machine online/offline   |
+ |  /v3.0/api/*   accounts, machines, billing   |
+ |  /v3.0/events  live machine online/offline   |
  |  /m/{id}/*     relay (REST, SSE, WebSocket)  |
- |  /v1.0/tunnel  machine tunnels               |
+ |  /v3.0/tunnel  machine tunnels               |
  |  /             the dashboard (same origin)   |
  +---------------------------------------------+
         ^  one persistent outbound WebSocket per machine
@@ -67,7 +67,7 @@ echo "MUXCLOUD_DB_PASSWORD=choose-a-database-password" > .env
 echo "MUXCLOUD_ADMIN_PASSWORD=choose-an-admin-password" >> .env
 echo "MUXCLOUD_AUTH_SIGNING_KEY=$(openssl rand -hex 48)" >> .env
 docker compose up -d
-curl http://127.0.0.1:8800/v1.0/api/health
+curl http://127.0.0.1:8800/v3.0/api/health
 ```
 
 Open `http://127.0.0.1:8800`, sign in as `admin@muxcloud.local` with the admin password, or sign up. With the default `File` email provider, verification and reset emails land in `docker/email-outbox/`. Point mux at the server with `cloud.serverUrl` set to `http://127.0.0.1:8800`.

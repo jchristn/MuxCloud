@@ -22,7 +22,7 @@ describe('EventsClient', () => {
     const sockets: FakeSocket[] = [];
     const onEvent = vi.fn();
     const client = new EventsClient({
-      getUrl: () => 'ws://x/v1.0/events',
+      getUrl: () => 'ws://x/v3.0/events',
       socketFactory: (u) => {
         const s = new FakeSocket(u);
         sockets.push(s);

@@ -1,13 +1,13 @@
 # Mux Cloud REST API
 
-This is the reference for every REST route Mux Cloud serves. The WebSocket surfaces (`/v1.0/tunnel`, `/v1.0/events`, and relayed machine sockets) are in [WEBSOCKETS_API.md](WEBSOCKETS_API.md).
+This is the reference for every REST route Mux Cloud serves. The WebSocket surfaces (`/v3.0/tunnel`, `/v3.0/events`, and relayed machine sockets) are in [WEBSOCKETS_API.md](WEBSOCKETS_API.md).
 
 ## Conventions
 
 | Topic | Rule |
 | --- | --- |
 | Base URL | `https://app.usemux.ai`. A local server defaults to `http://127.0.0.1:8800`. |
-| Versioning | Every REST route is under `/v1.0/api/`. There is no second route tree. |
+| Versioning | Every REST route is under `/v3.0/api/`. There is no second route tree. |
 | Format | JSON request and response bodies, `Content-Type: application/json`, camelCase names, UTC ISO 8601 timestamps. Null properties are omitted. |
 | IDs | PrettyId k-sortable strings with a type prefix: `usr_`, `ten_`, `acct_`, `ses_`, `mch_`, `mcn_`, `dev_`, `pln_`, `sub_`, `eno_`, `aud_`, `req_`. |
 | Errors | `{ "error": "<Code>", "message": "<human readable>" }`. `error` is a stable code clients can localize. |
@@ -41,8 +41,8 @@ Mux Cloud accepts exactly one of these per request:
 
 | Carrier | Used by | Details |
 | --- | --- | --- |
-| `muxcloud_session` cookie | Browser (cloud dashboard, relayed machine dashboard) | Set by `POST /v1.0/api/auth/login` with `"client": "web"`. `HttpOnly; SameSite=Strict; Path=/`, plus `Secure` when served over HTTPS. Holds the access token (60 minutes). |
-| `muxcloud_refresh` cookie | Browser | Set alongside the session cookie. `HttpOnly; SameSite=Strict; Path=/v1.0/api/auth`, plus `Secure` over HTTPS. Holds the refresh token (30 days). Only sent to the auth routes. |
+| `muxcloud_session` cookie | Browser (cloud dashboard, relayed machine dashboard) | Set by `POST /v3.0/api/auth/login` with `"client": "web"`. `HttpOnly; SameSite=Strict; Path=/`, plus `Secure` when served over HTTPS. Holds the access token (60 minutes). |
+| `muxcloud_refresh` cookie | Browser | Set alongside the session cookie. `HttpOnly; SameSite=Strict; Path=/v3.0/api/auth`, plus `Secure` over HTTPS. Holds the refresh token (30 days). Only sent to the auth routes. |
 | `Authorization: Bearer <accessToken>` | Mobile app, scripts | Tokens are returned in the login body when `"client": "mobile"`. |
 
 **Cookie requests that change state** (any method other than GET, HEAD, and OPTIONS) must carry an `Origin` header equal to the server's public origin (`https://app.usemux.ai` in production, `Server.PublicUrl` in settings). Otherwise the server returns `403 OriginNotAllowed`. Bearer requests are not Origin-checked.
@@ -55,7 +55,7 @@ Auth routes are rate limited per IP and per email. Ten failed logins for one ema
 
 ## Health
 
-### `GET /v1.0/api/health`
+### `GET /v3.0/api/health`
 
 Anonymous.
 
@@ -68,7 +68,7 @@ Anonymous.
 
 ## Auth
 
-### `POST /v1.0/api/auth/signup`
+### `POST /v3.0/api/auth/signup`
 
 Anonymous. Creates a user with a personal tenant and account. The user is inactive until the email is verified. A verification email is sent.
 
@@ -100,7 +100,7 @@ Responses:
 
 `400 BadRequest`, `409 EmailInUse`, `429 TooManyAttempts`.
 
-### `POST /v1.0/api/auth/verify`
+### `POST /v3.0/api/auth/verify`
 
 Anonymous. Confirms an email address with the token from the verification email. Tokens are single use and expire after 48 hours.
 
@@ -115,7 +115,7 @@ Anonymous. Confirms an email address with the token from the verification email.
 
 `400 InvalidToken`.
 
-### `POST /v1.0/api/auth/verify/resend`
+### `POST /v3.0/api/auth/verify/resend`
 
 Anonymous. Sends a new verification email if the address belongs to an unverified user. It always answers the same way, so it reveals nothing.
 
@@ -125,7 +125,7 @@ Anonymous. Sends a new verification email if the address belongs to an unverifie
 
 `202 { "accepted": true }`. `429 TooManyAttempts`.
 
-### `POST /v1.0/api/auth/login`
+### `POST /v3.0/api/auth/login`
 
 Anonymous.
 
@@ -166,19 +166,19 @@ For `client: "web"`, `accessToken` and `refreshToken` are omitted and the two co
 
 `400 BadRequest`, `401 InvalidCredentials`, `403 EmailNotVerified`, `403 AccountDisabled`, `429 TooManyAttempts`.
 
-### `POST /v1.0/api/auth/refresh`
+### `POST /v3.0/api/auth/refresh`
 
 Anonymous route. Authenticates with a refresh token taken from the body (`{ "refreshToken": "mcr_..." }`) or from the `muxcloud_refresh` cookie. Returns the login response shape with new tokens (or new cookies), and invalidates the old refresh token.
 
 `401 InvalidToken`.
 
-### `POST /v1.0/api/auth/logout`
+### `POST /v3.0/api/auth/logout`
 
 Authenticated. Revokes the current session and clears the cookies.
 
 `204`.
 
-### `POST /v1.0/api/auth/password/forgot`
+### `POST /v3.0/api/auth/password/forgot`
 
 Anonymous. Emails a reset link (valid for 1 hour) if the address belongs to a user. It always answers the same way.
 
@@ -188,7 +188,7 @@ Anonymous. Emails a reset link (valid for 1 hour) if the address belongs to a us
 
 `202 { "accepted": true }`.
 
-### `POST /v1.0/api/auth/password/reset`
+### `POST /v3.0/api/auth/password/reset`
 
 Anonymous.
 
@@ -198,7 +198,7 @@ Anonymous.
 
 `200 { "reset": true }`. Every session for the user is revoked and a "password changed" email is sent. `400 InvalidToken`, `400 BadRequest`.
 
-### `GET /v1.0/api/auth/me`
+### `GET /v3.0/api/auth/me`
 
 Authenticated. Returns the current user, session, and entitlements.
 
@@ -219,12 +219,12 @@ All routes are authenticated and act on the current user.
 
 | Route | Request | Response |
 | --- | --- | --- |
-| `GET /v1.0/api/account` | none | `200` user object |
-| `PUT /v1.0/api/account` | `{ "firstName": "Ada", "lastName": "Lovelace" }` | `200` user object |
-| `POST /v1.0/api/account/password` | `{ "currentPassword": "...", "newPassword": "..." }` | `204`. Revokes every other session and sends a "password changed" email. `401 InvalidCredentials` if the current password is wrong. |
-| `GET /v1.0/api/account/sessions` | paging | `200` page of session objects |
-| `DELETE /v1.0/api/account/sessions/{id}` | none | `204` |
-| `DELETE /v1.0/api/account` | `{ "password": "..." }` | `204`. Deletes the account, revokes every machine and closes its tunnel, deletes the user's data, and sends an "account deleted" email. |
+| `GET /v3.0/api/account` | none | `200` user object |
+| `PUT /v3.0/api/account` | `{ "firstName": "Ada", "lastName": "Lovelace" }` | `200` user object |
+| `POST /v3.0/api/account/password` | `{ "currentPassword": "...", "newPassword": "..." }` | `204`. Revokes every other session and sends a "password changed" email. `401 InvalidCredentials` if the current password is wrong. |
+| `GET /v3.0/api/account/sessions` | paging | `200` page of session objects |
+| `DELETE /v3.0/api/account/sessions/{id}` | none | `204` |
+| `DELETE /v3.0/api/account` | `{ "password": "..." }` | `204`. Deletes the account, revokes every machine and closes its tunnel, deletes the user's data, and sends an "account deleted" email. |
 
 Session object:
 
@@ -246,7 +246,7 @@ Session object:
 
 ## Machines
 
-### `POST /v1.0/api/machines/enroll`
+### `POST /v3.0/api/machines/enroll`
 
 Anonymous route. The user's credentials go in the body. Mux calls this once per machine from "Connect to Mux Cloud" and stores the result in `settings.json` under `cloud`. It never stores the password.
 
@@ -295,7 +295,7 @@ Errors:
 | 402 | `EntitlementExceeded` | A new machine would exceed `machines.max` for the plan. Re-enrolling an existing fingerprint is always allowed. |
 | 429 | `TooManyAttempts` | Lockout, shared with login |
 
-### `POST /v1.0/api/machines/sign-out`
+### `POST /v3.0/api/machines/sign-out`
 
 Anonymous route, called by mux when its owner signs the machine out (`mux cloud logout`, `/cloud logout`, or Sign out in the desktop app, local dashboard, or VS Code). It revokes the machine and closes its tunnel with `4403`, so the machine stops appearing as an offline machine in the account. No password or token is sent; the body proves possession of the machine secret.
 
@@ -316,7 +316,7 @@ Response: `204`. No email is sent, because the owner asked for it. Signing in ag
 | --- | --- | --- |
 | 401 | `Unauthorized` | Unknown or already revoked machine, wrong proof, or a stale timestamp. Mux treats this as already signed out. |
 
-### `GET /v1.0/api/machines`
+### `GET /v3.0/api/machines`
 
 Authenticated. Returns the current user's machines, most recently seen first.
 
@@ -356,11 +356,11 @@ Authenticated. Returns the current user's machines, most recently seen first.
 }
 ```
 
-### `GET /v1.0/api/machines/{id}`
+### `GET /v3.0/api/machines/{id}`
 
 `200` machine object. `404 NotFound`.
 
-### `PUT /v1.0/api/machines/{id}`
+### `PUT /v3.0/api/machines/{id}`
 
 Rename a machine. The new name is sent to the machine on its next welcome.
 
@@ -370,19 +370,19 @@ Rename a machine. The new name is sent to the machine on its next welcome.
 
 `200` machine object. `400 BadRequest`, `404 NotFound`.
 
-### `POST /v1.0/api/machines/{id}/revoke`
+### `POST /v3.0/api/machines/{id}/revoke`
 
 Invalidates the machine secret and closes the live tunnel with `4403`. The machine record stays (`revoked: true`) so its history remains visible. The machine has to be enrolled again before it can reconnect. A "machine revoked" email is sent.
 
 `200` machine object. `404 NotFound`.
 
-### `DELETE /v1.0/api/machines/{id}`
+### `DELETE /v3.0/api/machines/{id}`
 
 Revokes the machine (as above) and deletes the record and its connection history.
 
 `204`. `404 NotFound`.
 
-### `GET /v1.0/api/machines/{id}/connections`
+### `GET /v3.0/api/machines/{id}/connections`
 
 Connection history, newest first, paged.
 
@@ -416,12 +416,12 @@ Connection history, newest first, paged.
 
 | Route | Auth | Response |
 | --- | --- | --- |
-| `GET /v1.0/api/billing/plans` | Anonymous | `200 [ plan ]`, public active plans only |
-| `GET /v1.0/api/billing/subscription` | Authenticated | `200` subscription object, or `200 null` when the account has none |
-| `GET /v1.0/api/billing/entitlements` | Authenticated | `200` entitlements object |
-| `POST /v1.0/api/billing/checkout` | Authenticated | `{ "planCode": "pro" }`. Returns `200 { "url": "..." }` from the billing provider. `501 NotImplemented` while no provider is configured (2.0.0). |
-| `POST /v1.0/api/billing/portal` | Authenticated | `200 { "url": "..." }`, or `501 NotImplemented` |
-| `POST /v1.0/api/billing/webhooks/{provider}` | Provider signature | `200`. `404 NotFound` for a provider that is not configured. |
+| `GET /v3.0/api/billing/plans` | Anonymous | `200 [ plan ]`, public active plans only |
+| `GET /v3.0/api/billing/subscription` | Authenticated | `200` subscription object, or `200 null` when the account has none |
+| `GET /v3.0/api/billing/entitlements` | Authenticated | `200` entitlements object |
+| `POST /v3.0/api/billing/checkout` | Authenticated | `{ "planCode": "pro" }`. Returns `200 { "url": "..." }` from the billing provider. `501 NotImplemented` while no provider is configured (2.0.0). |
+| `POST /v3.0/api/billing/portal` | Authenticated | `200 { "url": "..." }`, or `501 NotImplemented` |
+| `POST /v3.0/api/billing/webhooks/{provider}` | Provider signature | `200`. `404 NotFound` for a provider that is not configured. |
 
 Plan:
 
@@ -473,7 +473,7 @@ Entitlements merge every active subscription with the account's admin overrides.
 
 ## WebSocket tickets
 
-### `POST /v1.0/api/ws-tickets`
+### `POST /v3.0/api/ws-tickets`
 
 Authenticated, bearer only. This is how the mobile app authenticates WebSocket connections. Browsers use the session cookie instead.
 
@@ -482,7 +482,7 @@ Authenticated, bearer only. This is how the mobile app authenticates WebSocket c
 { "ticket": "wst_...", "expiresUtc": "2026-11-17T18:00:30.0000000Z" }
 ```
 
-A ticket is single use and valid for 30 seconds. Pass it as `?ticket=` to `/v1.0/events` or `/m/{machineId}/v1.0/ws`.
+A ticket is single use and valid for 30 seconds. Pass it as `?ticket=` to `/v3.0/events` or `/m/{machineId}/v3.0/ws`.
 
 ---
 
@@ -492,7 +492,7 @@ A ticket is single use and valid for 30 seconds. Pass it as `?ticket=` to `/v1.0
 
 Authenticated, by cookie or bearer. Relays the request to the machine's local mux API through its tunnel.
 
-The path after `/m/{machineId}` is the machine-local path: `GET /m/mch_x/v1.0/api/sessions` reaches the machine's `GET /v1.0/api/sessions`, and `GET /m/mch_x/dashboard` returns that machine's own mux dashboard, rendered to call back through the relay. Under the parity rule the response is exactly what the machine returned. Streamed responses, such as the server-sent events from `POST /m/{id}/v1.0/api/chat/stream`, are flushed to the client as they arrive.
+The path after `/m/{machineId}` is the machine-local path: `GET /m/mch_x/v3.0/api/sessions` reaches the machine's `GET /v3.0/api/sessions`, and `GET /m/mch_x/dashboard` returns that machine's own mux dashboard, rendered to call back through the relay. Under the parity rule the response is exactly what the machine returned. Streamed responses, such as the server-sent events from `POST /m/{id}/v3.0/api/chat/stream`, are flushed to the client as they arrive.
 
 Before relaying, Mux Cloud:
 
@@ -515,7 +515,7 @@ Request history records method, path template (`/m/{machineId}/...`), status, du
 
 Push devices for the mobile app. All routes are authenticated and scoped to the current user's tenant and user. The Expo push token is stored but never returned.
 
-### `POST /v1.0/api/devices`
+### `POST /v3.0/api/devices`
 
 Register this device for push notifications.
 
@@ -537,11 +537,11 @@ Register this device for push notifications.
 
 `400 BadRequest` for an invalid token, platform, or name. `409 Conflict` past `Push.MaxDevicesPerUser` (default 20).
 
-### `GET /v1.0/api/devices`
+### `GET /v3.0/api/devices`
 
 `200` with the user's devices, newest first, in the same shape (no tokens).
 
-### `DELETE /v1.0/api/devices/{id}`
+### `DELETE /v3.0/api/devices/{id}`
 
 `204`. `404 NotFound` for a device that is missing or belongs to someone else. Deleting a user deletes their devices.
 
@@ -565,25 +565,25 @@ Every admin route requires a user with `isAdmin: true`. Anyone else gets `403 Fo
 
 | Route | Description |
 | --- | --- |
-| `GET /v1.0/api/admin/stats` | `200 { "users": 12, "machines": 30, "onlineMachines": 18, "liveConnections": 18, "relayStreams": 4, "eventSubscribers": 7 }` |
-| `GET /v1.0/api/admin/users` | Paged users. Filter with `email` (substring). |
-| `GET /v1.0/api/admin/users/{id}` | User object |
-| `PUT /v1.0/api/admin/users/{id}` | `{ "active": true, "isAdmin": false, "emailVerified": true, "firstName": "...", "lastName": "..." }`. Disabling a user revokes their sessions and closes their machines' tunnels. |
-| `DELETE /v1.0/api/admin/users/{id}` | Deletes the user and their account. `409 Conflict` for the protected seed admin. |
-| `PUT /v1.0/api/admin/users/{id}/password` | `{ "password": "..." }` sets the user's password (same length rules as signup). Sends no email. Revokes all of the user's sessions and refresh tokens; when an administrator sets their own password, the session making the call stays signed in. Returns `204`. Audited as `admin.user.password.set`. |
-| `POST /v1.0/api/admin/users/{id}/password-reset` | Emails the user the standard password reset link (valid one hour) and changes nothing else. Returns `202 { "accepted": true }`; `409 Conflict` when the user is disabled. Audited as `admin.user.password.reset`. |
-| `GET /v1.0/api/admin/machines` | Paged machines across all accounts. Filter with `online`, `name`, and `userId`. |
-| `GET /v1.0/api/admin/plans` | All plans, including inactive and private ones |
-| `POST /v1.0/api/admin/plans` | Create a plan: `{ "code": "pro", "name": "Pro", "priceCents": 900, "currency": "usd", "interval": "month", "active": true, "public": true, "features": [ { "key": "machines.max", "limit": 10 } ] }` |
-| `PUT /v1.0/api/admin/plans/{id}` | Update a plan. The same body as create. |
-| `GET /v1.0/api/admin/accounts/{accountId}/overrides` | Entitlement overrides for an account |
-| `POST /v1.0/api/admin/accounts/{accountId}/overrides` | `{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }` returns `201` with the override |
-| `DELETE /v1.0/api/admin/accounts/{accountId}/overrides/{id}` | `204` |
-| `GET /v1.0/api/admin/audit` | Paged audit records. Filter with `eventType`, `userId`, `fromUtc`, and `toUtc`. |
-| `GET /v1.0/api/admin/settings` | Effective server settings with secrets shown as `"(set)"` or `"(not set)"`, and environment-overridden fields listed in `environmentOverrides`. Read only in 2.0.0. |
-| `POST /v1.0/api/admin/email/test` | `{ "to": "ops@example.com" }` sends the admin test email. Returns `202`. |
+| `GET /v3.0/api/admin/stats` | `200 { "users": 12, "machines": 30, "onlineMachines": 18, "liveConnections": 18, "relayStreams": 4, "eventSubscribers": 7 }` |
+| `GET /v3.0/api/admin/users` | Paged users. Filter with `email` (substring). |
+| `GET /v3.0/api/admin/users/{id}` | User object |
+| `PUT /v3.0/api/admin/users/{id}` | `{ "active": true, "isAdmin": false, "emailVerified": true, "firstName": "...", "lastName": "..." }`. Disabling a user revokes their sessions and closes their machines' tunnels. |
+| `DELETE /v3.0/api/admin/users/{id}` | Deletes the user and their account. `409 Conflict` for the protected seed admin. |
+| `PUT /v3.0/api/admin/users/{id}/password` | `{ "password": "..." }` sets the user's password (same length rules as signup). Sends no email. Revokes all of the user's sessions and refresh tokens; when an administrator sets their own password, the session making the call stays signed in. Returns `204`. Audited as `admin.user.password.set`. |
+| `POST /v3.0/api/admin/users/{id}/password-reset` | Emails the user the standard password reset link (valid one hour) and changes nothing else. Returns `202 { "accepted": true }`; `409 Conflict` when the user is disabled. Audited as `admin.user.password.reset`. |
+| `GET /v3.0/api/admin/machines` | Paged machines across all accounts. Filter with `online`, `name`, and `userId`. |
+| `GET /v3.0/api/admin/plans` | All plans, including inactive and private ones |
+| `POST /v3.0/api/admin/plans` | Create a plan: `{ "code": "pro", "name": "Pro", "priceCents": 900, "currency": "usd", "interval": "month", "active": true, "public": true, "features": [ { "key": "machines.max", "limit": 10 } ] }` |
+| `PUT /v3.0/api/admin/plans/{id}` | Update a plan. The same body as create. |
+| `GET /v3.0/api/admin/accounts/{accountId}/overrides` | Entitlement overrides for an account |
+| `POST /v3.0/api/admin/accounts/{accountId}/overrides` | `{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }` returns `201` with the override |
+| `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}` | `204` |
+| `GET /v3.0/api/admin/audit` | Paged audit records. Filter with `eventType`, `userId`, `fromUtc`, and `toUtc`. |
+| `GET /v3.0/api/admin/settings` | Effective server settings with secrets shown as `"(set)"` or `"(not set)"`, and environment-overridden fields listed in `environmentOverrides`. Read only in 2.0.0. |
+| `POST /v3.0/api/admin/email/test` | `{ "to": "ops@example.com" }` sends the admin test email. Returns `202`. |
 
-User object (the admin routes and `GET /v1.0/api/account` return the same shape):
+User object (the admin routes and `GET /v3.0/api/account` return the same shape):
 
 ```json
 {
@@ -603,7 +603,7 @@ User object (the admin routes and `GET /v1.0/api/account` return the same shape)
 
 `active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in.
 
-Audit record (`GET /v1.0/api/admin/audit` returns a page of these):
+Audit record (`GET /v3.0/api/admin/audit` returns a page of these):
 
 ```json
 {
@@ -637,11 +637,11 @@ These are admin routes. Bodies are never captured for relay routes.
 
 | Route | Description |
 | --- | --- |
-| `GET /v1.0/api/request-history` | Paged list without bodies. Filters: `method`, `statusCode`, `pathContains`, `fromUtc`, `toUtc`, `userId`. |
-| `GET /v1.0/api/request-history/summary?fromUtc=&toUtc=&bucketMinutes=` | `{ "totalCount", "totalSuccess", "totalFailure", "averageDurationMs", "buckets": [ { "bucketStartUtc", "bucketEndUtc", "successCount", "failureCount", "averageDurationMs" } ] }`. Empty buckets are filled in. |
-| `GET /v1.0/api/request-history/{id}` | Full entry, including captured (truncated, redacted) bodies for non-relay routes |
-| `DELETE /v1.0/api/request-history/{id}` | `204` |
-| `DELETE /v1.0/api/request-history` | Delete by the same filters. Returns `200 { "deletedCount": 42 }`. |
+| `GET /v3.0/api/request-history` | Paged list without bodies. Filters: `method`, `statusCode`, `pathContains`, `fromUtc`, `toUtc`, `userId`. |
+| `GET /v3.0/api/request-history/summary?fromUtc=&toUtc=&bucketMinutes=` | `{ "totalCount", "totalSuccess", "totalFailure", "averageDurationMs", "buckets": [ { "bucketStartUtc", "bucketEndUtc", "successCount", "failureCount", "averageDurationMs" } ] }`. Empty buckets are filled in. |
+| `GET /v3.0/api/request-history/{id}` | Full entry, including captured (truncated, redacted) bodies for non-relay routes |
+| `DELETE /v3.0/api/request-history/{id}` | `204` |
+| `DELETE /v3.0/api/request-history` | Delete by the same filters. Returns `200 { "deletedCount": 42 }`. |
 
 A request history entry:
 
@@ -649,8 +649,8 @@ A request history entry:
 {
   "id": "req_...",
   "method": "GET",
-  "path": "/v1.0/api/machines",
-  "pathTemplate": "/v1.0/api/machines",
+  "path": "/v3.0/api/machines",
+  "pathTemplate": "/v3.0/api/machines",
   "statusCode": 200,
   "durationMs": 3.41,
   "requestBytes": 0,
@@ -669,4 +669,4 @@ The detail route adds `requestHeaders`, `responseHeaders`, `requestBody`, `respo
 "requestHeaders": { "Accept": "application/json", "X-Forwarded-For": "203.0.113.7" }
 ```
 
-Only API traffic is recorded: `/v1.0/api/...` (except `/v1.0/api/health`), relayed `/m/{machineId}/...` traffic, and the `/v1.0/tunnel` and `/v1.0/events` sockets. Dashboard files and the dashboard page itself are never recorded.
+Only API traffic is recorded: `/v3.0/api/...` (except `/v3.0/api/health`), relayed `/m/{machineId}/...` traffic, and the `/v3.0/tunnel` and `/v3.0/events` sockets. Dashboard files and the dashboard page itself are never recorded.

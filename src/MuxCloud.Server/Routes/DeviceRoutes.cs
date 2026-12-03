@@ -27,9 +27,9 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             DeviceHandler h = new DeviceHandler(Server);
-            Add(app, HttpMethod.POST, "/v1.0/api/devices", true, "Devices", "Register a push device", h.RegisterAsync, true);
-            Add(app, HttpMethod.GET, "/v1.0/api/devices", true, "Devices", "List push devices", h.ListAsync);
-            Add(app, HttpMethod.DELETE, "/v1.0/api/devices/{id}", true, "Devices", "Remove a push device", h.DeleteAsync);
+            Add(app, HttpMethod.POST, "/v3.0/api/devices", true, "Devices", "Register a push device", h.RegisterAsync, true);
+            Add(app, HttpMethod.GET, "/v3.0/api/devices", true, "Devices", "List push devices", h.ListAsync);
+            Add(app, HttpMethod.DELETE, "/v3.0/api/devices/{id}", true, "Devices", "Remove a push device", h.DeleteAsync);
         }
 
         #endregion

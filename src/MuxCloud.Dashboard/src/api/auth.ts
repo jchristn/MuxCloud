@@ -10,7 +10,7 @@ import type {
   VerifyResponse,
 } from '../types';
 
-const base = '/v1.0/api/auth';
+const base = '/v3.0/api/auth';
 
 /** Auth routes (REST_API.md "Auth"). */
 export const authApi = {

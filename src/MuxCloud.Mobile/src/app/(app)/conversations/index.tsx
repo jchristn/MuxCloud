@@ -10,7 +10,7 @@ import { useAuth } from '@/state/AuthContext';
 import { useAsync } from '@/state/useAsync';
 import { spacing } from '@/theme/palette';
 
-/** Conversations from every online machine, filterable by machine (fans out GET /m/{id}/v1.0/api/sessions). */
+/** Conversations from every online machine, filterable by machine (fans out GET /m/{id}/v3.0/api/sessions). */
 export default function AllConversations() {
   const { t, i18n } = useTranslation();
   const { auth } = useAuth();

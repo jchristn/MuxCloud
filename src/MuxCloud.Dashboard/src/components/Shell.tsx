@@ -11,7 +11,7 @@ import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { TopbarSlotProvider, useTopbarSlotHost } from '../context/TopbarSlotContext';
 
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '3.0.0';
 const GITHUB_URL = 'https://github.com/jchristn/MuxCloud';
 
 interface NavItem {

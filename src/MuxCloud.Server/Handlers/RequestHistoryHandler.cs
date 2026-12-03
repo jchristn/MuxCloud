@@ -35,7 +35,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// GET /v1.0/api/request-history.
+        /// GET /v3.0/api/request-history.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -54,7 +54,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/request-history/summary.
+        /// GET /v3.0/api/request-history/summary.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -72,7 +72,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/request-history/{id}.
+        /// GET /v3.0/api/request-history/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -81,13 +81,13 @@ namespace MuxCloud.Server.Handlers
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            string id = Api.PathValue(ctx, "/v1.0/api/request-history/{id}", "id");
+            string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
             RequestHistoryEntry entry = await _Server.Database.RequestHistory.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Request");
             await Api.SendJsonAsync(ctx, rc, 200, entry).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/request-history/{id}.
+        /// DELETE /v3.0/api/request-history/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -96,13 +96,13 @@ namespace MuxCloud.Server.Handlers
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            string id = Api.PathValue(ctx, "/v1.0/api/request-history/{id}", "id");
+            string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
             if (!await _Server.Database.RequestHistory.DeleteAsync(id, ctx.Token).ConfigureAwait(false)) throw ApiException.NotFound("Request");
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/request-history.
+        /// DELETE /v3.0/api/request-history.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>

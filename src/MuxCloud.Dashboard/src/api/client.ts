@@ -4,7 +4,7 @@ import { buildQuery } from './query';
 /**
  * How the client authenticates.
  * - `cookie`: the browser dashboard. The HttpOnly `muxcloud_session` cookie travels automatically
- *   (`credentials: 'include'`); refresh posts to `/v1.0/api/auth/refresh` with the `muxcloud_refresh` cookie.
+ *   (`credentials: 'include'`); refresh posts to `/v3.0/api/auth/refresh` with the `muxcloud_refresh` cookie.
  * - `bearer`: the mobile app and scripts. `getAccessToken` supplies the token and `refreshTokens` renews it.
  */
 export type AuthMode = 'cookie' | 'bearer';
@@ -51,10 +51,10 @@ export interface RawResult {
 }
 
 const NO_REFRESH_PATHS = [
-  '/v1.0/api/auth/login',
-  '/v1.0/api/auth/refresh',
-  '/v1.0/api/auth/signup',
-  '/v1.0/api/auth/logout',
+  '/v3.0/api/auth/login',
+  '/v3.0/api/auth/refresh',
+  '/v3.0/api/auth/signup',
+  '/v3.0/api/auth/logout',
 ];
 
 /**
@@ -234,7 +234,7 @@ export class ApiClient {
       return this.options.refreshTokens ? this.options.refreshTokens() : false;
     }
     try {
-      const response = await this.fetchOnce('/v1.0/api/auth/refresh', { method: 'POST', body: {} });
+      const response = await this.fetchOnce('/v3.0/api/auth/refresh', { method: 'POST', body: {} });
       return response.ok;
     } catch {
       return false;

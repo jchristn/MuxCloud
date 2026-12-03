@@ -138,8 +138,8 @@ namespace Test.Shared.Suites
                     using (CoreFixture f = await CoreFixture.CreateAsync(token).ConfigureAwait(false))
                     {
                         DateTime now = DateTime.UtcNow;
-                        await f.Db.RequestHistory.CreateAsync(new RequestHistoryEntry { Method = "GET", Path = "/v1.0/api/machines", StatusCode = 200, DurationMs = 2, CreatedUtc = now.AddMinutes(-2), RequestBody = "x" }, token).ConfigureAwait(false);
-                        await f.Db.RequestHistory.CreateAsync(new RequestHistoryEntry { Method = "POST", Path = "/v1.0/api/auth/login", StatusCode = 401, DurationMs = 4, CreatedUtc = now.AddMinutes(-1) }, token).ConfigureAwait(false);
+                        await f.Db.RequestHistory.CreateAsync(new RequestHistoryEntry { Method = "GET", Path = "/v3.0/api/machines", StatusCode = 200, DurationMs = 2, CreatedUtc = now.AddMinutes(-2), RequestBody = "x" }, token).ConfigureAwait(false);
+                        await f.Db.RequestHistory.CreateAsync(new RequestHistoryEntry { Method = "POST", Path = "/v3.0/api/auth/login", StatusCode = 401, DurationMs = 4, CreatedUtc = now.AddMinutes(-1) }, token).ConfigureAwait(false);
                         PagedResult<RequestHistoryEntry> gets = await f.Db.RequestHistory.EnumerateAsync(new RequestHistoryFilter { Method = "get" }, new PageRequest(), token).ConfigureAwait(false);
                         TestAssert.Equal(1L, gets.TotalCount, "method filter");
                         TestAssert.Equal(String.Empty, gets.Items[0].RequestBody, "list omits bodies");

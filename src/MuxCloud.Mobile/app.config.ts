@@ -29,8 +29,8 @@ const withoutPushEntitlement: ConfigPlugin = (cfg) =>
   });
 
 // Kept in step with the Mux Cloud release (no independent app versioning).
-const VERSION = '2.0.0';
-const STORE_VERSION = '2.0.0';
+const VERSION = '3.0.0';
+const STORE_VERSION = '3.0.0';
 const SPLASH_BACKGROUND = '#101418';
 const FACE_ID_USAGE = 'Mux uses Face ID to unlock the app.';
 

@@ -14,7 +14,7 @@ export async function ticketUrl(auth: AuthController, path: string): Promise<str
 }
 
 /**
- * The account events client (`/v1.0/events`) wired for mobile: each connection attempt fetches a fresh single-use
+ * The account events client (`/v3.0/events`) wired for mobile: each connection attempt fetches a fresh single-use
  * ticket, and a 4401 close signs the app out.
  */
 export function createAccountEvents(
@@ -23,7 +23,7 @@ export function createAccountEvents(
   socketFactory: (url: string) => SocketLike = nativeSocketFactory,
 ): EventsClient {
   return new EventsClient({
-    getUrl: () => ticketUrl(auth, '/v1.0/events'),
+    getUrl: () => ticketUrl(auth, '/v3.0/events'),
     socketFactory,
     onEvent: handlers.onEvent,
     onStateChange: handlers.onStateChange,
@@ -33,7 +33,7 @@ export function createAccountEvents(
   });
 }
 
-/** A machine's relayed mux WebSocket (`/m/{id}/v1.0/ws`) with ticket authentication. */
+/** A machine's relayed mux WebSocket (`/m/{id}/v3.0/ws`) with ticket authentication. */
 export function createMachineSocket(
   auth: AuthController,
   machineId: string,
@@ -41,7 +41,7 @@ export function createMachineSocket(
 ): MachineSocket {
   return new MachineSocket({
     ...options,
-    getUrl: () => ticketUrl(auth, relayPath(machineId, '/v1.0/ws')),
+    getUrl: () => ticketUrl(auth, relayPath(machineId, '/v3.0/ws')),
     socketFactory: options.socketFactory ?? nativeSocketFactory,
   });
 }

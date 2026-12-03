@@ -25,12 +25,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/health",
+              "raw": "{{baseUrl}}/v3.0/api/health",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "health"
               ]
@@ -58,12 +58,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/signup",
+              "raw": "{{baseUrl}}/v3.0/api/auth/signup",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "signup"
@@ -95,12 +95,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/verify",
+              "raw": "{{baseUrl}}/v3.0/api/auth/verify",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "verify"
@@ -132,12 +132,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/verify/resend",
+              "raw": "{{baseUrl}}/v3.0/api/auth/verify/resend",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "verify",
@@ -170,12 +170,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/login",
+              "raw": "{{baseUrl}}/v3.0/api/auth/login",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "login"
@@ -223,12 +223,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/login",
+              "raw": "{{baseUrl}}/v3.0/api/auth/login",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "login"
@@ -276,12 +276,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/refresh",
+              "raw": "{{baseUrl}}/v3.0/api/auth/refresh",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "refresh"
@@ -324,12 +324,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/me",
+              "raw": "{{baseUrl}}/v3.0/api/auth/me",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "me"
@@ -349,12 +349,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/password/forgot",
+              "raw": "{{baseUrl}}/v3.0/api/auth/password/forgot",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "password",
@@ -387,12 +387,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/password/reset",
+              "raw": "{{baseUrl}}/v3.0/api/auth/password/reset",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "password",
@@ -420,12 +420,12 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/auth/logout",
+              "raw": "{{baseUrl}}/v3.0/api/auth/logout",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "auth",
                 "logout"
@@ -446,12 +446,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/account",
+              "raw": "{{baseUrl}}/v3.0/api/account",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "account"
               ]
@@ -470,12 +470,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/account",
+              "raw": "{{baseUrl}}/v3.0/api/account",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "account"
               ]
@@ -503,12 +503,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/account/password",
+              "raw": "{{baseUrl}}/v3.0/api/account/password",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "account",
                 "password"
@@ -532,12 +532,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/account/sessions?pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/account/sessions?pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "account",
                 "sessions"
@@ -562,12 +562,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/account/sessions/{{sessionId}}",
+              "raw": "{{baseUrl}}/v3.0/api/account/sessions/{{sessionId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "account",
                 "sessions",
@@ -588,12 +588,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/account",
+              "raw": "{{baseUrl}}/v3.0/api/account",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "account"
               ]
@@ -627,12 +627,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/enroll",
+              "raw": "{{baseUrl}}/v3.0/api/machines/enroll",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "enroll"
@@ -704,12 +704,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/sign-out",
+              "raw": "{{baseUrl}}/v3.0/api/machines/sign-out",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "sign-out"
@@ -736,12 +736,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines?online=true&name=&includeRevoked=false&pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/machines?online=true&name=&includeRevoked=false&pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines"
               ],
@@ -777,12 +777,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/{{machineId}}",
+              "raw": "{{baseUrl}}/v3.0/api/machines/{{machineId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "{{machineId}}"
@@ -802,12 +802,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/{{machineId}}",
+              "raw": "{{baseUrl}}/v3.0/api/machines/{{machineId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "{{machineId}}"
@@ -831,12 +831,12 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/{{machineId}}/revoke",
+              "raw": "{{baseUrl}}/v3.0/api/machines/{{machineId}}/revoke",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "{{machineId}}",
@@ -852,12 +852,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/{{machineId}}/connections?pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/machines/{{machineId}}/connections?pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "{{machineId}}",
@@ -883,12 +883,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/machines/{{machineId}}",
+              "raw": "{{baseUrl}}/v3.0/api/machines/{{machineId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "machines",
                 "{{machineId}}"
@@ -909,14 +909,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/m/{{machineId}}/v1.0/api/health",
+              "raw": "{{baseUrl}}/m/{{machineId}}/v3.0/api/health",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "m",
                 "{{machineId}}",
-                "v1.0",
+                "v3.0",
                 "api",
                 "health"
               ]
@@ -930,14 +930,14 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/m/{{machineId}}/v1.0/api/sessions",
+              "raw": "{{baseUrl}}/m/{{machineId}}/v3.0/api/sessions",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "m",
                 "{{machineId}}",
-                "v1.0",
+                "v3.0",
                 "api",
                 "sessions"
               ]
@@ -975,14 +975,14 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/m/{{machineId}}/v1.0/api/chat/stream",
+              "raw": "{{baseUrl}}/m/{{machineId}}/v3.0/api/chat/stream",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "m",
                 "{{machineId}}",
-                "v1.0",
+                "v3.0",
                 "api",
                 "chat",
                 "stream"
@@ -1012,12 +1012,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/billing/plans",
+              "raw": "{{baseUrl}}/v3.0/api/billing/plans",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "billing",
                 "plans"
@@ -1035,12 +1035,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/billing/subscription",
+              "raw": "{{baseUrl}}/v3.0/api/billing/subscription",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "billing",
                 "subscription"
@@ -1055,12 +1055,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/billing/entitlements",
+              "raw": "{{baseUrl}}/v3.0/api/billing/entitlements",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "billing",
                 "entitlements"
@@ -1080,12 +1080,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/billing/checkout",
+              "raw": "{{baseUrl}}/v3.0/api/billing/checkout",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "billing",
                 "checkout"
@@ -1109,12 +1109,12 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/billing/portal",
+              "raw": "{{baseUrl}}/v3.0/api/billing/portal",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "billing",
                 "portal"
@@ -1135,17 +1135,17 @@
             "method": "POST",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/ws-tickets",
+              "raw": "{{baseUrl}}/v3.0/api/ws-tickets",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "ws-tickets"
               ]
             },
-            "description": "Valid for 30 seconds. Use as ?ticket= on /v1.0/events or /m/{machineId}/v1.0/ws."
+            "description": "Valid for 30 seconds. Use as ?ticket= on /v3.0/events or /m/{machineId}/v3.0/ws."
           },
           "event": [
             {
@@ -1176,12 +1176,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/devices",
+              "raw": "{{baseUrl}}/v3.0/api/devices",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "devices"
               ]
@@ -1215,12 +1215,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/devices",
+              "raw": "{{baseUrl}}/v3.0/api/devices",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "devices"
               ]
@@ -1234,12 +1234,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/devices/{{deviceId}}",
+              "raw": "{{baseUrl}}/v3.0/api/devices/{{deviceId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "devices",
                 "{{deviceId}}"
@@ -1260,12 +1260,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/stats",
+              "raw": "{{baseUrl}}/v3.0/api/admin/stats",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "stats"
@@ -1280,12 +1280,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/users?email=&pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/admin/users?email=&pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "users"
@@ -1314,12 +1314,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/users/{{userId}}",
+              "raw": "{{baseUrl}}/v3.0/api/admin/users/{{userId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "users",
@@ -1340,12 +1340,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/users/{{userId}}",
+              "raw": "{{baseUrl}}/v3.0/api/admin/users/{{userId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "users",
@@ -1375,12 +1375,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/users/{{userId}}/password",
+              "raw": "{{baseUrl}}/v3.0/api/admin/users/{{userId}}/password",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "users",
@@ -1411,12 +1411,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/users/{{userId}}/password-reset",
+              "raw": "{{baseUrl}}/v3.0/api/admin/users/{{userId}}/password-reset",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "users",
@@ -1442,12 +1442,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/users/{{userId}}",
+              "raw": "{{baseUrl}}/v3.0/api/admin/users/{{userId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "users",
@@ -1463,12 +1463,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/machines?online=&name=&userId=&pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/admin/machines?online=&name=&userId=&pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "machines"
@@ -1505,12 +1505,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/plans",
+              "raw": "{{baseUrl}}/v3.0/api/admin/plans",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "plans"
@@ -1530,12 +1530,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/plans",
+              "raw": "{{baseUrl}}/v3.0/api/admin/plans",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "plans"
@@ -1575,12 +1575,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/plans/{{planId}}",
+              "raw": "{{baseUrl}}/v3.0/api/admin/plans/{{planId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "plans",
@@ -1605,12 +1605,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/accounts/{{accountId}}/overrides",
+              "raw": "{{baseUrl}}/v3.0/api/admin/accounts/{{accountId}}/overrides",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "accounts",
@@ -1632,12 +1632,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/accounts/{{accountId}}/overrides",
+              "raw": "{{baseUrl}}/v3.0/api/admin/accounts/{{accountId}}/overrides",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "accounts",
@@ -1674,12 +1674,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/accounts/{{accountId}}/overrides/{{overrideId}}",
+              "raw": "{{baseUrl}}/v3.0/api/admin/accounts/{{accountId}}/overrides/{{overrideId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "accounts",
@@ -1697,12 +1697,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/audit?eventType=&userId=&pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/admin/audit?eventType=&userId=&pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "audit"
@@ -1735,12 +1735,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/settings",
+              "raw": "{{baseUrl}}/v3.0/api/admin/settings",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "settings"
@@ -1760,12 +1760,12 @@
               }
             ],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/admin/email/test",
+              "raw": "{{baseUrl}}/v3.0/api/admin/email/test",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "admin",
                 "email",
@@ -1796,12 +1796,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/request-history?method=&statusCode=&pathContains=&pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/request-history?method=&statusCode=&pathContains=&pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "request-history"
               ],
@@ -1848,12 +1848,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/request-history/summary?fromUtc={{fromUtc}}&toUtc={{toUtc}}&bucketMinutes=15",
+              "raw": "{{baseUrl}}/v3.0/api/request-history/summary?fromUtc={{fromUtc}}&toUtc={{toUtc}}&bucketMinutes=15",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "request-history",
                 "summary"
@@ -1882,12 +1882,12 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/request-history/{{requestId}}",
+              "raw": "{{baseUrl}}/v3.0/api/request-history/{{requestId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "request-history",
                 "{{requestId}}"
@@ -1902,12 +1902,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/request-history/{{requestId}}",
+              "raw": "{{baseUrl}}/v3.0/api/request-history/{{requestId}}",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "request-history",
                 "{{requestId}}"
@@ -1922,12 +1922,12 @@
             "method": "DELETE",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1.0/api/request-history?statusCode=404",
+              "raw": "{{baseUrl}}/v3.0/api/request-history?statusCode=404",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
-                "v1.0",
+                "v3.0",
                 "api",
                 "request-history"
               ],

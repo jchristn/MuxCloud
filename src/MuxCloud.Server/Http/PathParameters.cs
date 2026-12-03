@@ -15,7 +15,7 @@ namespace MuxCloud.Server.Http
         /// <summary>
         /// Extract parameters.
         /// </summary>
-        /// <param name="template">Template, for example /v1.0/api/machines/{id}.</param>
+        /// <param name="template">Template, for example /v3.0/api/machines/{id}.</param>
         /// <param name="rawPath">Raw request path without the query.</param>
         /// <returns>Values by name, URL-decoded; empty when the path does not match.</returns>
         public static Dictionary<string, string> Extract(string template, string? rawPath)

@@ -3,7 +3,7 @@ set -euo pipefail
 
 if [ -z "${1:-}" ]; then
     echo "Usage: build-all.sh <docker-image-tag>"
-    echo "Example: build-all.sh v2.0.0"
+    echo "Example: build-all.sh v3.0.0"
     exit 1
 fi
 

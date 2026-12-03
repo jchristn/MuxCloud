@@ -91,7 +91,7 @@ describe('chat stream', () => {
       },
     });
     await Promise.resolve();
-    expect(xhrs[0].url).toBe('https://app.usemux.ai/m/mch_1/v1.0/api/chat/stream');
+    expect(xhrs[0].url).toBe('https://app.usemux.ai/m/mch_1/v3.0/api/chat/stream');
     expect(xhrs[0].headers.Authorization).toBe('Bearer old');
     expect(JSON.parse(String(xhrs[0].body))).toEqual({ Endpoint: 'local', Messages: [{ Role: 'user', Content: 'hi' }] });
     xhrs[0].respond(401);

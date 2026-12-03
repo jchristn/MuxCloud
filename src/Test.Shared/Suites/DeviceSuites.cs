@@ -48,23 +48,23 @@ namespace Test.Shared.Suites
                         using (HttpClient e = f.BearerClient(eve.AccessToken))
                         {
                             DeviceRegisterRequest request = new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[abc123]", Platform = "ios", Name = "iPhone" };
-                            HttpResponseMessage first = await a.PostAsync("/v1.0/api/devices", ServerFixture.Json(request), token).ConfigureAwait(false);
+                            HttpResponseMessage first = await a.PostAsync("/v3.0/api/devices", ServerFixture.Json(request), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.Created, first.StatusCode, "new device");
                             string firstBody = await first.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(!firstBody.Contains("abc123", StringComparison.Ordinal) && firstBody.Contains("dev_", StringComparison.Ordinal), "token not returned; dev_ prefix");
                             DeviceDto created = await ServerFixture.ReadAsync<DeviceDto>(first, token).ConfigureAwait(false);
-                            HttpResponseMessage again = await a.PostAsync("/v1.0/api/devices", ServerFixture.Json(request), token).ConfigureAwait(false);
+                            HttpResponseMessage again = await a.PostAsync("/v3.0/api/devices", ServerFixture.Json(request), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, again.StatusCode, "same token is 200");
                             TestAssert.Equal(created.Id, (await ServerFixture.ReadAsync<DeviceDto>(again, token).ConfigureAwait(false)).Id, "same device");
-                            TestAssert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync("/v1.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "not-a-token", Platform = "ios" }), token).ConfigureAwait(false)).StatusCode, "bad token");
-                            TestAssert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync("/v1.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[x123456789]", Platform = "windows" }), token).ConfigureAwait(false)).StatusCode, "bad platform");
-                            HttpResponseMessage list = await a.GetAsync("/v1.0/api/devices", token).ConfigureAwait(false);
+                            TestAssert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync("/v3.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "not-a-token", Platform = "ios" }), token).ConfigureAwait(false)).StatusCode, "bad token");
+                            TestAssert.Equal(HttpStatusCode.BadRequest, (await a.PostAsync("/v3.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[x123456789]", Platform = "windows" }), token).ConfigureAwait(false)).StatusCode, "bad platform");
+                            HttpResponseMessage list = await a.GetAsync("/v3.0/api/devices", token).ConfigureAwait(false);
                             string listBody = await list.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(listBody.Contains(created.Id, StringComparison.Ordinal) && !listBody.Contains("ExponentPushToken", StringComparison.Ordinal), "list without tokens");
-                            TestAssert.Equal(0, (await ServerFixture.ReadAsync<List<DeviceDto>>(await e.GetAsync("/v1.0/api/devices", token).ConfigureAwait(false), token).ConfigureAwait(false)).Count, "other user sees none");
-                            TestAssert.Equal(HttpStatusCode.NotFound, (await e.DeleteAsync("/v1.0/api/devices/" + created.Id, token).ConfigureAwait(false)).StatusCode, "other user cannot delete");
-                            TestAssert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v1.0/api/devices/" + created.Id, token).ConfigureAwait(false)).StatusCode, "owner deletes");
-                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await f.BearerClient(null).GetAsync("/v1.0/api/devices", token).ConfigureAwait(false)).StatusCode, "anonymous refused");
+                            TestAssert.Equal(0, (await ServerFixture.ReadAsync<List<DeviceDto>>(await e.GetAsync("/v3.0/api/devices", token).ConfigureAwait(false), token).ConfigureAwait(false)).Count, "other user sees none");
+                            TestAssert.Equal(HttpStatusCode.NotFound, (await e.DeleteAsync("/v3.0/api/devices/" + created.Id, token).ConfigureAwait(false)).StatusCode, "other user cannot delete");
+                            TestAssert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v3.0/api/devices/" + created.Id, token).ConfigureAwait(false)).StatusCode, "owner deletes");
+                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await f.BearerClient(null).GetAsync("/v3.0/api/devices", token).ConfigureAwait(false)).StatusCode, "anonymous refused");
                         }
                     }
                 }),
@@ -79,8 +79,8 @@ namespace Test.Shared.Suites
                         LoginResponse admin = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
-                            await a.PostAsync("/v1.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[keep]", Platform = "ios" }), token).ConfigureAwait(false);
-                            await a.PostAsync("/v1.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[gone]", Platform = "android" }), token).ConfigureAwait(false);
+                            await a.PostAsync("/v3.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[keep]", Platform = "ios" }), token).ConfigureAwait(false);
+                            await a.PostAsync("/v3.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[gone]", Platform = "android" }), token).ConfigureAwait(false);
                             await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                             {
                                 await machine.ConnectAsync(token).ConfigureAwait(false);
@@ -113,7 +113,7 @@ namespace Test.Shared.Suites
                         LoginResponse zed = await f.MobileLoginAsync("zed@example.com", "zed password 123", token).ConfigureAwait(false);
                         using (HttpClient z = f.BearerClient(zed.AccessToken))
                         {
-                            await z.PostAsync("/v1.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[zed]", Platform = "ios" }), token).ConfigureAwait(false);
+                            await z.PostAsync("/v3.0/api/devices", ServerFixture.Json(new DeviceRegisterRequest { ExpoPushToken = "ExponentPushToken[zed]", Platform = "ios" }), token).ConfigureAwait(false);
                         }
 
                         Machine machine = (await f.Server.Database.Machines.ReadAsync(enrolled.MachineId, token).ConfigureAwait(false))!;

@@ -15,27 +15,27 @@ namespace MuxCloud.Protocol
         /// <summary>
         /// Protocol version this package implements.
         /// </summary>
-        public const int CurrentVersion = 1;
+        public const int CurrentVersion = 3;
 
         /// <summary>
         /// Oldest protocol version this package can talk to.
         /// </summary>
-        public const int MinimumSupportedVersion = 1;
+        public const int MinimumSupportedVersion = 3;
 
         /// <summary>
         /// Tunnel WebSocket path on the cloud server.
         /// </summary>
-        public const string TunnelPath = "/v1.0/tunnel";
+        public const string TunnelPath = "/v3.0/tunnel";
 
         /// <summary>
         /// Machine enrollment REST path on the cloud server.
         /// </summary>
-        public const string EnrollPath = "/v1.0/api/machines/enroll";
+        public const string EnrollPath = "/v3.0/api/machines/enroll";
 
         /// <summary>
         /// REST path a machine calls to sign itself out (anonymous; authenticated by a sign-out proof).
         /// </summary>
-        public const string SignOutPath = "/v1.0/api/machines/sign-out";
+        public const string SignOutPath = "/v3.0/api/machines/sign-out";
 
         /// <summary>
         /// Production Mux Cloud URL, the default for mux's <c>cloud.serverUrl</c>.

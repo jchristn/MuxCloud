@@ -56,7 +56,7 @@ namespace Test.Shared.Suites
 
                             HttpResponseMessage asset = await client.GetAsync("/assets/app.js", token).ConfigureAwait(false);
                             TestAssert.True(asset.Content.Headers.ContentType?.MediaType == "text/javascript" && asset.Headers.CacheControl?.MaxAge?.TotalDays > 300, "hashed asset cached");
-                            TestAssert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/v1.0/api/nothing", token).ConfigureAwait(false)).StatusCode, "API paths never fall back to the SPA");
+                            TestAssert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/v3.0/api/nothing", token).ConfigureAwait(false)).StatusCode, "API paths never fall back to the SPA");
                             TestAssert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/assets/AccountPage-old.js", token).ConfigureAwait(false)).StatusCode, "a chunk from an older build is a 404, not the SPA shell");
                             TestAssert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/logo-missing.png", token).ConfigureAwait(false)).StatusCode, "a missing static file is a 404");
                         }
@@ -91,7 +91,7 @@ namespace Test.Shared.Suites
                     {
                         using (HttpClient anon = f.BearerClient(null))
                         {
-                            foreach (string path in new[] { "/", "/machines", "/assets/app-1.js", "/logo.png", "/assets/missing.js", "/v1.0/api/auth/me" })
+                            foreach (string path in new[] { "/", "/machines", "/assets/app-1.js", "/logo.png", "/assets/missing.js", "/v3.0/api/auth/me" })
                             {
                                 await anon.GetAsync(path, token).ConfigureAwait(false);
                             }
@@ -101,10 +101,10 @@ namespace Test.Shared.Suites
                         await Task.Delay(400, token).ConfigureAwait(false);
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
-                            PagedResult<RequestHistoryEntry> page = await ServerFixture.ReadAsync<PagedResult<RequestHistoryEntry>>(await a.GetAsync("/v1.0/api/request-history?pageSize=200", token).ConfigureAwait(false), token).ConfigureAwait(false);
+                            PagedResult<RequestHistoryEntry> page = await ServerFixture.ReadAsync<PagedResult<RequestHistoryEntry>>(await a.GetAsync("/v3.0/api/request-history?pageSize=200", token).ConfigureAwait(false), token).ConfigureAwait(false);
                             List<string> paths = page.Items.Select(i => i.Path).ToList();
-                            TestAssert.True(paths.Count > 0 && paths.All(p => p.StartsWith("/v1.0/", StringComparison.Ordinal) || p.StartsWith("/m/", StringComparison.Ordinal)), "only API paths recorded: " + String.Join(", ", paths));
-                            TestAssert.True(paths.Contains("/v1.0/api/auth/me"), "API call recorded");
+                            TestAssert.True(paths.Count > 0 && paths.All(p => p.StartsWith("/v3.0/", StringComparison.Ordinal) || p.StartsWith("/m/", StringComparison.Ordinal)), "only API paths recorded: " + String.Join(", ", paths));
+                            TestAssert.True(paths.Contains("/v3.0/api/auth/me"), "API call recorded");
                         }
                     }
 
@@ -147,14 +147,14 @@ namespace Test.Shared.Suites
                         LoginResponse admin = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
-                            string audit = await (await a.GetAsync("/v1.0/api/admin/audit?eventType=auth.login", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                            string audit = await (await a.GetAsync("/v3.0/api/admin/audit?eventType=auth.login", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(audit.Contains("\"principal\":\"" + TestSettings.AdminEmail + "\"", StringComparison.Ordinal) && audit.Contains("\"eventType\":\"auth.login\"", StringComparison.Ordinal) && audit.Contains("\"sourceIp\"", StringComparison.Ordinal), "audit shape: " + audit);
-                            HttpResponseMessage created = await a.PostAsync("/v1.0/api/admin/accounts/" + admin.User.AccountId + "/overrides", ServerFixture.Json(new { featureKey = "machines.max", limit = (long?)null, reason = "comp" }), token).ConfigureAwait(false);
+                            HttpResponseMessage created = await a.PostAsync("/v3.0/api/admin/accounts/" + admin.User.AccountId + "/overrides", ServerFixture.Json(new { featureKey = "machines.max", limit = (long?)null, reason = "comp" }), token).ConfigureAwait(false);
                             string body = await created.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(body.Contains("\"limit\":null", StringComparison.Ordinal) && body.Contains("\"expiresUtc\":null", StringComparison.Ordinal) && !body.Contains("limitValue", StringComparison.Ordinal), "override shape: " + body);
-                            string list = await (await a.GetAsync("/v1.0/api/admin/accounts/" + admin.User.AccountId + "/overrides", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                            string list = await (await a.GetAsync("/v3.0/api/admin/accounts/" + admin.User.AccountId + "/overrides", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(list.Contains("\"featureKey\":\"machines.max\"", StringComparison.Ordinal) && list.Contains("\"limit\":null", StringComparison.Ordinal), "override list shape");
-                            string users = await (await a.GetAsync("/v1.0/api/admin/users", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                            string users = await (await a.GetAsync("/v3.0/api/admin/users", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(users.Contains("\"active\":true", StringComparison.Ordinal) && users.Contains("\"lastLoginUtc\"", StringComparison.Ordinal), "user shape");
                         }
                     }

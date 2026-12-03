@@ -27,7 +27,7 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             HealthHandler h = new HealthHandler(Server);
-            Add(app, HttpMethod.GET, "/v1.0/api/health", false, "Health", "Health check", h.HealthAsync);
+            Add(app, HttpMethod.GET, "/v3.0/api/health", false, "Health", "Health check", h.HealthAsync);
         }
 
         #endregion

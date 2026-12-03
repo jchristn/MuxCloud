@@ -10,7 +10,7 @@ namespace MuxCloud.Server.Events
     using WatsonWebserver.Core.WebSockets;
 
     /// <summary>
-    /// The account events socket, /v1.0/events.
+    /// The account events socket, /v3.0/events.
     /// Thread safety: one instance serves every connection concurrently.
     /// </summary>
     public class EventsEndpoint

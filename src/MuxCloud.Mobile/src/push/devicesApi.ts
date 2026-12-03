@@ -15,13 +15,13 @@ export interface PushDeviceRequest {
 }
 
 /**
- * Push device registration. `POST /v1.0/api/devices` registers (or refreshes) this device's Expo push token for the
- * signed-in user; `DELETE /v1.0/api/devices/{id}` removes it at sign-out. The cloud sends `approval_requested` and
+ * Push device registration. `POST /v3.0/api/devices` registers (or refreshes) this device's Expo push token for the
+ * signed-in user; `DELETE /v3.0/api/devices/{id}` removes it at sign-out. The cloud sends `approval_requested` and
  * `run_completed` notifications (from the machine's `machine.status` pushes) to every registered device.
  */
 export const devicesApi = {
-  register: (c: ApiClient, request: PushDeviceRequest) => c.post<PushDevice>('/v1.0/api/devices', request),
-  remove: (c: ApiClient, id: string) => c.delete<null>('/v1.0/api/devices/' + encodeURIComponent(id)),
+  register: (c: ApiClient, request: PushDeviceRequest) => c.post<PushDevice>('/v3.0/api/devices', request),
+  remove: (c: ApiClient, id: string) => c.delete<null>('/v3.0/api/devices/' + encodeURIComponent(id)),
 };
 
 /** Deep link carried in a notification's data: open the conversation on its machine. */

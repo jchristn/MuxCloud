@@ -37,7 +37,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// POST /v1.0/api/auth/signup.
+        /// POST /v3.0/api/auth/signup.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -50,7 +50,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/verify.
+        /// POST /v3.0/api/auth/verify.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -63,7 +63,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/verify/resend.
+        /// POST /v3.0/api/auth/verify/resend.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -76,7 +76,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/login.
+        /// POST /v3.0/api/auth/login.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -89,7 +89,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/refresh.
+        /// POST /v3.0/api/auth/refresh.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -106,7 +106,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/logout.
+        /// POST /v3.0/api/auth/logout.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -120,7 +120,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/password/forgot.
+        /// POST /v3.0/api/auth/password/forgot.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -133,7 +133,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/auth/password/reset.
+        /// POST /v3.0/api/auth/password/reset.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -146,7 +146,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/auth/me.
+        /// GET /v3.0/api/auth/me.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>

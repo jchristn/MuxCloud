@@ -147,7 +147,7 @@ test('admin overview chart, request inspector, and API explorer', async ({ page 
   await expect(page.getByRole('img', { name: 'Requests per interval, succeeded and failed' })).toBeVisible();
   await expect(page.locator('.kpi', { hasText: 'Users' })).toContainText('12');
   await page.goto('/admin/requests');
-  await page.getByRole('cell', { name: '/v1.0/api/machines' }).click();
+  await page.getByRole('cell', { name: '/v3.0/api/machines' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Response body');
   await expect(dialog).toContainText('"items"');
@@ -157,10 +157,10 @@ test('admin overview chart, request inspector, and API explorer', async ({ page 
   await expect(dialog.locator('dl.kv dt', { hasText: /^0$/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await page.goto('/admin/explorer');
-  await chooseOperation(page, 'GET /v1.0/api/health');
+  await chooseOperation(page, 'GET /v3.0/api/health');
   await page.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText(/healthy/).first()).toBeVisible();
-  await chooseOperation(page, 'DELETE /v1.0/api/machines/{id}');
+  await chooseOperation(page, 'DELETE /v3.0/api/machines/{id}');
   await expect(page.getByText('Fill in the required path parameters: id.')).toBeVisible();
 });
 
@@ -305,12 +305,12 @@ test('an admin sets a password without email, or sends a reset link', async ({ p
   await dialog.getByLabel('Confirm password').fill('a long new password');
   await dialog.getByRole('button', { name: 'Set password' }).click();
   await expect(page.getByText('Password set. No email was sent.')).toBeVisible();
-  expect(server.requests).toContain('PUT /v1.0/api/admin/users/usr_2/password');
+  expect(server.requests).toContain('PUT /v3.0/api/admin/users/usr_2/password');
 
   await row.getByRole('button', { name: 'More actions' }).click();
   await page.getByRole('menuitem', { name: 'Send password reset' }).click();
   await expect(page.getByRole('dialog')).toContainText('Email a reset link to grace@example.com?');
   await page.getByRole('dialog').getByRole('button', { name: 'Send password reset' }).click();
   await expect(page.getByText('Reset link sent to grace@example.com.')).toBeVisible();
-  expect(server.requests).toContain('POST /v1.0/api/admin/users/usr_2/password-reset');
+  expect(server.requests).toContain('POST /v3.0/api/admin/users/usr_2/password-reset');
 });

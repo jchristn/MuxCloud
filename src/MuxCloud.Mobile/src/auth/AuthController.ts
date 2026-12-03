@@ -135,7 +135,7 @@ export class AuthController {
     return this.refreshing;
   }
 
-  /** A single-use WebSocket ticket (`POST /v1.0/api/ws-tickets`). */
+  /** A single-use WebSocket ticket (`POST /v3.0/api/ws-tickets`). */
   async wsTicket(): Promise<string> {
     const ticket = await ticketsApi.create(this.client);
     return ticket.ticket;

@@ -11,7 +11,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     proxy: {
-      '/v1.0': { target, changeOrigin: false, ws: true },
+      '/v3.0': { target, changeOrigin: false, ws: true },
       '/m/': { target, changeOrigin: false, ws: true },
       '/openapi.json': { target, changeOrigin: false },
       '/swagger': { target, changeOrigin: false },

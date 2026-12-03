@@ -4,7 +4,7 @@ namespace MuxCloud.Core.Requests
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Body of PUT /v1.0/api/machines/{id}.
+    /// Body of PUT /v3.0/api/machines/{id}.
     /// </summary>
     public class RenameRequest
     {

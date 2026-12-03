@@ -29,7 +29,8 @@ namespace Test.Shared
                     ServerSuites.Http(),
                     ServerSuites.Tunnel(),
                     DeviceSuites.Devices(),
-                    ContractSuites.Dashboard()
+                    ContractSuites.Dashboard(),
+                    VersionSuites.VersionConsistency()
                 };
             }
         }

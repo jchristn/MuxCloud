@@ -35,7 +35,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// POST /v1.0/api/ws-tickets.
+        /// POST /v3.0/api/ws-tickets.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>

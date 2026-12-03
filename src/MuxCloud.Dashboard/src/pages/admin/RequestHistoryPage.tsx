@@ -280,7 +280,7 @@ export function RequestHistoryPage() {
               <input
                 id="rh-path"
                 className="input"
-                placeholder="/v1.0/api/"
+                placeholder="/v3.0/api/"
                 value={path}
                 onChange={(e) => setPath(e.target.value)}
               />

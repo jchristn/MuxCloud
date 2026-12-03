@@ -393,7 +393,7 @@ namespace MuxCloud.Server
             new RequestHistoryRoutes(this).Register(app);
 
             app.WebSocket(TunnelProtocol.TunnelPath, new TunnelEndpoint(this).HandleAsync);
-            app.WebSocket("/v1.0/events", new EventsEndpoint(this).HandleAsync);
+            app.WebSocket("/v3.0/events", new EventsEndpoint(this).HandleAsync);
             app.WebSocket(RelayWebSocketHandler.Path, new RelayWebSocketHandler(this).HandleAsync);
             return app;
         }
@@ -415,8 +415,8 @@ namespace MuxCloud.Server
                 IncludePostAuthRoutes = true,
                 IncludeContentRoutes = false
             };
-            openApi.SecuritySchemes["bearerAuth"] = new OpenApiSecurityScheme { Type = "http", Scheme = "bearer", BearerFormat = "opaque", Description = "Access token from POST /v1.0/api/auth/login with client mobile." };
-            openApi.SecuritySchemes["cookieAuth"] = new OpenApiSecurityScheme { Type = "apiKey", In = "cookie", Name = MuxCloud.Core.Constants.SessionCookieName, Description = "Session cookie set by POST /v1.0/api/auth/login with client web." };
+            openApi.SecuritySchemes["bearerAuth"] = new OpenApiSecurityScheme { Type = "http", Scheme = "bearer", BearerFormat = "opaque", Description = "Access token from POST /v3.0/api/auth/login with client mobile." };
+            openApi.SecuritySchemes["cookieAuth"] = new OpenApiSecurityScheme { Type = "apiKey", In = "cookie", Name = MuxCloud.Core.Constants.SessionCookieName, Description = "Session cookie set by POST /v3.0/api/auth/login with client web." };
             app.UseOpenApi(openApi);
         }
 
@@ -430,7 +430,7 @@ namespace MuxCloud.Server
                 return;
             }
 
-            bool api = path.StartsWith("/v1.0/", StringComparison.OrdinalIgnoreCase);
+            bool api = path.StartsWith("/v3.0/", StringComparison.OrdinalIgnoreCase) || path.StartsWith("/v1.0/", StringComparison.OrdinalIgnoreCase);
             if (!api && (ctx.Request.Method == HttpMethod.GET || ctx.Request.Method == HttpMethod.HEAD))
             {
                 try

@@ -1,7 +1,7 @@
 import type { ApiClient } from './client';
 import type { Machine, MachineConnection, MachineQuery, Page, PageQuery } from '../types';
 
-const base = '/v1.0/api/machines';
+const base = '/v3.0/api/machines';
 const one = (id: string) => base + '/' + encodeURIComponent(id);
 
 /** Machine routes (REST_API.md "Machines"). Enrollment is done by mux itself, not by the dashboard. */

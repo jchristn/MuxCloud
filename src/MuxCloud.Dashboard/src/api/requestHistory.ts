@@ -8,7 +8,7 @@ import type {
   RequestHistorySummary,
 } from '../types';
 
-const base = '/v1.0/api/request-history';
+const base = '/v3.0/api/request-history';
 
 /** Request history routes (REST_API.md "Request history"). Admin only. */
 export const requestHistoryApi = {

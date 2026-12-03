@@ -48,7 +48,7 @@ namespace MuxCloud.Server.Relay
         /// <summary>
         /// Split a relay path into machine identifier and machine-local path.
         /// </summary>
-        /// <param name="rawPath">Raw path, for example /m/mch_x/v1.0/api/sessions.</param>
+        /// <param name="rawPath">Raw path, for example /m/mch_x/v3.0/api/sessions.</param>
         /// <param name="machineId">Machine identifier.</param>
         /// <param name="localPath">Machine-local path, at least "/".</param>
         /// <returns>True when the path is a relay path.</returns>

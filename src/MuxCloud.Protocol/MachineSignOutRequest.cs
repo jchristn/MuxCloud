@@ -4,7 +4,7 @@ namespace MuxCloud.Protocol
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Body of <c>POST /v1.0/api/machines/sign-out</c> (<see cref="TunnelProtocol.SignOutPath"/>). A machine sends it
+    /// Body of <c>POST /v3.0/api/machines/sign-out</c> (<see cref="TunnelProtocol.SignOutPath"/>). A machine sends it
     /// when its owner signs it out locally, so the cloud revokes it right away instead of listing it as offline. The
     /// request carries no password or token: it is authenticated by <see cref="Proof"/>, computed with
     /// <see cref="TunnelProof.ComputeSignOutProof"/> over the machine secret.

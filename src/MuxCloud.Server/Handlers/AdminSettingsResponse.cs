@@ -5,7 +5,7 @@ namespace MuxCloud.Server.Handlers
     using MuxCloud.Core.Settings;
 
     /// <summary>
-    /// Response of GET /v1.0/api/admin/settings.
+    /// Response of GET /v3.0/api/admin/settings.
     /// </summary>
     public class AdminSettingsResponse
     {

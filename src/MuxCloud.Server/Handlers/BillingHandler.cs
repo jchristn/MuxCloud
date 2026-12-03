@@ -39,7 +39,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// GET /v1.0/api/billing/plans.
+        /// GET /v3.0/api/billing/plans.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -51,7 +51,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/billing/subscription.
+        /// GET /v3.0/api/billing/subscription.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -72,7 +72,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/billing/entitlements.
+        /// GET /v3.0/api/billing/entitlements.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -85,7 +85,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/billing/checkout.
+        /// POST /v3.0/api/billing/checkout.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -102,7 +102,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/billing/portal.
+        /// POST /v3.0/api/billing/portal.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -117,7 +117,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/billing/webhooks/{provider}.
+        /// POST /v3.0/api/billing/webhooks/{provider}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -125,7 +125,7 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="ApiException">404 for a provider that is not configured, 400 for a rejected delivery.</exception>
         public async Task WebhookAsync(HttpContextBase ctx, RequestContext rc)
         {
-            string provider = Api.PathValue(ctx, "/v1.0/api/billing/webhooks/{provider}", "provider");
+            string provider = Api.PathValue(ctx, "/v3.0/api/billing/webhooks/{provider}", "provider");
             if (!_Server.Billing.IsConfigured || !String.Equals(provider, _Server.Billing.Name, StringComparison.OrdinalIgnoreCase)) throw ApiException.NotFound("Billing provider");
             string body = ctx.Request.DataAsString ?? String.Empty;
             string signature = ctx.Request.RetrieveHeaderValue("Stripe-Signature") ?? ctx.Request.RetrieveHeaderValue("X-Signature") ?? String.Empty;

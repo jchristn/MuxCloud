@@ -2,7 +2,7 @@
 setlocal
 if "%~1"=="" (
   echo Usage: build-all.bat ^<docker-image-tag^>
-  echo Example: build-all.bat v2.0.0
+  echo Example: build-all.bat v3.0.0
   exit /b 1
 )
 

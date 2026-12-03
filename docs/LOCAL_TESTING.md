@@ -23,7 +23,7 @@ without rebuilding.
 | # | Scenario |
 | --- | --- |
 | 1 | Sign up in the dashboard, verify through the emailed link, sign in |
-| 2 | `mux cloud login` connects a machine and it appears online live (no reload). A bearer client logs in, gets a WebSocket ticket, and hears `machine.online` on the events socket. A relayed `GET /m/{id}/v1.0/api/sessions` works. A stopped machine turns offline live, and the State filter shows only it |
+| 2 | `mux cloud login` connects a machine and it appears online live (no reload). A bearer client logs in, gets a WebSocket ticket, and hears `machine.online` on the events socket. A relayed `GET /m/{id}/v3.0/api/sessions` works. A stopped machine turns offline live, and the State filter shows only it |
 | 3 | Open a machine and chat in its own mux dashboard through the relay. The reply arrives in several pieces as it streams |
 | 4 | A tool call is approved remotely and runs. Another is denied remotely and does not run |
 | 5 | A running reply is cancelled remotely |
@@ -79,7 +79,7 @@ docker run -d --name muxcloud -p 127.0.0.1:8760:8800 \
   -e MUXCLOUD_ADMIN_PASSWORD='choose-an-admin-password' \
   -v ~/muxcloud-docker/email:/app/email-outbox \
   muxcloud-server:local
-curl http://127.0.0.1:8760/v1.0/api/health
+curl http://127.0.0.1:8760/v3.0/api/health
 ```
 
 Verification emails land in `~/muxcloud-docker/email`. For the full stack with PostgreSQL, use

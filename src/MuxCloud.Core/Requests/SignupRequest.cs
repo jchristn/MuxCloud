@@ -4,7 +4,7 @@ namespace MuxCloud.Core.Requests
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Body of POST /v1.0/api/auth/signup.
+    /// Body of POST /v3.0/api/auth/signup.
     /// </summary>
     public class SignupRequest
     {

@@ -18,7 +18,7 @@ describe('ApiClient', () => {
     const client = new ApiClient({ fetchImpl });
     await machinesApi.list(client, { online: true, name: 'mac', pageNumber: 2 });
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('/v1.0/api/machines?online=true&name=mac&pageNumber=2');
+    expect(url).toBe('/v3.0/api/machines?online=true&name=mac&pageNumber=2');
     expect(init.credentials).toBe('include');
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
@@ -36,7 +36,7 @@ describe('ApiClient', () => {
     });
     await authApi.me(client);
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe('https://app.usemux.ai/v1.0/api/auth/me');
+    expect(url).toBe('https://app.usemux.ai/v3.0/api/auth/me');
     const headers = init.headers as Record<string, string>;
     expect(headers.Authorization).toBe('Bearer mca_1');
     expect(headers['Accept-Language']).toBe('de');
@@ -51,9 +51,9 @@ describe('ApiClient', () => {
     ];
     const fetchImpl = vi.fn(async () => responses.shift()!);
     const client = new ApiClient({ fetchImpl });
-    const user = await client.get<{ id: string }>('/v1.0/api/account');
+    const user = await client.get<{ id: string }>('/v3.0/api/account');
     expect(user.id).toBe('usr_1');
-    expect((fetchImpl.mock.calls[1] as unknown as [string])[0]).toBe('/v1.0/api/auth/refresh');
+    expect((fetchImpl.mock.calls[1] as unknown as [string])[0]).toBe('/v3.0/api/auth/refresh');
   });
 
   it('shares one refresh between concurrent 401s and reports unauthorized when refresh fails', async () => {
@@ -67,7 +67,7 @@ describe('ApiClient', () => {
       return json(401, { error: 'Unauthorized' });
     });
     const client = new ApiClient({ fetchImpl: fetchImpl as unknown as typeof fetch, onUnauthorized });
-    await Promise.allSettled([client.get('/v1.0/api/a'), client.get('/v1.0/api/b')]);
+    await Promise.allSettled([client.get('/v3.0/api/a'), client.get('/v3.0/api/b')]);
     expect(refreshCalls).toBe(1);
     expect(onUnauthorized).toHaveBeenCalled();
   });
@@ -87,7 +87,7 @@ describe('ApiClient', () => {
       json(429, { error: 'TooManyAttempts', message: 'slow down' }, { 'Retry-After': '60' }),
     );
     const client = new ApiClient({ fetchImpl });
-    const error = (await client.post('/v1.0/api/auth/login', {}).catch((e) => e)) as ApiError;
+    const error = (await client.post('/v3.0/api/auth/login', {}).catch((e) => e)) as ApiError;
     expect(error).toBeInstanceOf(ApiError);
     expect(error.code).toBe('TooManyAttempts');
     expect(error.retryAfterSeconds).toBe(60);
@@ -108,10 +108,10 @@ describe('ApiClient', () => {
   it('builds relay paths and WebSocket URLs', () => {
     expect(relayApi.dashboardPath('mch_1')).toBe('/m/mch_1/dashboard');
     const client = new ApiClient({ baseUrl: 'https://app.usemux.ai' });
-    expect(client.wsUrl('/v1.0/events', { ticket: 'wst_1' })).toBe('wss://app.usemux.ai/v1.0/events?ticket=wst_1');
+    expect(client.wsUrl('/v3.0/events', { ticket: 'wst_1' })).toBe('wss://app.usemux.ai/v3.0/events?ticket=wst_1');
     const sameOrigin = new ApiClient();
-    expect(sameOrigin.wsUrl('/v1.0/events', undefined, 'http://127.0.0.1:5173')).toBe(
-      'ws://127.0.0.1:5173/v1.0/events',
+    expect(sameOrigin.wsUrl('/v3.0/events', undefined, 'http://127.0.0.1:5173')).toBe(
+      'ws://127.0.0.1:5173/v3.0/events',
     );
   });
 });

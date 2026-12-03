@@ -4,7 +4,7 @@ import { streamSse, type SseHandle, type XhrLike } from '@/lib/sseTransport';
 import { questionFrom } from '@/lib/questions';
 import type { MuxApprovalRequest, MuxAttachments, MuxChatReply, MuxChatRequest, MuxCompaction, MuxQuestion, MuxToolEvent } from '@/types/mux';
 
-/** Typed events of `POST /v1.0/api/chat/stream` (mux ChatRoutes.cs). */
+/** Typed events of `POST /v3.0/api/chat/stream` (mux ChatRoutes.cs). */
 export type ChatStreamEvent =
   | { type: 'run'; runId: string; sessionId: string }
   | { type: 'token'; text: string }
@@ -89,7 +89,7 @@ export function startChatStream(options: ChatStreamOptions): SseHandle {
     const token = await options.getAccessToken();
     if (aborted) return;
     current = streamSse({
-      url: options.client.url(relayPath(options.machineId, '/v1.0/api/chat/stream')),
+      url: options.client.url(relayPath(options.machineId, '/v3.0/api/chat/stream')),
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

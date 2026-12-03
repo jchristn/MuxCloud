@@ -21,7 +21,7 @@ interface AccountValue {
 const AccountContext = createContext<AccountValue | null>(null);
 
 /**
- * Signed-in account state: the machine list (loaded once, then kept live by `/v1.0/events`), entitlements from
+ * Signed-in account state: the machine list (loaded once, then kept live by `/v3.0/events`), entitlements from
  * `/auth/me`, and a fan-out of account events. The events socket pauses while the app is in the background.
  */
 export function AccountProvider({ children }: { children: React.ReactNode }) {

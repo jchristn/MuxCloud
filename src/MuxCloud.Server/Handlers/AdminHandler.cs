@@ -41,7 +41,7 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// GET /v1.0/api/admin/stats.
+        /// GET /v3.0/api/admin/stats.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -62,7 +62,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/users.
+        /// GET /v3.0/api/admin/users.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -75,7 +75,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/users/{id}.
+        /// GET /v3.0/api/admin/users/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -88,7 +88,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// PUT /v1.0/api/admin/users/{id}.
+        /// PUT /v3.0/api/admin/users/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -104,7 +104,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// PUT /v1.0/api/admin/users/{id}/password. Sets the password without any email and signs the user out
+        /// PUT /v3.0/api/admin/users/{id}/password. Sets the password without any email and signs the user out
         /// everywhere; an administrator setting their own password stays signed in on this session.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
@@ -114,7 +114,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
             AdminSetPasswordRequest request = Api.ReadJson<AdminSetPasswordRequest>(ctx, rc);
-            User user = await ReadUserAsync(ctx, "/v1.0/api/admin/users/{id}/password").ConfigureAwait(false);
+            User user = await ReadUserAsync(ctx, "/v3.0/api/admin/users/{id}/password").ConfigureAwait(false);
             string? keep = user.Id == admin.User.Id ? admin.Session.Id : null;
             await _Server.Accounts.AdminSetPasswordAsync(user, request.Password, keep, ctx.Token).ConfigureAwait(false);
             await _Server.Audit.WriteAsync("admin.user.password.set", "success", user.TenantId, admin.User.Id, "user", user.Id, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
@@ -122,7 +122,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/admin/users/{id}/password-reset. Emails the user a password reset link.
+        /// POST /v3.0/api/admin/users/{id}/password-reset. Emails the user a password reset link.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -130,14 +130,14 @@ namespace MuxCloud.Server.Handlers
         public async Task SendUserPasswordResetAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
-            User user = await ReadUserAsync(ctx, "/v1.0/api/admin/users/{id}/password-reset").ConfigureAwait(false);
+            User user = await ReadUserAsync(ctx, "/v3.0/api/admin/users/{id}/password-reset").ConfigureAwait(false);
             await _Server.Accounts.AdminSendPasswordResetAsync(user, ctx.Token).ConfigureAwait(false);
             await _Server.Audit.WriteAsync("admin.user.password.reset", "success", user.TenantId, admin.User.Id, "user", user.Id, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse()).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/admin/users/{id}.
+        /// DELETE /v3.0/api/admin/users/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -152,7 +152,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/machines.
+        /// GET /v3.0/api/admin/machines.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -169,7 +169,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/plans.
+        /// GET /v3.0/api/admin/plans.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -182,7 +182,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/admin/plans.
+        /// POST /v3.0/api/admin/plans.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -201,7 +201,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// PUT /v1.0/api/admin/plans/{id}.
+        /// PUT /v3.0/api/admin/plans/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -211,7 +211,7 @@ namespace MuxCloud.Server.Handlers
         {
             Api.RequireAdmin(rc);
             PlanSaveRequest request = Api.ReadJson<PlanSaveRequest>(ctx, rc);
-            Plan plan = await _Server.Database.Plans.ReadAsync(Api.PathValue(ctx, "/v1.0/api/admin/plans/{id}", "id"), ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Plan");
+            Plan plan = await _Server.Database.Plans.ReadAsync(Api.PathValue(ctx, "/v3.0/api/admin/plans/{id}", "id"), ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Plan");
             string originalCode = plan.Code;
             Apply(plan, request);
             plan.Code = originalCode;
@@ -221,7 +221,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/accounts/{accountId}/overrides.
+        /// GET /v3.0/api/admin/accounts/{accountId}/overrides.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -229,13 +229,13 @@ namespace MuxCloud.Server.Handlers
         public async Task OverridesAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            string accountId = Api.PathValue(ctx, "/v1.0/api/admin/accounts/{accountId}/overrides", "accountId");
+            string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides", "accountId");
             List<EntitlementOverride> items = await _Server.Database.EntitlementOverrides.EnumerateForAccountAsync(accountId, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, items.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// POST /v1.0/api/admin/accounts/{accountId}/overrides.
+        /// POST /v3.0/api/admin/accounts/{accountId}/overrides.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -244,7 +244,7 @@ namespace MuxCloud.Server.Handlers
         public async Task CreateOverrideAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
-            string accountId = Api.PathValue(ctx, "/v1.0/api/admin/accounts/{accountId}/overrides", "accountId");
+            string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides", "accountId");
             OverrideCreateRequest request = Api.ReadJson<OverrideCreateRequest>(ctx, rc);
             if (await _Server.Database.Accounts.ReadAsync(accountId, ctx.Token).ConfigureAwait(false) == null) throw ApiException.NotFound("Account");
             if (String.IsNullOrWhiteSpace(request.FeatureKey) || !Constants.FeatureKeys.Contains(request.FeatureKey)) throw ApiException.BadRequest("featureKey must be one of " + String.Join(", ", Constants.FeatureKeys) + ".");
@@ -256,7 +256,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// DELETE /v1.0/api/admin/accounts/{accountId}/overrides/{id}.
+        /// DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -265,15 +265,15 @@ namespace MuxCloud.Server.Handlers
         public async Task DeleteOverrideAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            string accountId = Api.PathValue(ctx, "/v1.0/api/admin/accounts/{accountId}/overrides/{id}", "accountId");
-            string id = Api.PathValue(ctx, "/v1.0/api/admin/accounts/{accountId}/overrides/{id}", "id");
+            string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides/{id}", "accountId");
+            string id = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides/{id}", "id");
             if (!await _Server.Database.EntitlementOverrides.DeleteAsync(accountId, id, ctx.Token).ConfigureAwait(false)) throw ApiException.NotFound("Override");
             _Server.Entitlements.Invalidate(accountId);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/audit.
+        /// GET /v3.0/api/admin/audit.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -294,7 +294,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v1.0/api/admin/settings.
+        /// GET /v3.0/api/admin/settings.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -313,7 +313,7 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// POST /v1.0/api/admin/email/test.
+        /// POST /v3.0/api/admin/email/test.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
@@ -332,7 +332,7 @@ namespace MuxCloud.Server.Handlers
 
         #region Private-Methods
 
-        private async Task<User> ReadUserAsync(HttpContextBase ctx, string template = "/v1.0/api/admin/users/{id}")
+        private async Task<User> ReadUserAsync(HttpContextBase ctx, string template = "/v3.0/api/admin/users/{id}")
         {
             string id = Api.PathValue(ctx, template, "id");
             return await _Server.Database.Users.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("User");

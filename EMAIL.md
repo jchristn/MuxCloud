@@ -75,7 +75,7 @@ The HTML carries `color-scheme` meta tags and a `prefers-color-scheme: dark` sty
 | `machine_enrolled` | A new machine is enrolled (not re-enrollment of an existing fingerprint) | Machine, host, system, source IP, time, and a review link |
 | `machine_revoked` | A machine is revoked | Which machine, and how to reconnect it |
 | `account_deleted` | Account deletion | Confirmation that machines were disconnected and that conversations were never stored |
-| `admin_test` | `POST /v1.0/api/admin/email/test` | Node and provider |
+| `admin_test` | `POST /v3.0/api/admin/email/test` | Node and provider |
 
 ## Adding a template
 

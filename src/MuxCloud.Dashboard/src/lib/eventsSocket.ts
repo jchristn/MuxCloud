@@ -14,8 +14,8 @@ export type EventsConnectionState = 'connecting' | 'open' | 'closed';
 
 export interface EventsClientOptions {
   /**
-   * Produce the URL to connect to. Browsers return `wss://host/v1.0/events` (the session cookie authenticates);
-   * mobile requests a ticket first and returns `.../v1.0/events?ticket=...`.
+   * Produce the URL to connect to. Browsers return `wss://host/v3.0/events` (the session cookie authenticates);
+   * mobile requests a ticket first and returns `.../v3.0/events?ticket=...`.
    */
   getUrl: () => string | Promise<string>;
   /** Create a socket for a URL. Browsers pass `(url) => new WebSocket(url)`. */

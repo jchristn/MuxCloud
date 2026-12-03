@@ -1,7 +1,7 @@
 import type { ApiClient } from './client';
 import type { Entitlements, Plan, Subscription, UrlResponse } from '../types';
 
-const base = '/v1.0/api/billing';
+const base = '/v3.0/api/billing';
 
 /** Billing routes (REST_API.md "Billing"). Checkout and portal return 501 NotImplemented until a provider exists. */
 export const billingApi = {

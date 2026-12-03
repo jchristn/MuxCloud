@@ -4,7 +4,7 @@ import type { MuxWsFrame } from '@/types/mux';
 export type MachineSocketState = 'connecting' | 'open' | 'closed';
 
 export interface MachineSocketOptions {
-  /** URL for one connection attempt: `wss://host/m/{id}/v1.0/ws?ticket=...` (a fresh ticket each time). */
+  /** URL for one connection attempt: `wss://host/m/{id}/v3.0/ws?ticket=...` (a fresh ticket each time). */
   getUrl: () => Promise<string>;
   socketFactory: (url: string) => SocketLike;
   /** What to subscribe to once open: a session's runs, or every session change (`all`). */
@@ -18,7 +18,7 @@ export interface MachineSocketOptions {
 }
 
 /**
- * A machine's own mux WebSocket (`/v1.0/ws`) through the relay (WEBSOCKETS_API.md section 3). Subscribes once open,
+ * A machine's own mux WebSocket (`/v3.0/ws`) through the relay (WEBSOCKETS_API.md section 3). Subscribes once open,
  * reconnects with backoff (1 s doubling to 30 s) because the relayed socket closes whenever the machine's tunnel
  * drops, and sends approvals. Frames are mux's canonical run events plus `approval_requested` / `approval_resolved`.
  */

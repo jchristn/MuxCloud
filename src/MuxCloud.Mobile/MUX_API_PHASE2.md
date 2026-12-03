@@ -2,7 +2,7 @@
 
 Contract for the mobile app's desktop-parity work. Everything here is on the machine's mux hub (Mux
 `feature/v2.0.0`), reached through the Mux Cloud relay at `/m/{machineId}/...` exactly like the routes the app already
-calls. All paths are under `/v1.0/api` unless shown in full.
+calls. All paths are under `/v3.0/api` unless shown in full.
 
 Conventions:
 
@@ -10,9 +10,9 @@ Conventions:
 - Properties whose value is null may be omitted from responses (treat a missing property as null).
 - List responses are `{ "Items": [ ... ], "Count": n }`.
 - Errors are `{ "Error": "<Code>", "Message": "..." }` with the HTTP status.
-- WebSocket (`/v1.0/ws`) frames use camelCase.
+- WebSocket (`/v3.0/ws`) frames use camelCase.
 
-## 1. Chat stream additions (`POST /v1.0/api/chat/stream`)
+## 1. Chat stream additions (`POST /v3.0/api/chat/stream`)
 
 Request body additions:
 
@@ -72,7 +72,7 @@ SSE events (`event: <name>`, `data: <json>`), new or changed:
 - `Options` has 2 to 4 entries.
 - `AllowOther` and `AllowSkip` are always true: show a free-text field and a Skip button.
 
-### Answering: `POST /v1.0/api/chat/answer`
+### Answering: `POST /v3.0/api/chat/answer`
 
 ```json
 { "RunId": "8b2f...", "QuestionId": "q_3c1...", "Answers": ["Postgres"], "Other": "keep SQLite for tests", "Skip": false }
@@ -92,10 +92,10 @@ Unchanged events, for reference: `run` `{ RunId, SessionId }` (first), `token` (
 
 Once a REST conversation passes 250 characters of content, the hub replaces the first-prompt title with an
 AI-generated one in the background, then signals `transcript_changed` for the session. That signal goes to session
-subscribers on `/v1.0/ws`, and the list refresh follows the usual `sessions_changed`. Reload the session or list to
+subscribers on `/v3.0/ws`, and the list refresh follows the usual `sessions_changed`. Reload the session or list to
 show the new title.
 
-## 2. WebSocket (`/v1.0/ws`) additions
+## 2. WebSocket (`/v3.0/ws`) additions
 
 Run frames:
 

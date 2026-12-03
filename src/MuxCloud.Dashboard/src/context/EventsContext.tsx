@@ -22,7 +22,7 @@ export function EventsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (status !== 'authenticated') return;
     const client = new EventsClient({
-      getUrl: () => api.wsUrl('/v1.0/events', undefined, window.location.origin),
+      getUrl: () => api.wsUrl('/v3.0/events', undefined, window.location.origin),
       socketFactory: (url) => new WebSocket(url) as unknown as SocketLike,
       onEvent: (event) => {
         if (event.type === 'subscription.updated') setEntitlements(event.entitlements);

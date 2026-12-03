@@ -10,7 +10,7 @@ React 19, Vite, React Router 7, TypeScript, i18next. No UI kit and no charting l
 
 ```
 npm install
-npm run dev        # http://127.0.0.1:5173, proxies /v1.0, /m, /openapi.json, /swagger to the server
+npm run dev        # http://127.0.0.1:5173, proxies /v3.0, /m, /openapi.json, /swagger to the server
 npm run build      # writes dist/, which the Mux Cloud server serves with SPA fallback
 ```
 

@@ -46,32 +46,32 @@ namespace Test.Shared.Suites
                         await f.CreateVerifiedUserAsync("ada@example.com", "correct horse battery", token).ConfigureAwait(false);
                         using (HttpClient browser = f.BrowserClient())
                         {
-                            HttpResponseMessage login = await browser.PostAsync("/v1.0/api/auth/login", ServerFixture.Json(new LoginRequest { Email = "ada@example.com", Password = "correct horse battery" }), token).ConfigureAwait(false);
+                            HttpResponseMessage login = await browser.PostAsync("/v3.0/api/auth/login", ServerFixture.Json(new LoginRequest { Email = "ada@example.com", Password = "correct horse battery" }), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, login.StatusCode, "login");
                             LoginResponse body = await ServerFixture.ReadAsync<LoginResponse>(login, token).ConfigureAwait(false);
                             TestAssert.True(body.AccessToken == null && body.RefreshToken == null, "web login keeps tokens out of the body");
                             List<string> cookies = login.Headers.GetValues("Set-Cookie").ToList();
                             TestAssert.True(cookies.Any(c => c.StartsWith("muxcloud_session=", StringComparison.Ordinal) && c.Contains("HttpOnly", StringComparison.Ordinal) && c.Contains("SameSite=Strict", StringComparison.Ordinal)), "session cookie");
-                            TestAssert.True(cookies.Any(c => c.StartsWith("muxcloud_refresh=", StringComparison.Ordinal) && c.Contains("Path=/v1.0/api/auth", StringComparison.Ordinal)), "refresh cookie");
-                            HttpResponseMessage me = await browser.GetAsync("/v1.0/api/auth/me", token).ConfigureAwait(false);
+                            TestAssert.True(cookies.Any(c => c.StartsWith("muxcloud_refresh=", StringComparison.Ordinal) && c.Contains("Path=/v3.0/api/auth", StringComparison.Ordinal)), "refresh cookie");
+                            HttpResponseMessage me = await browser.GetAsync("/v3.0/api/auth/me", token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, me.StatusCode, "me");
                             MeResponse who = await ServerFixture.ReadAsync<MeResponse>(me, token).ConfigureAwait(false);
                             TestAssert.Equal("ada@example.com", who.User.Email, "me email");
                             TestAssert.True(who.Entitlements.Features.Count >= 4, "entitlements");
 
-                            HttpRequestMessage noOrigin = new HttpRequestMessage(HttpMethod.Put, "/v1.0/api/account") { Content = ServerFixture.Json(new UpdateProfileRequest { FirstName = "Ada" }) };
+                            HttpRequestMessage noOrigin = new HttpRequestMessage(HttpMethod.Put, "/v3.0/api/account") { Content = ServerFixture.Json(new UpdateProfileRequest { FirstName = "Ada" }) };
                             noOrigin.Headers.Remove("Origin");
                             noOrigin.Headers.Add("Origin", "https://evil.example");
                             HttpResponseMessage blocked = await browser.SendAsync(noOrigin, token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.Forbidden, blocked.StatusCode, "foreign origin blocked");
-                            HttpResponseMessage updated = await browser.PutAsync("/v1.0/api/account", ServerFixture.Json(new UpdateProfileRequest { FirstName = "Ada" }), token).ConfigureAwait(false);
+                            HttpResponseMessage updated = await browser.PutAsync("/v3.0/api/account", ServerFixture.Json(new UpdateProfileRequest { FirstName = "Ada" }), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, updated.StatusCode, "same origin allowed");
 
-                            HttpResponseMessage refresh = await browser.PostAsync("/v1.0/api/auth/refresh", ServerFixture.Json(new RefreshRequest()), token).ConfigureAwait(false);
+                            HttpResponseMessage refresh = await browser.PostAsync("/v3.0/api/auth/refresh", ServerFixture.Json(new RefreshRequest()), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, refresh.StatusCode, "cookie refresh");
-                            HttpResponseMessage logout = await browser.PostAsync("/v1.0/api/auth/logout", null, token).ConfigureAwait(false);
+                            HttpResponseMessage logout = await browser.PostAsync("/v3.0/api/auth/logout", null, token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.NoContent, logout.StatusCode, "logout");
-                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/v1.0/api/auth/me", token).ConfigureAwait(false)).StatusCode, "signed out");
+                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await browser.GetAsync("/v3.0/api/auth/me", token).ConfigureAwait(false)).StatusCode, "signed out");
                         }
                     }
                 }),
@@ -83,20 +83,20 @@ namespace Test.Shared.Suites
                         TestAssert.True(login.AccessToken != null && login.RefreshToken != null, "tokens in body");
                         using (HttpClient mobile = f.BearerClient(login.AccessToken))
                         {
-                            TestAssert.Equal(HttpStatusCode.OK, (await mobile.GetAsync("/v1.0/api/account", token).ConfigureAwait(false)).StatusCode, "bearer works");
-                            HttpResponseMessage ticket = await mobile.PostAsync("/v1.0/api/ws-tickets", null, token).ConfigureAwait(false);
+                            TestAssert.Equal(HttpStatusCode.OK, (await mobile.GetAsync("/v3.0/api/account", token).ConfigureAwait(false)).StatusCode, "bearer works");
+                            HttpResponseMessage ticket = await mobile.PostAsync("/v3.0/api/ws-tickets", null, token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.Created, ticket.StatusCode, "ticket");
                             TestAssert.True((await ServerFixture.ReadAsync<WsTicketResponse>(ticket, token).ConfigureAwait(false)).Ticket.StartsWith("wst_", StringComparison.Ordinal), "ticket prefix");
-                            HttpResponseMessage rotated = await mobile.PostAsync("/v1.0/api/auth/refresh", ServerFixture.Json(new RefreshRequest { RefreshToken = login.RefreshToken }), token).ConfigureAwait(false);
+                            HttpResponseMessage rotated = await mobile.PostAsync("/v3.0/api/auth/refresh", ServerFixture.Json(new RefreshRequest { RefreshToken = login.RefreshToken }), token).ConfigureAwait(false);
                             LoginResponse next = await ServerFixture.ReadAsync<LoginResponse>(rotated, token).ConfigureAwait(false);
                             TestAssert.True(next.RefreshToken != null && next.RefreshToken != login.RefreshToken, "rotated");
-                            HttpResponseMessage sessions = await mobile.GetAsync("/v1.0/api/account/sessions", token).ConfigureAwait(false);
+                            HttpResponseMessage sessions = await mobile.GetAsync("/v3.0/api/account/sessions", token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, sessions.StatusCode, "sessions");
                         }
 
                         using (HttpClient anonymous = f.BearerClient("mca_bogus"))
                         {
-                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/v1.0/api/account", token).ConfigureAwait(false)).StatusCode, "bad bearer");
+                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/v3.0/api/account", token).ConfigureAwait(false)).StatusCode, "bad bearer");
                         }
                     }
                 }),
@@ -106,10 +106,10 @@ namespace Test.Shared.Suites
                     {
                         using (HttpClient client = f.BearerClient(null))
                         {
-                            HttpResponseMessage forgot = await client.PostAsync("/v1.0/api/auth/password/forgot", ServerFixture.Json(new EmailRequest { Email = TestSettings.AdminEmail }), token).ConfigureAwait(false);
+                            HttpResponseMessage forgot = await client.PostAsync("/v3.0/api/auth/password/forgot", ServerFixture.Json(new EmailRequest { Email = TestSettings.AdminEmail }), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.Accepted, forgot.StatusCode, "forgot");
                             string reset = f.LatestTokenFor(TestSettings.AdminEmail, "pwr_");
-                            HttpResponseMessage done = await client.PostAsync("/v1.0/api/auth/password/reset", ServerFixture.Json(new ResetPasswordRequest { Token = reset, Password = "a brand new password" }), token).ConfigureAwait(false);
+                            HttpResponseMessage done = await client.PostAsync("/v3.0/api/auth/password/reset", ServerFixture.Json(new ResetPasswordRequest { Token = reset, Password = "a brand new password" }), token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, done.StatusCode, "reset");
                         }
 
@@ -124,8 +124,8 @@ namespace Test.Shared.Suites
                         LoginResponse carol = await f.MobileLoginAsync("carol@example.com", "carol password 123", token).ConfigureAwait(false);
                         LoginResponse admin = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
                         string carolId = carol.User!.Id;
-                        string passwordPath = "/v1.0/api/admin/users/" + carolId + "/password";
-                        string resetPath = "/v1.0/api/admin/users/" + carolId + "/password-reset";
+                        string passwordPath = "/v3.0/api/admin/users/" + carolId + "/password";
+                        string resetPath = "/v3.0/api/admin/users/" + carolId + "/password-reset";
                         int before = EmailsTo(f, "carol@example.com");
                         using (HttpClient c = f.BearerClient(carol.AccessToken))
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
@@ -136,19 +136,19 @@ namespace Test.Shared.Suites
                             TestAssert.Equal(HttpStatusCode.NoContent, (await a.PutAsync(passwordPath, ServerFixture.Json(new { password = "set by the admin 1" }), token).ConfigureAwait(false)).StatusCode, "set password");
                             await Task.Delay(300, token).ConfigureAwait(false);
                             TestAssert.Equal(before, EmailsTo(f, "carol@example.com"), "setting a password sends no email");
-                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/v1.0/api/auth/me", token).ConfigureAwait(false)).StatusCode, "the user's sessions are revoked");
+                            TestAssert.Equal(HttpStatusCode.Unauthorized, (await c.GetAsync("/v3.0/api/auth/me", token).ConfigureAwait(false)).StatusCode, "the user's sessions are revoked");
                             await f.MobileLoginAsync("carol@example.com", "set by the admin 1", token).ConfigureAwait(false);
 
                             TestAssert.Equal(HttpStatusCode.Accepted, (await a.PostAsync(resetPath, ServerFixture.Json(new { }), token).ConfigureAwait(false)).StatusCode, "send reset");
                             await Task.Delay(300, token).ConfigureAwait(false);
                             TestAssert.Equal(before + 1, EmailsTo(f, "carol@example.com"), "reset sends exactly one email");
                             string reset = f.LatestTokenFor("carol@example.com", "pwr_");
-                            TestAssert.Equal(HttpStatusCode.OK, (await a.PostAsync("/v1.0/api/auth/password/reset", ServerFixture.Json(new ResetPasswordRequest { Token = reset, Password = "chosen by carol 1" }), token).ConfigureAwait(false)).StatusCode, "the emailed link resets the password");
+                            TestAssert.Equal(HttpStatusCode.OK, (await a.PostAsync("/v3.0/api/auth/password/reset", ServerFixture.Json(new ResetPasswordRequest { Token = reset, Password = "chosen by carol 1" }), token).ConfigureAwait(false)).StatusCode, "the emailed link resets the password");
                             await f.MobileLoginAsync("carol@example.com", "chosen by carol 1", token).ConfigureAwait(false);
 
-                            string ownPath = "/v1.0/api/admin/users/" + admin.User!.Id + "/password";
+                            string ownPath = "/v3.0/api/admin/users/" + admin.User!.Id + "/password";
                             TestAssert.Equal(HttpStatusCode.NoContent, (await a.PutAsync(ownPath, ServerFixture.Json(new { password = "admin new password 1" }), token).ConfigureAwait(false)).StatusCode, "admin sets own password");
-                            TestAssert.Equal(HttpStatusCode.OK, (await a.GetAsync("/v1.0/api/auth/me", token).ConfigureAwait(false)).StatusCode, "the admin's own session stays signed in");
+                            TestAssert.Equal(HttpStatusCode.OK, (await a.GetAsync("/v3.0/api/auth/me", token).ConfigureAwait(false)).StatusCode, "the admin's own session stays signed in");
                         }
                     }
                 }),
@@ -162,19 +162,19 @@ namespace Test.Shared.Suites
                         using (HttpClient b = f.BearerClient(bob.AccessToken))
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
-                            TestAssert.Equal(HttpStatusCode.Forbidden, (await b.GetAsync("/v1.0/api/admin/stats", token).ConfigureAwait(false)).StatusCode, "non-admin refused");
-                            TestAssert.Equal(HttpStatusCode.OK, (await a.GetAsync("/v1.0/api/admin/stats", token).ConfigureAwait(false)).StatusCode, "admin allowed");
-                            HttpResponseMessage settings = await a.GetAsync("/v1.0/api/admin/settings", token).ConfigureAwait(false);
+                            TestAssert.Equal(HttpStatusCode.Forbidden, (await b.GetAsync("/v3.0/api/admin/stats", token).ConfigureAwait(false)).StatusCode, "non-admin refused");
+                            TestAssert.Equal(HttpStatusCode.OK, (await a.GetAsync("/v3.0/api/admin/stats", token).ConfigureAwait(false)).StatusCode, "admin allowed");
+                            HttpResponseMessage settings = await a.GetAsync("/v3.0/api/admin/settings", token).ConfigureAwait(false);
                             string settingsBody = await settings.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(!settingsBody.Contains(f.Settings.Auth.SigningKey, StringComparison.Ordinal) && settingsBody.Contains("(set)", StringComparison.Ordinal), "secrets masked");
                             await Task.Delay(300, token).ConfigureAwait(false);
-                            HttpResponseMessage list = await a.GetAsync("/v1.0/api/request-history?pathContains=auth/login&pageSize=50", token).ConfigureAwait(false);
+                            HttpResponseMessage list = await a.GetAsync("/v3.0/api/request-history?pathContains=auth/login&pageSize=50", token).ConfigureAwait(false);
                             PagedResult<RequestHistoryEntry> page = await ServerFixture.ReadAsync<PagedResult<RequestHistoryEntry>>(list, token).ConfigureAwait(false);
                             TestAssert.True(page.TotalCount >= 2, "logins captured");
-                            RequestHistoryEntry detail = await ServerFixture.ReadAsync<RequestHistoryEntry>(await a.GetAsync("/v1.0/api/request-history/" + page.Items[0].Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
+                            RequestHistoryEntry detail = await ServerFixture.ReadAsync<RequestHistoryEntry>(await a.GetAsync("/v3.0/api/request-history/" + page.Items[0].Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
                             TestAssert.True(detail.RequestBody.Length == 0 && !detail.RequestHeaders.Values.Any(v => v.Contains(admin.AccessToken!, StringComparison.Ordinal)), "credential body not captured");
                             TestAssert.True(detail.RequestHeaders.ContainsKey("Content-Type") && detail.ResponseHeaders.Count > 0, "headers come back as a name to value map");
-                            HttpResponseMessage summary = await a.GetAsync("/v1.0/api/request-history/summary?fromUtc=" + Uri.EscapeDataString(DateTime.UtcNow.AddHours(-1).ToString("O")) + "&toUtc=" + Uri.EscapeDataString(DateTime.UtcNow.AddMinutes(1).ToString("O")) + "&bucketMinutes=15", token).ConfigureAwait(false);
+                            HttpResponseMessage summary = await a.GetAsync("/v3.0/api/request-history/summary?fromUtc=" + Uri.EscapeDataString(DateTime.UtcNow.AddHours(-1).ToString("O")) + "&toUtc=" + Uri.EscapeDataString(DateTime.UtcNow.AddMinutes(1).ToString("O")) + "&bucketMinutes=15", token).ConfigureAwait(false);
                             RequestHistorySummary s = await ServerFixture.ReadAsync<RequestHistorySummary>(summary, token).ConfigureAwait(false);
                             TestAssert.True(s.TotalCount > 0 && s.Buckets.Count >= 4, "summary buckets");
                         }
@@ -202,7 +202,7 @@ namespace Test.Shared.Suites
                         {
                             await using (WsClient events = new WsClient())
                             {
-                                await events.ConnectAsync(WsUrl(f, "/v1.0/events?ticket=" + await TicketAsync(mobile, token).ConfigureAwait(false)), null, null, token).ConfigureAwait(false);
+                                await events.ConnectAsync(WsUrl(f, "/v3.0/events?ticket=" + await TicketAsync(mobile, token).ConfigureAwait(false)), null, null, token).ConfigureAwait(false);
                                 TestAssert.True(await events.WaitForAsync("server.connected", _Wait).ConfigureAwait(false) != null, "events connected");
                                 await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                                 {
@@ -211,7 +211,7 @@ namespace Test.Shared.Suites
                                     TestAssert.Equal("studio", machine.Welcome!.MachineName, "welcome carries the cloud name");
                                     TestAssert.True(machine.Welcome.Capabilities.Contains(TunnelCapabilities.HttpStreaming), "capabilities");
                                     TestAssert.True(await events.WaitForAsync("machine.online", _Wait).ConfigureAwait(false) != null, "machine.online event");
-                                    MachineDto dto = await ServerFixture.ReadAsync<MachineDto>(await mobile.GetAsync("/v1.0/api/machines/" + enrolled.MachineId, token).ConfigureAwait(false), token).ConfigureAwait(false);
+                                    MachineDto dto = await ServerFixture.ReadAsync<MachineDto>(await mobile.GetAsync("/v3.0/api/machines/" + enrolled.MachineId, token).ConfigureAwait(false), token).ConfigureAwait(false);
                                     TestAssert.True(dto.Online && dto.MuxVersion == "2.0.0-test", "online with version");
                                     await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 2, AwaitingApproval = 1, RemoteToolApproval = false }).ConfigureAwait(false);
                                     TestAssert.True(await events.WaitForAsync("\"awaitingApproval\":1", _Wait).ConfigureAwait(false) != null, "machine.updated carries status");
@@ -253,7 +253,7 @@ namespace Test.Shared.Suites
                         LoginResponse login = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
                         using (HttpClient mobile = f.BearerClient(login.AccessToken))
                         {
-                            TestAssert.Equal(HttpStatusCode.OK, (await mobile.PostAsync("/v1.0/api/machines/" + enrolled.MachineId + "/revoke", null, token).ConfigureAwait(false)).StatusCode, "revoke");
+                            TestAssert.Equal(HttpStatusCode.OK, (await mobile.PostAsync("/v3.0/api/machines/" + enrolled.MachineId + "/revoke", null, token).ConfigureAwait(false)).StatusCode, "revoke");
                         }
 
                         TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await RejectAsync(f, enrolled, token, null, null).ConfigureAwait(false), "revoked machine");
@@ -278,7 +278,7 @@ namespace Test.Shared.Suites
                             TestAssert.True(f.Server.Registry.IsOnline(enrolled.MachineId), "still online after a's cleanup");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
-                                string body = await (await mobile.GetAsync("/m/" + enrolled.MachineId + "/v1.0/api/sessions", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                                string body = await (await mobile.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/sessions", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
                                 TestAssert.Equal("{\"from\":\"b\"}", body, "relay reaches b");
                             }
                         }
@@ -302,7 +302,7 @@ namespace Test.Shared.Suites
                             TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
-                                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Put, "/m/" + enrolled.MachineId + "/v1.0/api/sessions?x=1&y=two") { Content = new StringContent("hello", Encoding.UTF8, "text/plain") };
+                                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Put, "/m/" + enrolled.MachineId + "/v3.0/api/sessions?x=1&y=two") { Content = new StringContent("hello", Encoding.UTF8, "text/plain") };
                                 request.Headers.Add("X-Client-Header", "kept");
                                 HttpResponseMessage response = await mobile.SendAsync(request, token).ConfigureAwait(false);
                                 TestAssert.Equal(HttpStatusCode.Created, response.StatusCode, "machine status");
@@ -312,7 +312,7 @@ namespace Test.Shared.Suites
 
                             HttpRequestPayload seen = machine.Requests.Single();
                             TestAssert.Equal("PUT", seen.Method, "method");
-                            TestAssert.Equal("/v1.0/api/sessions", seen.Path, "machine-local path");
+                            TestAssert.Equal("/v3.0/api/sessions", seen.Path, "machine-local path");
                             TestAssert.Equal("x=1&y=two", seen.Query, "query");
                             TestAssert.True(seen.Headers.ContainsKey("X-Client-Header") && !seen.Headers.ContainsKey("Authorization") && !seen.Headers.ContainsKey("Cookie"), "cloud credentials never reach the machine");
                         }
@@ -331,7 +331,7 @@ namespace Test.Shared.Suites
                             TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
-                                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/m/" + enrolled.MachineId + "/v1.0/api/chat/stream") { Content = ServerFixture.Json(new { messages = new[] { "hi" } }) };
+                                HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/m/" + enrolled.MachineId + "/v3.0/api/chat/stream") { Content = ServerFixture.Json(new { messages = new[] { "hi" } }) };
                                 Stopwatch watch = Stopwatch.StartNew();
                                 HttpResponseMessage response = await mobile.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
                                 TestAssert.True(response.Content.Headers.ContentType?.MediaType == "text/event-stream", "event stream content type");
@@ -367,7 +367,7 @@ namespace Test.Shared.Suites
                             {
                                 await using (WsClient client = new WsClient())
                                 {
-                                    await client.ConnectAsync(WsUrl(f, "/m/" + enrolled.MachineId + "/v1.0/ws?ticket=" + await TicketAsync(mobile, token).ConfigureAwait(false)), null, null, token).ConfigureAwait(false);
+                                    await client.ConnectAsync(WsUrl(f, "/m/" + enrolled.MachineId + "/v3.0/ws?ticket=" + await TicketAsync(mobile, token).ConfigureAwait(false)), null, null, token).ConfigureAwait(false);
                                     await WaitUntilAsync(() => machine.OpenedChannels.Count > 0).ConfigureAwait(false);
                                     await Task.Delay(200, token).ConfigureAwait(false);
                                     await client.SendAsync("{\"action\":\"subscribe\",\"all\":true}").ConfigureAwait(false);
@@ -395,11 +395,11 @@ namespace Test.Shared.Suites
                             TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
-                                HttpResponseMessage silent = await mobile.GetAsync("/m/" + enrolled.MachineId + "/v1.0/api/silent", token).ConfigureAwait(false);
+                                HttpResponseMessage silent = await mobile.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/silent", token).ConfigureAwait(false);
                                 TestAssert.Equal(HttpStatusCode.GatewayTimeout, silent.StatusCode, "504 when the machine never starts");
                                 await WaitUntilAsync(() => machine.Cancelled.Count >= 1).ConfigureAwait(false);
                                 int before = machine.Cancelled.Count;
-                                HttpResponseMessage streaming = await mobile.GetAsync("/m/" + enrolled.MachineId + "/v1.0/api/chat/stream", HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+                                HttpResponseMessage streaming = await mobile.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/chat/stream", HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
                                 Stream stream = await streaming.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
                                 byte[] buffer = new byte[256];
                                 await stream.ReadAsync(buffer, token).ConfigureAwait(false);
@@ -424,8 +424,8 @@ namespace Test.Shared.Suites
                             TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
                             using (HttpClient e = f.BearerClient(eve.AccessToken))
                             {
-                                TestAssert.Equal(HttpStatusCode.NotFound, (await e.GetAsync("/m/" + enrolled.MachineId + "/v1.0/api/sessions", token).ConfigureAwait(false)).StatusCode, "other account sees 404");
-                                TestAssert.Equal(HttpStatusCode.NotFound, (await e.GetAsync("/v1.0/api/machines/" + enrolled.MachineId, token).ConfigureAwait(false)).StatusCode, "other account cannot read the machine");
+                                TestAssert.Equal(HttpStatusCode.NotFound, (await e.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/sessions", token).ConfigureAwait(false)).StatusCode, "other account sees 404");
+                                TestAssert.Equal(HttpStatusCode.NotFound, (await e.GetAsync("/v3.0/api/machines/" + enrolled.MachineId, token).ConfigureAwait(false)).StatusCode, "other account cannot read the machine");
                             }
 
                             TestAssert.True(machine.Requests.IsEmpty, "nothing reached the machine");
@@ -434,7 +434,7 @@ namespace Test.Shared.Suites
                         await WaitUntilAsync(() => !f.Server.Registry.IsOnline(enrolled.MachineId)).ConfigureAwait(false);
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
-                            HttpResponseMessage offline = await a.GetAsync("/m/" + enrolled.MachineId + "/v1.0/api/sessions", token).ConfigureAwait(false);
+                            HttpResponseMessage offline = await a.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/sessions", token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.ServiceUnavailable, offline.StatusCode, "offline is 503");
                             TestAssert.True((await offline.Content.ReadAsStringAsync(token).ConfigureAwait(false)).Contains("MachineOffline", StringComparison.Ordinal), "MachineOffline code");
                         }
@@ -452,7 +452,7 @@ namespace Test.Shared.Suites
                             TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
                             using (HttpClient a = f.BearerClient(admin.AccessToken))
                             {
-                                await a.PostAsync("/v1.0/api/machines/" + enrolled.MachineId + "/revoke", null, token).ConfigureAwait(false);
+                                await a.PostAsync("/v3.0/api/machines/" + enrolled.MachineId + "/revoke", null, token).ConfigureAwait(false);
                             }
 
                             TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "closed 4403");
@@ -525,11 +525,11 @@ namespace Test.Shared.Suites
                             TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
                             using (HttpClient a = f.BearerClient(admin.AccessToken))
                             {
-                                await a.PostAsync("/m/" + enrolled.MachineId + "/v1.0/api/chat", ServerFixture.Json(new { prompt = "private prompt" }), token).ConfigureAwait(false);
+                                await a.PostAsync("/m/" + enrolled.MachineId + "/v3.0/api/chat", ServerFixture.Json(new { prompt = "private prompt" }), token).ConfigureAwait(false);
                                 await Task.Delay(400, token).ConfigureAwait(false);
-                                PagedResult<RequestHistoryEntry> page = await ServerFixture.ReadAsync<PagedResult<RequestHistoryEntry>>(await a.GetAsync("/v1.0/api/request-history?pathContains=/m/", token).ConfigureAwait(false), token).ConfigureAwait(false);
+                                PagedResult<RequestHistoryEntry> page = await ServerFixture.ReadAsync<PagedResult<RequestHistoryEntry>>(await a.GetAsync("/v3.0/api/request-history?pathContains=/m/", token).ConfigureAwait(false), token).ConfigureAwait(false);
                                 RequestHistoryEntry entry = page.Items.First(i => i.IsRelay);
-                                RequestHistoryEntry detail = await ServerFixture.ReadAsync<RequestHistoryEntry>(await a.GetAsync("/v1.0/api/request-history/" + entry.Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
+                                RequestHistoryEntry detail = await ServerFixture.ReadAsync<RequestHistoryEntry>(await a.GetAsync("/v3.0/api/request-history/" + entry.Id, token).ConfigureAwait(false), token).ConfigureAwait(false);
                                 TestAssert.Equal("/m/{machineId}/*", detail.Path, "path is a template");
                                 TestAssert.True(detail.RequestBody.Length == 0 && detail.ResponseBody.Length == 0 && detail.RequestHeaders.Count == 0 && detail.ResponseHeaders.Count == 0, "no bodies or headers");
                                 TestAssert.True(detail.ResponseBytes > 0, "sizes recorded");
@@ -564,7 +564,7 @@ namespace Test.Shared.Suites
 
         private static async Task<string> TicketAsync(HttpClient mobile, CancellationToken token)
         {
-            HttpResponseMessage response = await mobile.PostAsync("/v1.0/api/ws-tickets", null, token).ConfigureAwait(false);
+            HttpResponseMessage response = await mobile.PostAsync("/v3.0/api/ws-tickets", null, token).ConfigureAwait(false);
             return Uri.EscapeDataString((await ServerFixture.ReadAsync<WsTicketResponse>(response, token).ConfigureAwait(false)).Ticket);
         }
 

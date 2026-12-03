@@ -26,12 +26,12 @@ The app talks to `https://app.usemux.ai` by default. For local development, chan
 
 | What | How |
 | --- | --- |
-| Sign in | `POST /v1.0/api/auth/login` with `client: "mobile"`. The access and rotating refresh tokens live in the Keychain / Keystore (`expo-secure-store`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), per server. One refresh runs at a time, before expiry and after a 401. |
-| Machines | `GET /v1.0/api/machines`, kept live by `/v1.0/events` (single-use ticket from `POST /v1.0/api/ws-tickets`). |
-| A machine's own API | Everything under `/m/{machineId}/v1.0/api/...` through the relay, with the same request and response bodies the local mux dashboard uses (`src/relay/muxApi.ts`). |
-| Chat | `POST /m/{id}/v1.0/api/chat/stream`, read incrementally through `XMLHttpRequest` progress events (React Native's fetch has no body stream) and parsed by `src/lib/sse.ts`. |
-| Live updates and approvals | `WS /m/{id}/v1.0/ws?ticket=...` subscribed by session: mirrored runs, `approval_requested` / `approval_resolved`, transcript changes. |
-| Push | Expo push token registered with `POST /v1.0/api/devices` (see "Backend requirements"). |
+| Sign in | `POST /v3.0/api/auth/login` with `client: "mobile"`. The access and rotating refresh tokens live in the Keychain / Keystore (`expo-secure-store`, `AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`), per server. One refresh runs at a time, before expiry and after a 401. |
+| Machines | `GET /v3.0/api/machines`, kept live by `/v3.0/events` (single-use ticket from `POST /v3.0/api/ws-tickets`). |
+| A machine's own API | Everything under `/m/{machineId}/v3.0/api/...` through the relay, with the same request and response bodies the local mux dashboard uses (`src/relay/muxApi.ts`). |
+| Chat | `POST /m/{id}/v3.0/api/chat/stream`, read incrementally through `XMLHttpRequest` progress events (React Native's fetch has no body stream) and parsed by `src/lib/sse.ts`. |
+| Live updates and approvals | `WS /m/{id}/v3.0/ws?ticket=...` subscribed by session: mirrored runs, `approval_requested` / `approval_resolved`, transcript changes. |
+| Push | Expo push token registered with `POST /v3.0/api/devices` (see "Backend requirements"). |
 
 ## Shared code with the web dashboard
 
@@ -66,8 +66,8 @@ Push notifications need two routes that are not in `REST_API.md` yet:
 
 | Route | Body | Response |
 | --- | --- | --- |
-| `POST /v1.0/api/devices` | `{ "expoPushToken": "ExponentPushToken[...]", "platform": "ios" \| "android", "name": "Joel's iPhone" }` | `201 { "id": "dev_...", "platform": "ios", "name": "...", "createdUtc": "..." }`. Re-registering the same token for the same user returns the existing device. |
-| `DELETE /v1.0/api/devices/{id}` | none | `204` |
+| `POST /v3.0/api/devices` | `{ "expoPushToken": "ExponentPushToken[...]", "platform": "ios" \| "android", "name": "Joel's iPhone" }` | `201 { "id": "dev_...", "platform": "ios", "name": "...", "createdUtc": "..." }`. Re-registering the same token for the same user returns the existing device. |
+| `DELETE /v3.0/api/devices/{id}` | none | `204` |
 
 The cloud sends a notification through the Expo Push API for `approval_requested` and `run_completed` machine status
 pushes, to every device of the machine's user, with data `{ machineId, sessionId, runId, kind }` and no conversation

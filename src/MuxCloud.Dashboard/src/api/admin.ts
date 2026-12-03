@@ -16,7 +16,7 @@ import type {
   User,
 } from '../types';
 
-const base = '/v1.0/api/admin';
+const base = '/v3.0/api/admin';
 const enc = encodeURIComponent;
 
 /** Admin routes (REST_API.md "Admin"). Every route requires isAdmin. */

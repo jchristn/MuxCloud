@@ -20,8 +20,8 @@ const machine = (id: string, online: boolean): Machine => ({
 
 async function signedIn(routes: Record<string, { status: number; body?: unknown }[]>) {
   const { impl, calls } = fakeFetch({
-    'POST /v1.0/api/auth/login': [{ status: 200, body: { sessionId: 's', user: { id: 'u' }, accessToken: 'mca', refreshToken: 'mcr', accessTokenExpiresUtc: '2999-01-01T00:00:00Z' } }],
-    'POST /v1.0/api/ws-tickets': [{ status: 201, body: { ticket: 'wst_a' } }, { status: 201, body: { ticket: 'wst_b' } }],
+    'POST /v3.0/api/auth/login': [{ status: 200, body: { sessionId: 's', user: { id: 'u' }, accessToken: 'mca', refreshToken: 'mcr', accessTokenExpiresUtc: '2999-01-01T00:00:00Z' } }],
+    'POST /v3.0/api/ws-tickets': [{ status: 201, body: { ticket: 'wst_a' } }, { status: 201, body: { ticket: 'wst_b' } }],
     ...routes,
   });
   const auth = new AuthController({ serverUrl: 'https://app.usemux.ai', storage: memoryTokenStorage(), fetchImpl: impl });
@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 describe('account events wiring', () => {
-  it('connects to /v1.0/events over wss with a fresh ticket and feeds machine events to the list', async () => {
+  it('connects to /v3.0/events over wss with a fresh ticket and feeds machine events to the list', async () => {
     const { auth } = await signedIn({});
     let machines: Machine[] = [machine('mch_a', false)];
     const events = createAccountEvents(auth, { onEvent: (e: AccountEvent) => (machines = applyMachineEvent(machines, e)) }, (url) => new FakeSocket(url));
@@ -42,7 +42,7 @@ describe('account events wiring', () => {
     await flush();
     await flush();
     const socket = FakeSocket.created[0];
-    expect(socket.url).toBe('wss://app.usemux.ai/v1.0/events?ticket=wst_a');
+    expect(socket.url).toBe('wss://app.usemux.ai/v3.0/events?ticket=wst_a');
     socket.open();
     socket.message({ type: 'machine.online', timestampUtc: 'x', machine: machine('mch_a', true) });
     socket.message({ type: 'machine.online', timestampUtc: 'x', machine: machine('mch_b', true) });
@@ -53,7 +53,7 @@ describe('account events wiring', () => {
   });
 
   it('signs out when the events socket is closed with 4401', async () => {
-    const { auth } = await signedIn({ 'POST /v1.0/api/auth/logout': [{ status: 204 }] });
+    const { auth } = await signedIn({ 'POST /v3.0/api/auth/logout': [{ status: 204 }] });
     const events = createAccountEvents(auth, { onEvent: jest.fn() }, (url) => new FakeSocket(url));
     events.start();
     await flush();
@@ -82,7 +82,7 @@ describe('machine socket', () => {
     await flush();
     await flush();
     const ws = FakeSocket.created[0];
-    expect(ws.url).toBe('wss://app.usemux.ai/m/mch_1/v1.0/ws?ticket=wst_a');
+    expect(ws.url).toBe('wss://app.usemux.ai/m/mch_1/v3.0/ws?ticket=wst_a');
     ws.open();
     expect(JSON.parse(ws.sent[0])).toEqual({ action: 'subscribe', sessionId: 'ses_9' });
     ws.message({ eventType: 'approval_requested', runId: 'run_1', sessionId: 'ses_9', toolCallId: 'tc_1', toolName: 'write_file', arguments: '{"path":"a"}', toolAutoApproveSeconds: 10 });

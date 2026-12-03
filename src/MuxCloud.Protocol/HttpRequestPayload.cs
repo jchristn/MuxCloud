@@ -23,7 +23,7 @@ namespace MuxCloud.Protocol
         }
 
         /// <summary>
-        /// Machine-local absolute path, for example <c>/v1.0/api/sessions</c>.
+        /// Machine-local absolute path, for example <c>/v3.0/api/sessions</c>.
         /// </summary>
         [JsonPropertyName("path")]
         public string Path

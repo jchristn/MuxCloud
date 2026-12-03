@@ -107,7 +107,7 @@ namespace Test.Shared
         {
             using (HttpClient client = BearerClient(null))
             {
-                HttpResponseMessage response = await client.PostAsync("/v1.0/api/auth/login", Json(new LoginRequest { Email = email, Password = password, Client = "mobile" }), token).ConfigureAwait(false);
+                HttpResponseMessage response = await client.PostAsync("/v3.0/api/auth/login", Json(new LoginRequest { Email = email, Password = password, Client = "mobile" }), token).ConfigureAwait(false);
                 TestAssert.Equal(HttpStatusCode.OK, response.StatusCode, "mobile login status");
                 return await ReadAsync<LoginResponse>(response, token).ConfigureAwait(false);
             }
@@ -124,10 +124,10 @@ namespace Test.Shared
         {
             using (HttpClient client = BearerClient(null))
             {
-                HttpResponseMessage signup = await client.PostAsync("/v1.0/api/auth/signup", Json(new SignupRequest { Email = email, Password = password, AcceptTerms = true }), token).ConfigureAwait(false);
+                HttpResponseMessage signup = await client.PostAsync("/v3.0/api/auth/signup", Json(new SignupRequest { Email = email, Password = password, AcceptTerms = true }), token).ConfigureAwait(false);
                 TestAssert.Equal(HttpStatusCode.Created, signup.StatusCode, "signup status");
                 string verifyToken = LatestTokenFor(email, "evf_");
-                HttpResponseMessage verify = await client.PostAsync("/v1.0/api/auth/verify", Json(new TokenRequest { Token = verifyToken }), token).ConfigureAwait(false);
+                HttpResponseMessage verify = await client.PostAsync("/v3.0/api/auth/verify", Json(new TokenRequest { Token = verifyToken }), token).ConfigureAwait(false);
                 TestAssert.Equal(HttpStatusCode.OK, verify.StatusCode, "verify status");
             }
         }
@@ -145,7 +145,7 @@ namespace Test.Shared
             using (HttpClient client = BearerClient(null))
             {
                 EnrollRequest request = new EnrollRequest { Email = email, Password = password, MachineName = name, Hostname = name + ".local", Os = "TestOS", MuxVersion = "2.0.0-test", Fingerprint = "fp-" + Guid.NewGuid().ToString("N") };
-                HttpResponseMessage response = await client.PostAsync("/v1.0/api/machines/enroll", Json(request), token).ConfigureAwait(false);
+                HttpResponseMessage response = await client.PostAsync("/v3.0/api/machines/enroll", Json(request), token).ConfigureAwait(false);
                 TestAssert.Equal(HttpStatusCode.Created, response.StatusCode, "enroll status");
                 return await ReadAsync<EnrollResponse>(response, token).ConfigureAwait(false);
             }

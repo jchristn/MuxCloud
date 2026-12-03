@@ -13,7 +13,7 @@ namespace MuxCloud.Server.Tunnel
     using WatsonWebserver.Core.WebSockets;
 
     /// <summary>
-    /// The machine tunnel endpoint, /v1.0/tunnel. Validates the hello, registers the tunnel (replacing an older one with
+    /// The machine tunnel endpoint, /v3.0/tunnel. Validates the hello, registers the tunnel (replacing an older one with
     /// 4409), runs a heartbeat in both directions, and dispatches inbound frames without awaiting relay work, so one slow
     /// stream never blocks another or the heartbeat. See WEBSOCKETS_API.md section 1.
     /// Thread safety: one instance serves every connection concurrently.

@@ -4,7 +4,7 @@ namespace MuxCloud.Core.Requests
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// Body of POST /v1.0/api/auth/refresh. Browsers send the refresh cookie instead.
+    /// Body of POST /v3.0/api/auth/refresh. Browsers send the refresh cookie instead.
     /// </summary>
     public class RefreshRequest
     {

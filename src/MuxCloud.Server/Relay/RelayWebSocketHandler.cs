@@ -17,7 +17,7 @@ namespace MuxCloud.Server.Relay
     using WatsonWebserver.Core.WebSockets;
 
     /// <summary>
-    /// Relays /m/{machineId}/v1.0/ws: opens a ws.* channel on the machine's tunnel and passes frames both ways untouched.
+    /// Relays /m/{machineId}/v3.0/ws: opens a ws.* channel on the machine's tunnel and passes frames both ways untouched.
     /// Thread safety: one instance serves every connection concurrently.
     /// </summary>
     public class RelayWebSocketHandler
@@ -27,7 +27,7 @@ namespace MuxCloud.Server.Relay
         /// <summary>
         /// Route template.
         /// </summary>
-        public const string Path = "/m/{machineId}/v1.0/ws";
+        public const string Path = "/m/{machineId}/v3.0/ws";
 
         #endregion
 

@@ -35,7 +35,7 @@ export function machine(id: string, name: string, online: boolean, extra: Record
     hostname: name + '.local',
     os: 'macOS 26.0 arm64',
     muxVersion: '2.0.0',
-    protocolVersion: 1,
+    protocolVersion: 3,
     online,
     lastSeenUtc: online ? iso(0) : iso(-3 * 3600_000),
     lastConnectedUtc: iso(-86400_000),
@@ -86,15 +86,15 @@ function json(route: Route, status: number, body: unknown, headers: Record<strin
 const openapi = {
   openapi: '3.0.1',
   paths: {
-    '/v1.0/api/health': { get: { tags: ['Health'], summary: 'Health check' } },
-    '/v1.0/api/machines': {
+    '/v3.0/api/health': { get: { tags: ['Health'], summary: 'Health check' } },
+    '/v3.0/api/machines': {
       get: {
         tags: ['Machines'],
         summary: 'List machines',
         parameters: [{ name: 'online', in: 'query', schema: { type: 'boolean' } }],
       },
     },
-    '/v1.0/api/machines/{id}': {
+    '/v3.0/api/machines/{id}': {
       get: { tags: ['Machines'], summary: 'Get machine' },
       delete: { tags: ['Machines'], summary: 'Delete machine' },
     },
@@ -107,12 +107,12 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
   const sockets: WebSocketRoute[] = [];
   const requests: string[] = [];
 
-  await pw.routeWebSocket(/\/v1\.0\/events/, (ws) => {
+  await pw.routeWebSocket(/\/v3\.0\/events/, (ws) => {
     sockets.push(ws);
     ws.send(JSON.stringify({ type: 'server.connected', timestampUtc: iso(0), userId: user.id, heartbeatSeconds: 20 }));
   });
 
-  await pw.route(/\/(v1\.0|m)\//, async (route) => {
+  await pw.route(/\/(v3\.0|m)\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -131,7 +131,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
             id +
             '</h1></body></html>',
         });
-      if (local === '/v1.0/api/sessions') {
+      if (local === '/v3.0/api/sessions') {
         if (options.failSessionsFor === id)
           return json(route, 504, { error: 'Timeout', message: 'The machine did not answer in time.' });
         if (options.emptySessionsFor?.includes(id)) return json(route, 200, { Items: [], Count: 0 });
@@ -162,12 +162,12 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       return json(route, 404, { error: 'NotFound' });
     }
 
-    if (path === '/v1.0/api/auth/me')
+    if (path === '/v3.0/api/auth/me')
       return authenticated
         ? json(route, 200, { user, sessionId: 'ses_1', entitlements })
         : json(route, 401, { error: 'Unauthorized' });
-    if (path === '/v1.0/api/auth/refresh') return json(route, 401, { error: 'InvalidToken' });
-    if (path === '/v1.0/api/auth/login') {
+    if (path === '/v3.0/api/auth/refresh') return json(route, 401, { error: 'InvalidToken' });
+    if (path === '/v3.0/api/auth/login') {
       const body = request.postDataJSON() as { email: string; password: string };
       if (body.password === 'wrong') return json(route, 401, { error: 'InvalidCredentials', message: 'bad' });
       if (body.email === 'new@example.com') return json(route, 403, { error: 'EmailNotVerified' });
@@ -175,21 +175,21 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       authenticated = true;
       return json(route, 200, { sessionId: 'ses_1', user });
     }
-    if (path === '/v1.0/api/auth/logout') {
+    if (path === '/v3.0/api/auth/logout') {
       authenticated = false;
       return route.fulfill({ status: 204 });
     }
-    if (path === '/v1.0/api/auth/signup') {
+    if (path === '/v3.0/api/auth/signup') {
       const body = request.postDataJSON() as { email: string };
       if (body.email === 'taken@example.com') return json(route, 409, { error: 'EmailInUse' });
       return json(route, 201, { userId: 'usr_new', email: body.email, status: 'pending_verification' });
     }
-    if (path === '/v1.0/api/auth/verify') return json(route, 200, { verified: true, email: user.email });
-    if (path.startsWith('/v1.0/api/auth/')) return json(route, 202, { accepted: true });
+    if (path === '/v3.0/api/auth/verify') return json(route, 200, { verified: true, email: user.email });
+    if (path.startsWith('/v3.0/api/auth/')) return json(route, 202, { accepted: true });
 
     if (!authenticated) return json(route, 401, { error: 'Unauthorized' });
 
-    if (path === '/v1.0/api/machines') {
+    if (path === '/v3.0/api/machines') {
       let items = list;
       if (url.searchParams.get('includeRevoked') !== 'true') items = items.filter((m) => !m.revoked);
       if (url.searchParams.get('online') === 'true') items = items.filter((m) => m.online);
@@ -198,7 +198,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       if (name) items = items.filter((m) => m.name.includes(name));
       return json(route, 200, page(items));
     }
-    const machineMatch = /^\/v1\.0\/api\/machines\/([^/]+)(\/.*)?$/.exec(path);
+    const machineMatch = /^\/v3\.0\/api\/machines\/([^/]+)(\/.*)?$/.exec(path);
     if (machineMatch) {
       const m = list.find((x) => x.id === decodeURIComponent(machineMatch[1]));
       if (!m) return json(route, 404, { error: 'NotFound' });
@@ -225,8 +225,8 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       if (method === 'DELETE') return route.fulfill({ status: 204 });
       return json(route, 200, m);
     }
-    if (path === '/v1.0/api/account') return json(route, 200, user);
-    if (path === '/v1.0/api/account/sessions')
+    if (path === '/v3.0/api/account') return json(route, 200, user);
+    if (path === '/v3.0/api/account/sessions')
       return json(
         route,
         200,
@@ -254,9 +254,9 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           },
         ]),
       );
-    if (path === '/v1.0/api/billing/subscription') return json(route, 200, null);
-    if (path === '/v1.0/api/billing/entitlements') return json(route, 200, entitlements);
-    if (path === '/v1.0/api/billing/plans')
+    if (path === '/v3.0/api/billing/subscription') return json(route, 200, null);
+    if (path === '/v3.0/api/billing/entitlements') return json(route, 200, entitlements);
+    if (path === '/v3.0/api/billing/plans')
       return json(route, 200, [
         {
           id: 'pln_1',
@@ -268,7 +268,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           features: entitlements.features.map((f) => ({ key: f.key, limit: null })),
         },
       ]);
-    if (path === '/v1.0/api/admin/stats')
+    if (path === '/v3.0/api/admin/stats')
       return json(route, 200, {
         users: 12,
         machines: 30,
@@ -277,11 +277,11 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
         relayStreams: 4,
         eventSubscribers: 7,
       });
-    if (/^\/v1\.0\/api\/admin\/users\/[^/]+\/password$/.test(path) && method === 'PUT')
+    if (/^\/v3\.0\/api\/admin\/users\/[^/]+\/password$/.test(path) && method === 'PUT')
       return route.fulfill({ status: 204 });
-    if (/^\/v1\.0\/api\/admin\/users\/[^/]+\/password-reset$/.test(path) && method === 'POST')
+    if (/^\/v3\.0\/api\/admin\/users\/[^/]+\/password-reset$/.test(path) && method === 'POST')
       return json(route, 202, { accepted: true });
-    if (path === '/v1.0/api/admin/users')
+    if (path === '/v3.0/api/admin/users')
       return json(
         route,
         200,
@@ -290,8 +290,8 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           { ...user, id: 'usr_2', email: 'grace@example.com', isAdmin: false, firstName: 'Grace', lastName: 'Hopper' },
         ]),
       );
-    if (path === '/v1.0/api/admin/machines') return json(route, 200, page(list));
-    if (path === '/v1.0/api/admin/plans')
+    if (path === '/v3.0/api/admin/machines') return json(route, 200, page(list));
+    if (path === '/v3.0/api/admin/plans')
       return json(route, 200, [
         {
           id: 'pln_1',
@@ -305,7 +305,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           features: [{ key: 'machines.max', limit: null }],
         },
       ]);
-    if (path === '/v1.0/api/admin/audit')
+    if (path === '/v3.0/api/admin/audit')
       return json(
         route,
         200,
@@ -320,14 +320,14 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           },
         ]),
       );
-    if (path === '/v1.0/api/admin/settings')
+    if (path === '/v3.0/api/admin/settings')
       return json(route, 200, {
         rest: { hostname: '0.0.0.0', port: 8800, ssl: false },
         database: { type: 'Postgresql', server: 'postgres', password: '(set)' },
         email: { provider: 'Mailgun', apiKey: '(not set)' },
         environmentOverrides: ['database.password'],
       });
-    if (path === '/v1.0/api/request-history/summary') {
+    if (path === '/v3.0/api/request-history/summary') {
       const from = new Date(url.searchParams.get('fromUtc')!).getTime();
       const minutes = Number(url.searchParams.get('bucketMinutes'));
       const buckets = Array.from({ length: 30 }, (_, i) => ({
@@ -345,7 +345,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
         buckets,
       });
     }
-    if (path === '/v1.0/api/request-history')
+    if (path === '/v3.0/api/request-history')
       return json(
         route,
         200,
@@ -353,7 +353,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           {
             id: 'req_1',
             method: 'GET',
-            path: '/v1.0/api/machines',
+            path: '/v3.0/api/machines',
             statusCode: 200,
             durationMs: 3.41,
             responseBytes: 812,
@@ -365,7 +365,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           {
             id: 'req_2',
             method: 'POST',
-            path: '/m/mch_x/v1.0/api/chat/stream',
+            path: '/m/mch_x/v3.0/api/chat/stream',
             pathTemplate: '/m/{machineId}/...',
             statusCode: 503,
             durationMs: 1.2,
@@ -375,11 +375,11 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           },
         ]),
       );
-    if (path === '/v1.0/api/request-history/req_1')
+    if (path === '/v3.0/api/request-history/req_1')
       return json(route, 200, {
         id: 'req_1',
         method: 'GET',
-        path: '/v1.0/api/machines',
+        path: '/v3.0/api/machines',
         statusCode: 200,
         durationMs: 3.41,
         createdUtc: iso(-60_000),
@@ -388,7 +388,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
         responseBody: '{"items":[]}',
         requestBody: '',
       });
-    if (path === '/v1.0/api/health')
+    if (path === '/v3.0/api/health')
       return json(route, 200, { status: 'healthy', product: 'MuxCloud', version: '2.0.0', utc: iso(0) });
     return json(route, 404, { error: 'NotFound' });
   });

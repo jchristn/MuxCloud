@@ -64,7 +64,7 @@ describe('forms', () => {
   it('defines a template and key field for every collection', () => {
     for (const c of COLLECTIONS) {
       expect(Object.keys(c.template)).toContain(c.keyField);
-      expect(c.path.startsWith('/v1.0/api/')).toBe(true);
+      expect(c.path.startsWith('/v3.0/api/')).toBe(true);
     }
   });
 });

@@ -4,22 +4,22 @@ Mux Cloud exposes three WebSocket surfaces. This document is the reference for a
 
 | Path | Who connects | Purpose |
 | --- | --- | --- |
-| `/v1.0/tunnel` | A mux machine (`Mux.Agent` or `mux serve`) | The machine's one persistent outbound connection. Carries every relayed request, response, and WebSocket channel. |
-| `/v1.0/events` | The cloud dashboard and the mobile app | Live account events: machines going online and offline, renames, removals, subscription changes. |
-| `/m/{machineId}/v1.0/ws` | The cloud dashboard and the mobile app | The machine's own mux WebSocket (`/v1.0/ws`), relayed through the tunnel. Its messages are defined by mux; see mux's `WEBSOCKETS_API.md`. |
+| `/v3.0/tunnel` | A mux machine (`Mux.Agent` or `mux serve`) | The machine's one persistent outbound connection. Carries every relayed request, response, and WebSocket channel. |
+| `/v3.0/events` | The cloud dashboard and the mobile app | Live account events: machines going online and offline, renames, removals, subscription changes. |
+| `/m/{machineId}/v3.0/ws` | The cloud dashboard and the mobile app | The machine's own mux WebSocket (`/v3.0/ws`), relayed through the tunnel. Its messages are defined by mux; see mux's `WEBSOCKETS_API.md`. |
 
 The tunnel contract is implemented by the `MuxCloud.Protocol` package, which both Mux Cloud and mux use. Field names, types, and defaults below match that package.
 
 ---
 
-## 1. Tunnel (`/v1.0/tunnel`)
+## 1. Tunnel (`/v3.0/tunnel`)
 
 ### 1.1 Protocol summary
 
-- Production URL: `wss://app.usemux.ai/v1.0/tunnel`. A local development server uses `ws://127.0.0.1:<port>/v1.0/tunnel`.
+- Production URL: `wss://app.usemux.ai/v3.0/tunnel`. A local development server uses `ws://127.0.0.1:<port>/v3.0/tunnel`.
 - Every message is one JSON text frame. Binary frames are ignored.
 - Every frame is an envelope with a `type` discriminator. `type` decides which single payload property is present.
-- Protocol version: integer, currently `1`. It is sent in the handshake and confirmed in the welcome.
+- Protocol version: integer, currently `3` (it tracks the product major version; 2.x used `1`). The cloud accepts only `3` and closes older handshakes with `4426`. It is sent in the handshake and confirmed in the welcome.
 - JSON names are camelCase. Null properties are omitted. Receivers ignore unknown properties and unknown `type` values so newer peers can add fields.
 - Timestamps are UTC, ISO 8601 round-trip format (`2026-11-17T18:00:00.0000000Z`).
 
@@ -41,7 +41,7 @@ Example:
   "timestampUtc": "2026-11-17T18:00:00.0000000Z",
   "httpRequest": {
     "method": "GET",
-    "path": "/v1.0/api/sessions",
+    "path": "/v3.0/api/sessions",
     "query": "",
     "headers": { "Accept": "application/json" },
     "contentType": "",
@@ -53,13 +53,13 @@ Example:
 
 ### 1.3 Machine credentials and enrollment
 
-A machine authenticates with a per-machine credential, never with the user's password. The user signs in once from any mux surface. Mux calls `POST /v1.0/api/machines/enroll` (see `REST_API.md`) with the user's email and password and a description of the machine. It receives a `machineId` (`mch_...`) and a `machineSecret` (`mcs_` plus 48 alphanumeric characters), saves both in `settings.json` under `cloud`, and discards the password. The secret is shown once. The cloud stores it encrypted and shows only its last four characters.
+A machine authenticates with a per-machine credential, never with the user's password. The user signs in once from any mux surface. Mux calls `POST /v3.0/api/machines/enroll` (see `REST_API.md`) with the user's email and password and a description of the machine. It receives a `machineId` (`mch_...`) and a `machineSecret` (`mcs_` plus 48 alphanumeric characters), saves both in `settings.json` under `cloud`, and discards the password. The secret is shown once. The cloud stores it encrypted and shows only its last four characters.
 
-Re-enrolling from the same machine (same fingerprint, same user) keeps the `machineId`, rotates the secret, and clears a revocation. Removing or revoking the machine in the dashboard invalidates the secret and closes any live tunnel with `4403`. So does signing out on the machine itself: mux calls `POST /v1.0/api/machines/sign-out` with a sign-out proof (the handshake proof with the prefix `mux-signout:` instead of `mux-tunnel:`, see `REST_API.md`) before it deletes its local credential.
+Re-enrolling from the same machine (same fingerprint, same user) keeps the `machineId`, rotates the secret, and clears a revocation. Removing or revoking the machine in the dashboard invalidates the secret and closes any live tunnel with `4403`. So does signing out on the machine itself: mux calls `POST /v3.0/api/machines/sign-out` with a sign-out proof (the handshake proof with the prefix `mux-signout:` instead of `mux-tunnel:`, see `REST_API.md`) before it deletes its local credential.
 
 ### 1.4 Connection lifecycle
 
-1. The machine opens `wss://app.usemux.ai/v1.0/tunnel`. No upgrade headers are needed.
+1. The machine opens `wss://app.usemux.ai/v3.0/tunnel`. No upgrade headers are needed.
 2. Within 15 seconds it sends `tunnel.hello` as the first frame. Anything else, or nothing, closes the socket with `4400`.
 3. The cloud checks the protocol version (`4426` if unsupported), the timestamp (`4400` if more than 120 seconds from server time, so a machine with a skewed clock keeps retrying and shows the reason), the nonce (rejected if seen in the last 5 minutes), the machine record (`4401` if unknown or if its stored secret can no longer be read, for example after `Auth.SigningKey` changed; `4403` if revoked or the user is deactivated), and the proof (`4401` if wrong, compared in constant time). Failed handshakes count toward a per-IP and per-machine lockout (`4429`).
 4. If the machine already has a live tunnel, the cloud closes the older one with `4409` and fails its in-flight streams. Cleanup of the older connection never touches the newer one: the registry entry is removed only if it still holds the older `connectionId`.
@@ -86,7 +86,7 @@ proof   = lowercase_hex( HMAC-SHA256( key = UTF8(machineSecret), data = UTF8(mes
 | Field | Type | Required | Description |
 | --- | --- | --- | --- |
 | `machineId` | string | yes | Issued at enrollment |
-| `protocolVersion` | integer | yes | `1` |
+| `protocolVersion` | integer | yes | `3` |
 | `muxVersion` | string | yes | Installed mux version |
 | `machineName` | string | no | Display name chosen on the machine |
 | `hostname` | string | no | Host name |
@@ -102,7 +102,7 @@ proof   = lowercase_hex( HMAC-SHA256( key = UTF8(machineSecret), data = UTF8(mes
   "timestampUtc": "2026-11-17T18:00:00.0000000Z",
   "hello": {
     "machineId": "mch_01JD3M5ZK7T2R8W4Q6Y9P3N1A0",
-    "protocolVersion": 1,
+    "protocolVersion": 3,
     "muxVersion": "2.0.0",
     "machineName": "studio-mac",
     "hostname": "studio.local",
@@ -141,7 +141,7 @@ proof   = lowercase_hex( HMAC-SHA256( key = UTF8(machineSecret), data = UTF8(mes
 | Field | Type | Description |
 | --- | --- | --- |
 | `method` | string | Upper case |
-| `path` | string | Machine-local path with the `/m/{machineId}` prefix removed, for example `/v1.0/api/sessions` |
+| `path` | string | Machine-local path with the `/m/{machineId}` prefix removed, for example `/v3.0/api/sessions` |
 | `query` | string | Raw query without `?` |
 | `headers` | object | Request headers after filtering (section 1.9) |
 | `contentType` | string | Body content type |
@@ -155,7 +155,7 @@ The machine forwards the request to its own local API at `http://127.0.0.1:<rest
 | Type | Payload | Description |
 | --- | --- | --- |
 | `http.response.start` | `httpResponseStart: { statusCode, headers, contentType }` | Sent once, as soon as the local response headers arrive |
-| `http.response.chunk` | `httpChunk: { data }` | Base64 body bytes, at most 65536 raw bytes per chunk. Server-sent event streams such as `/v1.0/api/chat/stream` arrive as many chunks and are flushed to the client as they come. |
+| `http.response.chunk` | `httpChunk: { data }` | Base64 body bytes, at most 65536 raw bytes per chunk. Server-sent event streams such as `/v3.0/api/chat/stream` arrive as many chunks and are flushed to the client as they come. |
 | `http.response.end` | none | The body is complete |
 
 A buffered JSON response is a start, one or more chunks, and an end. The cloud starts writing to the client on `start` and flushes every chunk, so streaming works end to end.
@@ -261,12 +261,12 @@ Everything else passes through unchanged. Under the parity rule the relay never 
 
 ---
 
-## 2. Account events (`/v1.0/events`)
+## 2. Account events (`/v3.0/events`)
 
 ### 2.1 Authentication
 
 - **Browser:** the session cookie set at login travels on the upgrade request. The `Origin` header must be the cloud origin (`https://app.usemux.ai`).
-- **Mobile:** request a single-use ticket with `POST /v1.0/api/ws-tickets` (valid for 30 seconds) and connect to `/v1.0/events?ticket=<ticket>`.
+- **Mobile:** request a single-use ticket with `POST /v3.0/api/ws-tickets` (valid for 30 seconds) and connect to `/v3.0/events?ticket=<ticket>`.
 
 A failed authentication closes the socket with `4401`.
 
@@ -284,7 +284,7 @@ Every message is `{ "type": "...", "timestampUtc": "...", ... }`.
 | `subscription.updated` | `entitlements` | Plan or entitlement change |
 | `ping` | none | Every `heartbeatSeconds`. Clients may ignore it. |
 
-`machine` is the same object `GET /v1.0/api/machines/{id}` returns: `id`, `name`, `hostname`, `os`, `muxVersion`, `online`, `lastSeenUtc`, `activeRuns`, `awaitingApproval`, `remoteToolApproval`.
+`machine` is the same object `GET /v3.0/api/machines/{id}` returns: `id`, `name`, `hostname`, `os`, `muxVersion`, `online`, `lastSeenUtc`, `activeRuns`, `awaitingApproval`, `remoteToolApproval`.
 
 ### 2.3 Messages (client to server)
 
@@ -294,8 +294,8 @@ Every message is `{ "type": "...", "timestampUtc": "...", ... }`.
 
 ---
 
-## 3. Relayed machine WebSocket (`/m/{machineId}/v1.0/ws`)
+## 3. Relayed machine WebSocket (`/m/{machineId}/v3.0/ws`)
 
-The cloud dashboard and the mobile app open the machine's own mux WebSocket through the relay. Authentication is the same as the events socket (cookie and Origin for browsers, ticket for mobile). After authentication, the cloud checks that the machine belongs to the user, that the plan includes `web.access` (cookie) or `mobile.access` (ticket), and that the machine is online. Failures close the client socket with `4401` (not authenticated), `4404` (machine not found), `4402` (entitlement), or `4503` (machine offline, or the tunnel's stream limit is reached). It then opens a `ws.*` channel on the machine's tunnel and passes frames through untouched. The frames are mux's own `/v1.0/ws` protocol, including `subscribe`, `approve`, `answer`, and run event frames such as `approval_requested`, `ask_user`, and `ask_user_resolved`. They are documented in mux's `WEBSOCKETS_API.md`.
+The cloud dashboard and the mobile app open the machine's own mux WebSocket through the relay. Authentication is the same as the events socket (cookie and Origin for browsers, ticket for mobile). After authentication, the cloud checks that the machine belongs to the user, that the plan includes `web.access` (cookie) or `mobile.access` (ticket), and that the machine is online. Failures close the client socket with `4401` (not authenticated), `4404` (machine not found), `4402` (entitlement), or `4503` (machine offline, or the tunnel's stream limit is reached). It then opens a `ws.*` channel on the machine's tunnel and passes frames through untouched. The frames are mux's own `/v3.0/ws` protocol, including `subscribe`, `approve`, `answer`, and run event frames such as `approval_requested`, `ask_user`, and `ask_user_resolved`. They are documented in mux's `WEBSOCKETS_API.md`.
 
 When the tunnel drops, every relayed socket for that machine closes with `1001`. Clients reconnect when `machine.online` arrives on the events socket.

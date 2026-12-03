@@ -80,7 +80,7 @@ export interface MuxChatRequest {
   AskUser?: boolean;
 }
 
-/** GET /v1.0/api/chat/capabilities: what this caller may do about tool approvals (mux 2.0.0 and later). */
+/** GET /v3.0/api/chat/capabilities: what this caller may do about tool approvals (mux 2.0.0 and later). */
 export interface MuxChatCapabilities {
   ToolApprovals: boolean;
   AutoApproveTools: boolean;
@@ -322,7 +322,7 @@ export interface MuxCheckpointResult {
   CanRedo: boolean;
 }
 
-/** Frames on a machine's `/v1.0/ws`. camelCase (the canonical run event envelope). */
+/** Frames on a machine's `/v3.0/ws`. camelCase (the canonical run event envelope). */
 export interface MuxWsFrame {
   eventType: string;
   contractVersion?: string;

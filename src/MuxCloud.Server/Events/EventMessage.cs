@@ -6,7 +6,7 @@ namespace MuxCloud.Server.Events
     using MuxCloud.Core.Responses;
 
     /// <summary>
-    /// A message on the account events socket (/v1.0/events). See WEBSOCKETS_API.md section 2.
+    /// A message on the account events socket (/v3.0/events). See WEBSOCKETS_API.md section 2.
     /// </summary>
     public class EventMessage
     {
