@@ -202,7 +202,7 @@ jobs:
         run: dotnet build .mux/src/Mux.sln --configuration Release
 
       - name: Mux version, tunnel, and cloud suites (net10.0)
-        run: dotnet run --project .mux/src/Test.Automated/Test.Automated.csproj --configuration Release --framework net10.0 --no-build -- --suite VersionConsistency,CloudTunnel,CloudHost,CloudGroundwork --results results-mux.json
+        run: dotnet run --project .mux/src/Test.Automated/Test.Automated.csproj --configuration Release --framework net10.0 --no-build -- --suite VersionConsistency --suite CloudTunnel --suite CloudHost --suite CloudGroundwork --results results-mux.json
 
       - name: Upload test results
         if: always()
