@@ -30,7 +30,8 @@ namespace Test.Shared
                     ServerSuites.Tunnel(),
                     DeviceSuites.Devices(),
                     ContractSuites.Dashboard(),
-                    VersionSuites.VersionConsistency()
+                    VersionSuites.VersionConsistency(),
+                    GuardrailSuites.SourceGuardrails()
                 };
             }
         }

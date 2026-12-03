@@ -1,7 +1,8 @@
 name: Tests
 
 # Every push to every branch and every pull request runs every test project: the Touchstone console runner
-# under both target frameworks, and the xUnit v3 and NUnit adapters, on Linux, Windows, and macOS.
+# under both target frameworks, and the xUnit v3 and NUnit adapters, on Linux, Windows, and macOS. The mux job
+# builds Mux's feature/v3.0.0 against this commit's MuxCloud.Protocol and runs its cloud suites.
 
 on:
   push:
@@ -153,6 +154,62 @@ jobs:
         with:
           name: touchstone-results-${{ matrix.provider }}
           path: results-*.json
+          if-no-files-found: ignore
+
+  guardrails:
+    name: Source guardrails (size, em-dash, loopback)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 10.0
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: check-source
+        run: scripts/check-source.sh
+
+  mux:
+    name: Mux against this protocol (cross-repository)
+    # Mux 3.0.0 builds against this commit's MuxCloud.Protocol (MuxCloudRoot), so a protocol change that breaks the
+    # tunnel client fails here, not later in Mux's own CI. MUX_REPO is where the cross-repository suites
+    # (ENDPOINT_SYNC_PLAN.md section 12.3) find the Mux checkout.
+    runs-on: ubuntu-latest
+    env:
+      MuxCloudRoot: ${{ github.workspace }}
+      MUX_REPO: ${{ github.workspace }}/.mux
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Checkout Mux feature/v3.0.0
+        uses: actions/checkout@v7
+        with:
+          repository: jchristn/Mux
+          ref: feature/v3.0.0
+          path: .mux
+
+      - name: Set up .NET (8.0 + 10.0)
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build Mux
+        run: dotnet build .mux/src/Mux.sln --configuration Release
+
+      - name: Mux version, tunnel, and cloud suites (net10.0)
+        run: dotnet run --project .mux/src/Test.Automated/Test.Automated.csproj --configuration Release --framework net10.0 --no-build -- --suite VersionConsistency,CloudTunnel,CloudHost,CloudGroundwork --results results-mux.json
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: touchstone-results-mux
+          path: results-mux.json
           if-no-files-found: ignore
 
   dashboard:

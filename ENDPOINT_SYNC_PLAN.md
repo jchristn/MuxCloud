@@ -74,7 +74,8 @@ The file name predates the wider scope; the owner asked for `ENDPOINT_SYNC_PLAN.
 | Mux | VS Code extension: `npm ci && npm test` in `src/Mux.VSCode`; dashboard (after P4.1): `npm ci && npm test && npm run test:e2e` in `dashboard/` |
 | MuxCloud | `dotnet build src/MuxCloud.sln` |
 | MuxCloud | `dotnet run --project src/Test.Automated --framework net10.0`, `dotnet test src/Test.Xunit3`, `dotnet test src/Test.Nunit` |
-| MuxCloud | `npm run verify` in `src/MuxCloud.Dashboard` and in `src/MuxCloud.Mobile` |
+| MuxCloud | Dashboard (`src/MuxCloud.Dashboard`, which has no `verify` script): `npm test && npm run build && npm run lint && npx playwright test`. Mobile: `npm run verify` in `src/MuxCloud.Mobile` (its `audit:check` step depends on the live npm advisory database; see the phase 0 notes) |
+| Both | `scripts/check-source.sh` (or `.bat`): size, em-dash, and `localhost` guardrails (P0.5) |
 
 Suites live in each repository's `src/Test.Shared` and are registered in `MuxSuites.All` and `MuxCloudSuites.All`. Suite and case ids use letters, digits, `_`, and `-`.
 
@@ -150,7 +151,8 @@ Every artifact moves to 3.0.0 in phase 0 (task P0.2):
 | MuxCloud dashboard | `src/MuxCloud.Dashboard/package.json` | 2.0.0 |
 | MuxCloud mobile app | `src/MuxCloud.Mobile/package.json`, `STORE_VERSION` in `app.config.ts` (store version 3.0.0; the build number and Android `versionCode` rise as usual) | 2.0.0 |
 | Docker image tags | Build scripts | 2.0.0 |
-| Mux dashboard (new) and `sdk/typescript` (new) | Their `package.json` files | n/a |
+| Mux dashboard (new) | Its `package.json` | n/a |
+| Mux SDKs `sdk/typescript` (`@mux/sdk`) and `sdk/python` | `package.json`, `pyproject.toml` | 1.5.0, an independent line. Both exist today and drive the CLI's JSONL contract; they are not the REST client of D22. Left at 1.5.0 in phase 0 pending the owner's call (phase 0 notes). |
 | API path version, both products (D25) | Route registrations, clients, SDKs, docs, Postman | `/v1.0` |
 | Tunnel protocol version (D26) | `TunnelProtocol.CurrentVersion` and `MinimumSupportedVersion` in `MuxCloud.Protocol` | 1 |
 
@@ -221,12 +223,20 @@ Done when: both branches exist on origin.
 
 **P0.2 Set 3.0.0 everywhere.** Section 2.1, including the single Mux `<Version>`, and `VersionConsistencySuite` in both repositories. Done when: every artifact builds and reports 3.0.0, and the suite passes.
 
+As built (2026-12-03):
+- **Mux version source.** The one `<Version>` is in `src/Directory.Build.props`. Every reader moved with it: `release.yml`, the installer and launcher scripts (`scripts/*/build-installers.*`, `scripts/common/linux-apps.sh`, `scripts/macos/app-bundle.sh`, `scripts/windows/mux-apps.ps1`), and the three script harnesses in `scripts/tests`. `Defaults.ProductVersion` reads the assembly's informational version. `CloudMachineInfo.MuxVersion()` and the desktop app's embedded server now use it instead of their own readers (the desktop one reported the `+commit` suffix). The six `Test.*` projects keep their own `0.5.0`; they do not ship.
+- **Protocol package.** Mux's tunnel path, enroll path, and protocol version come from `MuxCloud.Protocol`, and 3.0.0 is unpublished. Mux.Core references the MuxCloud checkout at `MuxCloudRoot` (default `../MuxCloud`) when present, else the `MuxCloud.Protocol` 3.0.0 package, the same switch 2.0 development used (PLAN.md decision 6). `release.yml` does not check MuxCloud out, so a Mux release build needs the 3.0.0 package published first. Remove the switch when it is.
+- **Paths and protocol.** `/v1.0` became `/v3.0` in both products: routes, clients, tests, docs, Postman, the mobile app, and the dashboards. The tunnel protocol is 3. Until P3.12 and P3.13, a `/v1.0` request to Mux Cloud gets a JSON 404 (never the SPA shell), and a protocol-1 hello is closed with 4426 and the existing message.
+- **Suites.** `VersionConsistency` in both repositories: every version site, the protocol version and paths, a scan of source, docs, and Postman for `/vN.0/(api|ws|events|tunnel)` paths on another version, and (MuxCloud) the health route and a 4426 close for a protocol-1 hello.
+
 **P0.3 Agent instructions in both repositories.**
 - MuxCloud `CLAUDE.md`: the Git rule changes to "all work on `feature/v3.0.0` in both repositories until the owner approves the merge", and the plan is listed beside `PLAN.md`.
 - Mux has no `CLAUDE.md`. Add one with the same rules (section 0.2), the build commands, and a pointer to this plan.
 - `PLAN.md` gets a pointer here and a section 9 entry for each decision in section 1. Its decision 1 is updated for multi-tenancy (D13, D24).
 
 **P0.4 CI on the branch.** Both repositories' workflows run on every push and pull request to `feature/v3.0.0`. MuxCloud CI checks out Mux `feature/v3.0.0` (and the reverse) for the cross-repository suites in section 12.3. Done when: both pipelines are green on the branch.
+
+As built: Mux `ci.yml` checks MuxCloud `feature/v3.0.0` out into `.muxcloud` in every job and sets `MuxCloudRoot`, and gains a `pull_request` trigger; `vscode-extension.yml` also runs on pushes to the branch. MuxCloud `tests.yml` (already on every push and pull request) gains a `mux` job that builds Mux `feature/v3.0.0` against the pushed protocol, sets `MUX_REPO` for section 12.3, and runs Mux's `VersionConsistency`, `CloudTunnel`, `CloudHost`, and `CloudGroundwork` suites. Both guardrail scripts run in CI (P0.5).
 
 **P0.5 Guardrail scripts.** Each repository gets `scripts/check-source.sh` and `scripts/check-source.bat`, run in CI and by the local verify scripts. They check:
 - **Size** (D20): `.cs`, `.ts`, `.tsx`, `.js` over 800 lines fail unless listed in `source-size-baseline.json` with their current count. A listed file fails if it grows. Over 500 lines warns. Files with an `<auto-generated>` header are skipped.
@@ -235,7 +245,13 @@ Done when: both branches exist on origin.
 
 Done when: both scripts run in CI with committed baselines, and a deliberately oversized test file fails them.
 
+As built: one implementation, `scripts/check-source.cs` (a .NET 10 file-based app, identical in both repositories), behind `check-source.sh` and `check-source.bat`. Baselines are `scripts/source-size-baseline.json`, `scripts/em-dash-baseline.json`, and `scripts/localhost-baseline.json`; `--ratchet` lowers them and never raises one. A line that also says `check-source: allow-localhost` is not counted, for tests that must name the host. `SourceGuardrails` in both repositories runs the check on the repository and proves each rule on a throwaway repository (`OversizedFileFails` and seven more). Starting baselines: Mux has 31 baselined oversized files, 2,106 em-dash lines in 257 files, and 169 `localhost` lines in 83 files (tests 72, third-party skill content 20, localization catalogs 22, product source the rest). MuxCloud has one oversized file (`ConversationView.tsx`, P4.4) and no em-dash or `localhost` lines; its two em-dash test literals became `\u2014` escapes.
+
 **P0.6 Appendices.** The analysis behind this plan is already in `docs/v3/` (see Appendices). Keep it as reference. Update the audits only if a fix invalidates a row, and add a dated note when you do.
+
+**Phase 0 notes for the owner (2026-12-03).**
+- **SDK versions and D22.** `sdk/typescript` is not new: it is `@mux/sdk` 1.5.0, a driver for the CLI's JSONL contract, beside `sdk/python` 1.5.0 (audit row RR-7 now carries a dated note). Two questions: whether the two SDKs join the single 3.0.0 version, and where the D22 REST client lives (a module in `@mux/sdk`, or a new package such as `sdk/typescript-api`). Both versions stay at 1.5.0 until decided. P4.1 needs the answer, phase 1 does not.
+- **Mobile `audit:check`.** `npm run verify` in `src/MuxCloud.Mobile` fails at `audit:check` on `main` as well as on the branch: five advisories published since the allowlist was last reviewed (cross-spawn, glob, minimatch, node-forge, terser) and one allowlist entry no longer reported. CI does not run this step. Triage is a security call for the owner.
 
 ---
 
@@ -842,7 +858,7 @@ Pass 2 starts once phases 3, 4, and 6 are feature-complete. It splits whatever r
 | P7.6 | Mux files between 800 and 1,040 lines: `JobManager.cs`, `UsageQueryService.cs`, `SqliteUsageStore.cs`, `McpToolManager.cs`, `MuxTelemetry.cs`, `SkillRuntime.cs`, `MuxSettings.cs`, `DefaultDatabaseSkills.cs`, `Cli/Program.cs` | One split each, one reviewable commit per file |
 | P7.7 | Large test suites (`UsageChartsModalSuite.cs` 1,123, `MuxServerRouteSuite.cs` 1,065, and the others over 700) | By feature |
 | P7.8 | Anything P3 through P6 grew past 500 lines | Split by responsibility |
-| P7.9 | Style backlog, both repositories | 53 tuples, 34 multi-type files, 135 async methods without a token, `ImplicitUsings` off everywhere, warnings as errors in every project, `using` blocks, `ConfigureAwait`, regions over 500 lines, exception narrowing, thread-safety and `<exception>` docs, clamped settings properties, configurable constants, em-dashes (2,108 lines in Mux), `localhost` (41 in Mux, including the seed endpoint URL; change `IsSeedEndpoint` and setup detection together, and accept both values on read) |
+| P7.9 | Style backlog, both repositories | 53 tuples, 34 multi-type files, 135 async methods without a token, `ImplicitUsings` off everywhere, warnings as errors in every project, `using` blocks, `ConfigureAwait`, regions over 500 lines, exception narrowing, thread-safety and `<exception>` docs, clamped settings properties, configurable constants, em-dashes (2,106 lines in 257 files in Mux at the phase 0 baseline), `localhost` (169 lines in 83 files in Mux at the phase 0 baseline, counting tests, skill content, and localization catalogs; the earlier figure of 41 counted product source only. It includes the seed endpoint URL; change `IsSeedEndpoint` and setup detection together, and accept both values on read) |
 | P7.10 | Dead code | Anything the phase 3 contract or the React dashboard made unreachable. Remove it with its tests. |
 
 ---

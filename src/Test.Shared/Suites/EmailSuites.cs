@@ -50,7 +50,7 @@ namespace Test.Shared.Suites
                         TestAssert.True(rendered.Html.Contains("color-scheme", StringComparison.Ordinal), template.Key + " supports dark mode");
                         TestAssert.True(rendered.Html.Contains("hello@latticetech.ai", StringComparison.Ordinal), template.Key + " has the support address");
                         TestAssert.True(rendered.Subject.Length > 0 && rendered.Text.Length > 0, template.Key + " has subject and text");
-                        TestAssert.True(!rendered.Html.Contains('—') && !rendered.Text.Contains('—') && !rendered.Subject.Contains('—'), template.Key + " has no em-dashes");
+                        TestAssert.True(!rendered.Html.Contains('\u2014') && !rendered.Text.Contains('\u2014') && !rendered.Subject.Contains('\u2014'), template.Key + " has no em-dashes");
                     }
 
                     EmailRendered verify = service.Render(templates[0]);

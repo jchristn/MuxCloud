@@ -22,7 +22,7 @@ describe('quick memories (# text) match mux MemoryQuickAdd', () => {
   });
   it('names a memory from its first six words', () => {
     expect(memoryNameFromText('Always run the tests before you push to main please')).toBe('always-run-the-tests-before-you');
-    expect(memoryNameFromText('— use pnpm')).toBe('use-pnpm');
+    expect(memoryNameFromText('\u2014 use pnpm')).toBe('use-pnpm');
   });
   it('parses project and global memories and ignores headings', () => {
     expect(parseQuickMemory('# use pnpm here')).toEqual({ scope: 'project', text: 'use pnpm here' });
