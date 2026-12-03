@@ -2,12 +2,6 @@
   "comment": "Reviewed npm advisories that do not reach the shipped app. Each entry: the advisory, the package, where it is used, and why the app is not affected. scripts/check-audit.js fails on any advisory not listed here. Remove an entry as soon as a fixed version can be installed.",
   "advisories": [
     {
-      "id": "GHSA-fc5q-39xc-vjpf",
-      "package": "picomatch",
-      "severity": "high",
-      "reason": "ReDoS on crafted extglob patterns. Used only by build and test tooling (Metro, Jest, Expo CLI, typescript-eslint file matching) with glob patterns from this project's own configuration, never from user input, and not in the app bundle. No fixed release exists (4.0.7 is the latest)."
-    },
-    {
       "id": "GHSA-g3hv-75wg-m249",
       "package": "minimatch",
       "severity": "moderate",
@@ -18,6 +12,18 @@
       "package": "glob",
       "severity": "moderate",
       "reason": "AbortSignal cancellation bypass. Build and test tooling only (Jest, babel-plugin-istanbul) walking this project's own folders; the app never passes an AbortSignal to glob and glob is not in the app bundle."
+    },
+    {
+      "id": "GHSA-c859-jr93-m5j4",
+      "package": "minimatch",
+      "severity": "moderate",
+      "reason": "minimatch.escape() output can match more or less than the literal input. Build and test tooling only (Expo fingerprinting via minimatch 10, Jest coverage via test-exclude and glob 10 with minimatch 9), matching this project's own paths with project-controlled patterns; not in the app bundle. The only fixed release is 11.0.8 and later; @expo/fingerprint requires ^10 and glob 10 requires ^9, and no 9.x or 10.x fix exists."
+    },
+    {
+      "id": "GHSA-qxr8-q827-836c",
+      "package": "glob",
+      "severity": "moderate",
+      "reason": "glob ignore patterns lack the braceExpandMax limit applied to the main pattern. Used only by Jest coverage reporting (@jest/reporters, glob 13) with ignore patterns from this project's own configuration, never from user input, and not in the app bundle. The fix is in glob 14.0.6 and later; @jest/reporters requires ^13 and no 13.x fix exists (13.0.7 is the latest)."
     }
   ]
 }
