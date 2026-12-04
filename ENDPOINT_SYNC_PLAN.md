@@ -177,7 +177,7 @@ Mux moves the eight `<Version>` elements into one `<Version>` in `src/Directory.
 
 1. `/v1.0/api` becomes `/v3.0/api`, and `/v1.0/ws` becomes `/v3.0/ws` (D25). No adapter (D12).
 2. camelCase JSON on every response, SSE payload, and WebSocket frame.
-3. `ErrorResponse { code, message, requestId, errors? }` with stable snake_case codes replaces `ApiError { Error, Message }`.
+3. `ErrorResponse { code, message, requestId, errors? }` with stable PascalCase codes (shared with Mux Cloud, P3.5) replaces `ApiError { Error, Message }`.
 4. Every collection is paged: `{ items, pageNumber, pageSize, totalCount, totalPages }`.
 5. Path ids (PrettyId) replace `?id=` and `?name=`. Old GUID session ids stay readable.
 6. Whole-collection `PUT` is removed for endpoints, MCP servers, prompts, subagents, hooks and commands, keybindings, and pricing. Per-record create, replace, and delete replace it, and `GET .../export` covers whole-file downloads where useful (D7, D21).
@@ -250,7 +250,7 @@ As built: one implementation, `scripts/check-source.cs` (a .NET 10 file-based ap
 **P0.6 Appendices.** The analysis behind this plan is already in `docs/v3/` (see Appendices). Keep it as reference. Update the audits only if a fix invalidates a row, and add a dated note when you do.
 
 **Phase 0 notes for the owner (2026-12-03).**
-- **SDK versions and D22.** `sdk/typescript` is not new: it is `@mux/sdk` 1.5.0, a driver for the CLI's JSONL contract, beside `sdk/python` 1.5.0 (audit row RR-7 now carries a dated note). Two questions: whether the two SDKs join the single 3.0.0 version, and where the D22 REST client lives (a module in `@mux/sdk`, or a new package such as `sdk/typescript-api`). Owner decisions 2026-12-03: both SDKs move to 3.0.0; the D22 home is still open (P4.1 needs it, phase 1 does not). Mobile audit:check: the owner approved upgrading or allowlisting the new advisories (done early in phase 1).
+- **SDK versions and D22.** `sdk/typescript` is not new: it is `@mux/sdk` 1.5.0, a driver for the CLI's JSONL contract, beside `sdk/python` 1.5.0 (audit row RR-7 now carries a dated note). Two questions: whether the two SDKs join the single 3.0.0 version, and where the D22 REST client lives (a module in `@mux/sdk`, or a new package such as `sdk/typescript-api`). Owner decisions 2026-12-03: both SDKs move to 3.0.0, and the D22 REST client is a module of `@mux/sdk` itself (`sdk/typescript`), not a new package. Mobile audit:check: the owner approved upgrading or allowlisting the new advisories (done early in phase 1).
 - **Mobile `audit:check`.** `npm run verify` in `src/MuxCloud.Mobile` fails at `audit:check` on `main` as well as on the branch: five advisories published since the allowlist was last reviewed (cross-spawn, glob, minimatch, node-forge, terser) and one allowlist entry no longer reported. CI does not run this step. Triage is a security call for the owner.
 
 ---
@@ -349,8 +349,16 @@ Phase 2 notes (as built, 2026-12-03):
 - P2.13: the TUI and every desktop config window (prompts, subagents, MCP servers, plugins, search providers, pricing, keybindings) write one record per action; desktop windows also reload when their file changes (`ConfigWatchController.Track`). The TUI reloads through `TuiConfigWatch`. Adding an endpoint or MCP server with a name in use is refused rather than overwriting. An added active prompt profile or default search provider demotes the others. `SkillManager.SaveSkillIndex` still writes whole; skills are not a P2.12 config type.
 - P2.14: the watchers live in `Mux.Core` (`EndpointsFileWatcher`, `ConfigFileWatcher`, `ConfigChangeSubscription`); the local server forwards their events on `/v3.0/ws` to `all: true` subscribers. `config_changed` carries the section and file name, not item ids, until P3.2. Suppressing the sync engine's own writes is opt-in (`EndpointMutations.SuppressFileEvents`) and works only within the writing process.
 
+Phase 3 notes, Mux (as built):
+- P3.1: until the React dashboard (phase 4), the old dashboard and VS Code reach v3 through client adapters (`Assets/dashboard-api.js`, `src/api/wire.ts`, `src/api/recordSync.ts`). Routes not converted to per-record writes (sessions, processes, memories, skills, worktrees, usage events, prompt-catalog keys) keep their 2.x paths under `/v3.0` with v3 casing, errors, and paging until P4.1; endpoints use `PATCH`, not `PUT`. A series route returns all buckets unless `pageSize` is given. Generic lists sort only where a route registers sort fields. The endpoint `DELETE ?scope=` is validated but acts only once sync lands. `SettingsStore.Save` keeps `externalSearch.providers` from disk. The unmasked endpoint export writes the `endpoints.export_unmasked` audit event.
+- P3.2: `server.connected` is `server_connected` and the `notify-transcript` action is `notify_transcript`. A refused WebSocket upgrade gets one `ErrorResponse` frame, a 1008 close, and an `auth.websocket_denied` audit record. `config_changed` carries `recordIds`. Tool results in the stream carry the full result.
+- P3.3: settings administration is `GET /v3.0/api/settings`, `GET /v3.0/api/settings/fields`, and `PATCH /v3.0/api/settings` (validated, per-field errors). The whole-object `PUT /v3.0/api/settings` stays for 3.0, audited, because the current dashboard and VS Code send whole objects; P4.1 moves them to `PATCH`; the owner chose (2026-12-03) to keep `PUT` through 3.0. `POST /v3.0/api/restart` restarts `mux serve`, the tray agent, and the desktop's server in process. Request-history rows have their own `rqh_` ids and keep `requestId` in a column. Only `sync.unlock` is audited automatically; phase 6 routes must call `RecordAsync` for `sync.enable`, `sync.disable`, and `sync.reset`.
+
+Phase 5 notes, MuxCloud (as built):
+- P5.4: REST_API.md has an entry for every one of the 96 routes plus the two API document routes; the `DocsParity` suite checks that OpenAPI, REST_API.md, and the Postman collection list the same operations. D20 covers source files only, so REST_API.md (about 3,800 lines) is not size-limited. `release.yml` runs only on a `v<version>` tag push (a manual run is a dry run), refuses an existing image tag or NuGet version, and moves `latest` only for stable versions. `MuxCloud.Protocol` packs `LICENSE.md` as its license file. Compose `required: false` dependencies need Docker Compose 2.20 or later. The `/v1.0` 426 answer points to `docs/MIGRATING_TO_3.0.md`. The `/machines` overflow on Linux was a truncation cap acting as a minimum column width (`cell-fluid` fixes it).
+
 Phase 4 notes (as built):
-- P4.3: the API Explorer stays admin-only at `/admin/explorer`. Spanish uses "grupo" for team because "equipo" already means a machine. Playwright screenshot baselines exist for macOS only; Linux CI skips the visual comparison until one `--update-snapshots` run on Linux. Backend gaps listed in the dashboard's ROUTES.md: no member search, users sort only by email and created date, no MFA QR code.
+- P4.3: the API Explorer stays admin-only at `/admin/explorer`. Spanish uses "grupo" for team because "equipo" already means a machine. Playwright screenshot baselines exist for macOS only; Linux baselines are committed (P5.4 slice), and the CI dashboard job runs inside the Playwright Docker image matching `@playwright/test`, so the two versions move together. Backend gaps listed in the dashboard's ROUTES.md: no member search, users sort only by email and created date, no MFA QR code.
 - P4.2 (dashboard): catalogs are split per area under each locale; `docs/I18N.md` holds the rules and glossary.
 
 - P5.1 (MuxCloud): a Radiant collector on the Watson and MuxCloud sources exports OTLP (optionally traces only, for Tempo), serves an internal Prometheus listener that is never on the public port (127.0.0.1:9464 by default), and ships logs to Loki, all off until configured. Instruments are static per the .NET convention, so BA-9 is partly met. Auth latency comes from Watson's per-route histogram. Not done: TEL-8 (external-services card), TEL-9 (proxy-trust telemetry), BEN-7 docs.
@@ -403,7 +411,7 @@ The endpoint routes:
 
 `GET /v3.0/api/health` returns `apiVersion: 3` and a `features` array. Clients use them for capability checks, such as `endpoint-sync`. Every `/v1.0/*` path returns `426` (D27).
 
-**P3.2 WebSocket and SSE `/v3.0`** (W5): `/v3.0/ws` with tickets from `POST /v3.0/api/ws-tickets`, or a bearer header. Failures close with 1008. Event names are snake_case, and error frames use `ErrorResponse` codes. SSE events and payloads match the WebSocket run envelopes. New events: `endpoints_changed` and `config_changed` (P2.14).
+**P3.2 WebSocket and SSE `/v3.0`** (W5): `/v3.0/ws` with tickets from `POST /v3.0/api/ws-tickets`, or a bearer header. Failures close with 1008. Event names are snake_case, and error frames use `ErrorResponse` codes. SSE events and payloads match the WebSocket run envelopes. New events: `endpoints_changed` and `config_changed` (P2.14). Chat-only SSE events: `run_accepted`, `attachments_resolved`, `approval_requested`, `ask_user`, `plan_proposed`, `turn_completed`, `run_canceled`, and `error` (an `ErrorResponse`).
 
 **P3.3 Request history, audit, settings administration** (W4, rows `BA-25` to `BA-29`, `AUTH-8`):
 - **Request history:** `requests.db` (SQLite, hand-written SQL, `schema_version` migrations), captured in `PostRouting`, with headers redacted. Bodies are not captured for `/v3.0/api/endpoint-sync/*`, `/v3.0/api/session`, or `/v3.0/api/cloud/login`. Five routes: list, read, delete, delete by filter, summary.
@@ -505,7 +513,7 @@ Workstream and row ids refer to `muxcloud-compliance-audit.md`.
 **P4.1 Mux React dashboard and `sdk/typescript`** (D8, D22, Mux W6):
 - **Layout:** `dashboard/` at the Mux repository root, using React 19, Vite, React Router 7, TypeScript, and i18next.
 - **Build:** the built output is embedded in `Mux.Server` as resources and served by a `DashboardAssets` class.
-- **SDK:** `sdk/typescript` is the typed `/v3.0` client, published as an npm workspace package. The dashboard, VS Code, the MuxCloud dashboard, and mobile consume it.
+- **SDK:** `sdk/typescript` (`@mux/sdk`, owner decision 2026-12-03) gains the typed `/v3.0` REST client as a module beside its JSONL driver, consumed as an npm workspace package. The dashboard, VS Code, the MuxCloud dashboard, and mobile consume it.
 - **Shared components:** copy `DataTable`, `Pager`, `ActionMenu`, `ConfirmModal`, `JsonViewerModal`, `CopyButton`, and the form controls from the MuxCloud dashboard. Do not extract a shared package unless the copies drift.
 - **Pages:** every current view (chat, sessions, endpoints, MCP, prompts, subagents, hooks, commands, keybindings, skills and packs, memory, worktrees, processes, usage, pricing, palettes, settings with the Mux Cloud panel, setup wizard), plus sign-in, Request History, Audit, API Explorer, and endpoint sync (section 9.10).
 - **Standards:** tables per DASHBOARD_STYLE_AND_USABILITY.md (pagination bar, sorting, filters, column chooser, row actions with View, Edit, View JSON, Duplicate), confirm modals, and loading, empty, and error states.
@@ -578,7 +586,7 @@ Phase 5 tasks have no dependency on phases 2 to 4 beyond what each names. Run th
 
 **P5.4 Docs and Postman** (Mux W10, MuxCloud W13):
 - **Mux:** `REST_API.md` rewritten for `/v3.0` with every route's request, response, codes, and examples; `WEBSOCKETS_API.md` for `/v3.0`; a new `MCP_API.md` for `mux mcp serve`; the Postman collection (`assets/postman/mux.postman_collection.json`) rewritten for `/v3.0` and covering every route; a 2.x-to-3.0 migration guide in each repository.
-- **MuxCloud:** full `REST_API.md` entries for the 36 table-only routes.
+- **MuxCloud:** full `REST_API.md` entries for the table-only routes (recounted while doing it: 71 operations, not 36).
 - **Both:** a test that OpenAPI, `REST_API.md`, and Postman list the same operations; CHANGELOG `[Unreleased]` and dated headings.
 - **Release engineering (MuxCloud):** `release.yml` (tag check, multi-arch images, NuGet with symbols and license, GitHub release); immutable image tags; `.gitattributes`; secret ignore patterns (`*.p8`, `*.key`, `*.local.md`); healthchecks and `depends_on` per compose profile.
 
@@ -587,7 +595,7 @@ Phase 5 tasks have no dependency on phases 2 to 4 beyond what each names. Run th
 - VS Code `homepage` and `bugs`.
 - A release smoke probe of `mux serve` health.
 - `.gitignore` additions.
-- Update INSTALLERS.md: it says Mux ships only a `.dmg`, but the release builds a `.pkg` too. Fix the requirement text (in `~/Code/Agents`) only with the owner's approval.
+- Update INSTALLERS.md: it says Mux ships only a `.dmg`, but the release builds a `.pkg` too. Fix the requirement text (in `~/Code/Agents`) only with the owner's approval. Done 2026-12-03 with approval: it now says Armor and Mux ship both and recommend the `.pkg`, and that Mux's release workflow uses the fan-in, tag-push shape (left uncommitted in `~/Code/Agents` beside the owner's own edits there).
 
 ---
 
