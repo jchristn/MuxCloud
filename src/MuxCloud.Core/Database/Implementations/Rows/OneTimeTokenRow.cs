@@ -21,17 +21,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, tenant_id, user_id, purpose, token_hash, expires_utc, used_utc, created_utc";
+        public const string Columns = "id, tenant_id, user_id, purpose, token_hash, expires_utc, used_utc, created_utc, active, last_update_utc";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO one_time_tokens (id, tenant_id, user_id, purpose, token_hash, expires_utc, used_utc, created_utc) VALUES (@id, @tenant_id, @user_id, @purpose, @token_hash, @expires_utc, @used_utc, @created_utc)";
+        public const string Insert = "INSERT INTO one_time_tokens (id, tenant_id, user_id, purpose, token_hash, expires_utc, used_utc, created_utc, active, last_update_utc) VALUES (@id, @tenant_id, @user_id, @purpose, @token_hash, @expires_utc, @used_utc, @created_utc, @active, @last_update_utc)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE one_time_tokens SET tenant_id = @tenant_id, user_id = @user_id, purpose = @purpose, token_hash = @token_hash, expires_utc = @expires_utc, used_utc = @used_utc, created_utc = @created_utc WHERE id = @id";
+        public const string Update = "UPDATE one_time_tokens SET tenant_id = @tenant_id, user_id = @user_id, purpose = @purpose, token_hash = @token_hash, expires_utc = @expires_utc, used_utc = @used_utc, created_utc = @created_utc, active = @active, last_update_utc = @last_update_utc WHERE id = @id";
 
         #endregion
 
@@ -54,7 +54,9 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 TokenHash = Converters.String(reader, "token_hash"),
                 ExpiresUtc = Converters.Utc(reader, "expires_utc"),
                 UsedUtc = Converters.NullableUtc(reader, "used_utc"),
-                CreatedUtc = Converters.Utc(reader, "created_utc")
+                CreatedUtc = Converters.Utc(reader, "created_utc"),
+                Active = Converters.Bool(reader, "active"),
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
             };
         }
 
@@ -74,7 +76,9 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("token_hash", item.TokenHash)
                 .Add("expires_utc", item.ExpiresUtc)
                 .Add("used_utc", item.UsedUtc)
-                .Add("created_utc", item.CreatedUtc);
+                .Add("created_utc", item.CreatedUtc)
+                .Add("active", item.Active)
+                .Add("last_update_utc", item.LastUpdateUtc);
         }
 
         #endregion

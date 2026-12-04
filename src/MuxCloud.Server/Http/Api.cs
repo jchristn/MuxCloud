@@ -44,6 +44,7 @@ namespace MuxCloud.Server.Http
             }
             catch (ApiException e)
             {
+                await server.Denials.RecordAsync(ctx, rc, e).ConfigureAwait(false);
                 if (e.RetryAfterSeconds.HasValue) ctx.Response.Headers.Add("Retry-After", e.RetryAfterSeconds.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 await SendErrorAsync(ctx, rc, e.StatusCode, e.ErrorCode, e.Message).ConfigureAwait(false);
             }

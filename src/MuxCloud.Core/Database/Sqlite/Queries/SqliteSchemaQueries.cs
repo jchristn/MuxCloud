@@ -1,12 +1,19 @@
 namespace MuxCloud.Core.Database.Sqlite.Queries
 {
     using System.Collections.Generic;
+    using System.Text.RegularExpressions;
 
     /// <summary>
     /// Sqlite schema: the migrations table and every versioned migration. Column types are Sqlite-specific.
     /// </summary>
     public static class SqliteSchemaQueries
     {
+        #region Private-Members
+
+        private static readonly Regex _AddColumn = new Regex(@"^ALTER TABLE (\w+) ADD COLUMN (\w+) ", RegexOptions.CultureInvariant);
+
+        #endregion
+
         #region Public-Methods
 
         /// <summary>
@@ -248,8 +255,81 @@ namespace MuxCloud.Core.Database.Sqlite.Queries
                     "CREATE UNIQUE INDEX IF NOT EXISTS ux_devices_token ON devices (tenant_id, user_id, expo_push_token)",
                     "CREATE INDEX IF NOT EXISTS ix_devices_user ON devices (tenant_id, user_id)",
                     "CREATE INDEX IF NOT EXISTS ix_devices_token ON devices (expo_push_token)"
-                })
+                }),
+                new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3()))
             };
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        // Migration 3, schema hygiene: created, last-update, active, and protected columns where they were missing (except on
+        // the append-only logs, decision D14), backfilled from existing data; session and audit columns; and a tenant index on
+        // request history.
+        private static List<string> Migration3()
+        {
+            return new List<string>
+            {
+                "ALTER TABLE auth_sessions ADD COLUMN account_id TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE auth_sessions ADD COLUMN principal_type TEXT NOT NULL DEFAULT 'User'",
+                "ALTER TABLE auth_sessions ADD COLUMN auth_scheme TEXT NOT NULL DEFAULT 'Cookie'",
+                "ALTER TABLE auth_sessions ADD COLUMN access_expires_utc TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE auth_sessions ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE auth_sessions ADD COLUMN is_protected INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE auth_sessions ADD COLUMN last_update_utc TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE one_time_tokens ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE one_time_tokens ADD COLUMN last_update_utc TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE machines ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE machines ADD COLUMN is_protected INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE plan_features ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE plan_features ADD COLUMN created_utc TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE plan_features ADD COLUMN last_update_utc TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE subscriptions ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE entitlement_overrides ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE entitlement_overrides ADD COLUMN last_update_utc TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE devices ADD COLUMN active INTEGER NOT NULL DEFAULT 1",
+                "ALTER TABLE audit_records ADD COLUMN correlation_id TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN trace_id TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN auth_scheme TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN principal_type TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN session_id TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN method TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN path TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN request_type TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN authn_result TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN authz_result TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN required_permission TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN status_code INTEGER NOT NULL DEFAULT 0",
+                "UPDATE auth_sessions SET account_id = COALESCE((SELECT u.account_id FROM users u WHERE u.id = auth_sessions.user_id), '') WHERE account_id = ''",
+                "UPDATE auth_sessions SET principal_type = 'Administrator' WHERE user_id IN (SELECT u.id FROM users u WHERE u.is_admin = 1)",
+                "UPDATE auth_sessions SET auth_scheme = 'Bearer' WHERE client = 'mobile'",
+                "UPDATE auth_sessions SET access_expires_utc = last_used_utc WHERE access_expires_utc = ''",
+                "UPDATE auth_sessions SET active = 0 WHERE revoked_utc IS NOT NULL",
+                "UPDATE auth_sessions SET last_update_utc = COALESCE(revoked_utc, last_used_utc) WHERE last_update_utc = ''",
+                "UPDATE one_time_tokens SET active = 0 WHERE used_utc IS NOT NULL",
+                "UPDATE one_time_tokens SET last_update_utc = COALESCE(used_utc, created_utc) WHERE last_update_utc = ''",
+                "UPDATE machines SET active = 0 WHERE revoked_utc IS NOT NULL",
+                "UPDATE plan_features SET created_utc = COALESCE((SELECT p.created_utc FROM plans p WHERE p.id = plan_features.plan_id), strftime('%Y-%m-%d %H:%M:%f', 'now')) WHERE created_utc = ''",
+                "UPDATE plan_features SET last_update_utc = created_utc WHERE last_update_utc = ''",
+                "UPDATE entitlement_overrides SET last_update_utc = created_utc WHERE last_update_utc = ''",
+                "CREATE INDEX IF NOT EXISTS ix_request_history_tenant ON request_history (tenant_id, created_utc)"
+            };
+        }
+
+        // Guard every ALTER TABLE ... ADD COLUMN (Sqlite has no ADD COLUMN IF NOT EXISTS) so a migration rerun against a
+        // schema that already has the column skips it.
+        private static List<MigrationStep> Guarded(List<string> statements)
+        {
+            List<MigrationStep> steps = new List<MigrationStep>();
+            foreach (string sql in statements)
+            {
+                Match column = _AddColumn.Match(sql);
+                if (column.Success) steps.Add(new MigrationStep(sql, "SELECT COUNT(*) FROM pragma_table_info('" + column.Groups[1].Value + "') WHERE name = '" + column.Groups[2].Value + "'"));
+                else steps.Add(new MigrationStep(sql));
+            }
+
+            return steps;
         }
 
         #endregion

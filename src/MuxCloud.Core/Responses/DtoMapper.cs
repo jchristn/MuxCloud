@@ -149,6 +149,18 @@ namespace MuxCloud.Core.Responses
                 SourceIp = record.SourceIp,
                 RequestId = record.RequestId,
                 Message = record.Message,
+                CorrelationId = record.CorrelationId,
+                TraceId = record.TraceId,
+                AuthScheme = record.AuthScheme,
+                PrincipalType = record.PrincipalType,
+                SessionId = record.SessionId,
+                Method = record.Method,
+                Path = record.Path,
+                RequestType = record.RequestType,
+                AuthnResult = record.AuthnResult,
+                AuthzResult = record.AuthzResult,
+                RequiredPermission = record.RequiredPermission,
+                StatusCode = record.StatusCode,
                 CreatedUtc = record.CreatedUtc
             };
         }

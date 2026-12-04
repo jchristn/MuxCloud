@@ -45,6 +45,16 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether the override is in effect. Inactive overrides grant nothing.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
+        /// <summary>
+        /// Last update time, UTC.
+        /// </summary>
+        public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
+
         #endregion
     }
 }

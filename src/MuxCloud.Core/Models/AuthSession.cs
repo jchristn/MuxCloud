@@ -80,6 +80,41 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Account of the user the session belongs to.
+        /// </summary>
+        public string AccountId { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Principal type at issuance: User or Administrator (a user with system administrator rights).
+        /// </summary>
+        public string PrincipalType { get; set; } = "User";
+
+        /// <summary>
+        /// How the client carries its tokens: Cookie (web) or Bearer (mobile and scripts).
+        /// </summary>
+        public string AuthScheme { get; set; } = "Cookie";
+
+        /// <summary>
+        /// Expiry of the most recently issued access token, UTC.
+        /// </summary>
+        public DateTime AccessExpiresUtc { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// Whether the session is usable. False once revoked.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
+        /// <summary>
+        /// Protected from deletion.
+        /// </summary>
+        public bool IsProtected { get; set; } = false;
+
+        /// <summary>
+        /// Last update time, UTC.
+        /// </summary>
+        public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
+
         #endregion
     }
 }

@@ -6,6 +6,7 @@ namespace MuxCloud.Core.Database
     using System.Data.Common;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Exceptions;
 
     /// <summary>
     /// Runs parameterized statements on fresh pooled connections. Writes are serialized when the dialect requires it (SQLite).
@@ -73,12 +74,14 @@ namespace MuxCloud.Core.Database
         }
 
         /// <summary>
-        /// Run several statements that change data in one transaction.
+        /// Run several statements that change data in one transaction. A statement with
+        /// <see cref="SqlStatement.RequireRows"/> set that affects fewer rows rolls the whole transaction back.
         /// </summary>
         /// <param name="statements">Statements and their parameters.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Total rows affected.</returns>
         /// <exception cref="ArgumentNullException">statements is null.</exception>
+        /// <exception cref="ConcurrencyConflictException">A guarded statement affected fewer rows than it required; nothing was committed.</exception>
         public async Task<int> ExecuteTransactionAsync(IReadOnlyList<SqlStatement> statements, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(statements);
@@ -90,13 +93,23 @@ namespace MuxCloud.Core.Database
                     using (DbTransaction transaction = await connection.BeginTransactionAsync(token).ConfigureAwait(false))
                     {
                         int total = 0;
-                        foreach (SqlStatement statement in statements)
+                        for (int i = 0; i < statements.Count; i++)
                         {
+                            SqlStatement statement = statements[i];
+                            int affected;
                             using (DbCommand command = CreateCommand(connection, statement.Sql, statement.Parameters))
                             {
                                 command.Transaction = transaction;
-                                total += await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                                affected = await command.ExecuteNonQueryAsync(token).ConfigureAwait(false);
                             }
+
+                            if (statement.RequireRows.HasValue && affected < statement.RequireRows.Value)
+                            {
+                                await transaction.RollbackAsync(token).ConfigureAwait(false);
+                                throw new ConcurrencyConflictException(i, statement.RequireRows.Value, affected);
+                            }
+
+                            total += affected;
                         }
 
                         await transaction.CommitAsync(token).ConfigureAwait(false);

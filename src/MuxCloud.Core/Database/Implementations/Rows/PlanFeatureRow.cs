@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, plan_id, feature_key, limit_value";
+        public const string Columns = "id, plan_id, feature_key, limit_value, active, created_utc, last_update_utc";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO plan_features (id, plan_id, feature_key, limit_value) VALUES (@id, @plan_id, @feature_key, @limit_value)";
+        public const string Insert = "INSERT INTO plan_features (id, plan_id, feature_key, limit_value, active, created_utc, last_update_utc) VALUES (@id, @plan_id, @feature_key, @limit_value, @active, @created_utc, @last_update_utc)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE plan_features SET plan_id = @plan_id, feature_key = @feature_key, limit_value = @limit_value WHERE id = @id";
+        public const string Update = "UPDATE plan_features SET plan_id = @plan_id, feature_key = @feature_key, limit_value = @limit_value, active = @active, created_utc = @created_utc, last_update_utc = @last_update_utc WHERE id = @id";
 
         #endregion
 
@@ -49,7 +49,10 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 Id = Converters.String(reader, "id"),
                 PlanId = Converters.String(reader, "plan_id"),
                 FeatureKey = Converters.String(reader, "feature_key"),
-                LimitValue = Converters.NullableLong(reader, "limit_value")
+                LimitValue = Converters.NullableLong(reader, "limit_value"),
+                Active = Converters.Bool(reader, "active"),
+                CreatedUtc = Converters.Utc(reader, "created_utc"),
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
             };
         }
 
@@ -65,7 +68,10 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("id", item.Id)
                 .Add("plan_id", item.PlanId)
                 .Add("feature_key", item.FeatureKey)
-                .Add("limit_value", item.LimitValue);
+                .Add("limit_value", item.LimitValue)
+                .Add("active", item.Active)
+                .Add("created_utc", item.CreatedUtc)
+                .Add("last_update_utc", item.LastUpdateUtc);
         }
 
         #endregion

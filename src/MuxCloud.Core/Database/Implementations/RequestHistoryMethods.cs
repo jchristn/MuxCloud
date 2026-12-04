@@ -83,15 +83,53 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<List<RequestHistoryEntry>> ListRangeAsync(DateTime fromUtc, DateTime toUtc, CancellationToken token = default)
+        public async Task<List<RequestHistoryBucket>> SummarizeAsync(RequestHistoryFilter filter, DateTime fromUtc, DateTime toUtc, int bucketSeconds, CancellationToken token = default)
         {
-            SqlParameters p = new SqlParameters().Add("from", fromUtc).Add("to", toUtc);
-            return _Db.QueryAsync("SELECT created_utc, status_code, duration_ms FROM request_history WHERE created_utc >= @from AND created_utc < @to", p, reader => new RequestHistoryEntry
+            ArgumentNullException.ThrowIfNull(filter);
+            bucketSeconds = Math.Max(1, bucketSeconds);
+            RequestHistoryFilter ranged = new RequestHistoryFilter
             {
-                CreatedUtc = Converters.Utc(reader, "created_utc"),
-                StatusCode = Converters.Int(reader, "status_code"),
-                DurationMs = Converters.Double(reader, "duration_ms")
-            }, token);
+                Method = filter.Method,
+                StatusCode = filter.StatusCode,
+                PathContains = filter.PathContains,
+                UserId = filter.UserId,
+                TenantId = filter.TenantId,
+                FromUtc = fromUtc,
+                ToUtc = toUtc
+            };
+            WhereBuilder where = Build(ranged);
+            where.Parameters.Add("bucket_seconds", bucketSeconds);
+            string inner = "SELECT " + _Db.Dialect.TimeBucket("created_utc", "from", "bucket_seconds") + " AS bucket, status_code, duration_ms FROM request_history" + where.Build();
+            string sql = "SELECT b.bucket AS bucket, COUNT(*) AS total, SUM(CASE WHEN b.status_code < 400 THEN 1 ELSE 0 END) AS success, AVG(b.duration_ms) AS average_ms FROM (" + inner + ") b GROUP BY b.bucket";
+            TimeSpan width = TimeSpan.FromSeconds(bucketSeconds);
+            return await _Db.QueryAsync(sql, where.Parameters, reader =>
+            {
+                long index = Converters.Long(reader, "bucket");
+                long total = Converters.Long(reader, "total");
+                long success = Converters.Long(reader, "success");
+                DateTime start = fromUtc + TimeSpan.FromTicks(width.Ticks * index);
+                return new RequestHistoryBucket
+                {
+                    BucketStartUtc = start,
+                    BucketEndUtc = start + width,
+                    SuccessCount = success,
+                    FailureCount = total - success,
+                    AverageDurationMs = Converters.Double(reader, "average_ms")
+                };
+            }, token).ConfigureAwait(false);
+        }
+
+        /// <inheritdoc />
+        public Task<RequestHistoryEntry?> ReadAsync(string tenantId, string id, CancellationToken token = default)
+        {
+            return _Db.QueryFirstAsync("SELECT " + RequestHistoryEntryRow.Columns + " FROM request_history WHERE tenant_id = @tenant_id AND id = @id", new SqlParameters().Add("tenant_id", tenantId).Add("id", id), RequestHistoryEntryRow.Map, token);
+        }
+
+        /// <inheritdoc />
+        public async Task<bool> DeleteAsync(string tenantId, string id, CancellationToken token = default)
+        {
+            int rows = await _Db.ExecuteAsync("DELETE FROM request_history WHERE tenant_id = @tenant_id AND id = @id", new SqlParameters().Add("tenant_id", tenantId).Add("id", id), token).ConfigureAwait(false);
+            return rows > 0;
         }
 
         /// <inheritdoc />

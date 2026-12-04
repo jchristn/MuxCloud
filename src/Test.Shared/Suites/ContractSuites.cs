@@ -147,7 +147,7 @@ namespace Test.Shared.Suites
                         LoginResponse admin = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
-                            string audit = await (await a.GetAsync("/v3.0/api/admin/audit?eventType=auth.login", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
+                            string audit = await (await a.GetAsync("/v3.0/api/audit?eventType=auth.login", token).ConfigureAwait(false)).Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(audit.Contains("\"principal\":\"" + TestSettings.AdminEmail + "\"", StringComparison.Ordinal) && audit.Contains("\"eventType\":\"auth.login\"", StringComparison.Ordinal) && audit.Contains("\"sourceIp\"", StringComparison.Ordinal), "audit shape: " + audit);
                             HttpResponseMessage created = await a.PostAsync("/v3.0/api/admin/accounts/" + admin.User.AccountId + "/overrides", ServerFixture.Json(new { featureKey = "machines.max", limit = (long?)null, reason = "comp" }), token).ConfigureAwait(false);
                             string body = await created.Content.ReadAsStringAsync(token).ConfigureAwait(false);

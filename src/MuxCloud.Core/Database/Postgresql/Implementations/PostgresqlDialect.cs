@@ -76,6 +76,12 @@ namespace MuxCloud.Core.Database.Postgresql.Implementations
         }
 
         /// <inheritdoc />
+        public override string TimeBucket(string column, string fromParameter, string secondsParameter)
+        {
+            return "CAST(FLOOR(EXTRACT(EPOCH FROM (" + column + " - @" + fromParameter + ")) / @" + secondsParameter + ") AS BIGINT)";
+        }
+
+        /// <inheritdoc />
         public override string CreateMigrationsTable()
         {
             return PostgresqlSchemaQueries.CreateMigrationsTable();

@@ -273,27 +273,6 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v3.0/api/admin/audit.
-        /// </summary>
-        /// <param name="ctx">HTTP context.</param>
-        /// <param name="rc">Request context.</param>
-        /// <returns>Task.</returns>
-        public async Task AuditAsync(HttpContextBase ctx, RequestContext rc)
-        {
-            Api.RequireAdmin(rc);
-            AuditFilter filter = new AuditFilter { EventType = Api.Query(ctx, "eventType"), UserId = Api.Query(ctx, "userId"), FromUtc = Api.QueryUtc(ctx, "fromUtc"), ToUtc = Api.QueryUtc(ctx, "toUtc") };
-            PagedResult<AuditRecord> page = await _Server.Database.Audit.EnumerateAsync(filter, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
-            Dictionary<string, string> principals = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string userId in page.Items.Select(r => r.UserId).Where(u => !String.IsNullOrEmpty(u)).Distinct())
-            {
-                User? user = await _Server.Database.Users.ReadAsync(userId, ctx.Token).ConfigureAwait(false);
-                principals[userId] = user?.Email ?? userId;
-            }
-
-            await Api.SendJsonAsync(ctx, rc, 200, page.Map((AuditRecord r) => DtoMapper.ToDto(r, String.IsNullOrEmpty(r.UserId) ? "system" : principals[r.UserId]))).ConfigureAwait(false);
-        }
-
-        /// <summary>
         /// GET /v3.0/api/admin/settings.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>

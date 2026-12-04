@@ -76,6 +76,12 @@ namespace MuxCloud.Core.Database.Mysql.Implementations
         }
 
         /// <inheritdoc />
+        public override string TimeBucket(string column, string fromParameter, string secondsParameter)
+        {
+            return "FLOOR(TIMESTAMPDIFF(MICROSECOND, @" + fromParameter + ", " + column + ") / (@" + secondsParameter + " * 1000000))";
+        }
+
+        /// <inheritdoc />
         public override string CreateMigrationsTable()
         {
             return MysqlSchemaQueries.CreateMigrationsTable();

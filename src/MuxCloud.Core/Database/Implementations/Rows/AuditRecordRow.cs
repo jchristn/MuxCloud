@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, tenant_id, user_id, event_type, result, reason, resource_type, resource_id, source_ip, user_agent, request_id, message, created_utc";
+        public const string Columns = "id, tenant_id, user_id, event_type, result, reason, resource_type, resource_id, source_ip, user_agent, request_id, message, created_utc, correlation_id, trace_id, auth_scheme, principal_type, session_id, method, path, request_type, authn_result, authz_result, required_permission, status_code";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO audit_records (id, tenant_id, user_id, event_type, result, reason, resource_type, resource_id, source_ip, user_agent, request_id, message, created_utc) VALUES (@id, @tenant_id, @user_id, @event_type, @result, @reason, @resource_type, @resource_id, @source_ip, @user_agent, @request_id, @message, @created_utc)";
+        public const string Insert = "INSERT INTO audit_records (id, tenant_id, user_id, event_type, result, reason, resource_type, resource_id, source_ip, user_agent, request_id, message, created_utc, correlation_id, trace_id, auth_scheme, principal_type, session_id, method, path, request_type, authn_result, authz_result, required_permission, status_code) VALUES (@id, @tenant_id, @user_id, @event_type, @result, @reason, @resource_type, @resource_id, @source_ip, @user_agent, @request_id, @message, @created_utc, @correlation_id, @trace_id, @auth_scheme, @principal_type, @session_id, @method, @path, @request_type, @authn_result, @authz_result, @required_permission, @status_code)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE audit_records SET tenant_id = @tenant_id, user_id = @user_id, event_type = @event_type, result = @result, reason = @reason, resource_type = @resource_type, resource_id = @resource_id, source_ip = @source_ip, user_agent = @user_agent, request_id = @request_id, message = @message, created_utc = @created_utc WHERE id = @id";
+        public const string Update = "UPDATE audit_records SET tenant_id = @tenant_id, user_id = @user_id, event_type = @event_type, result = @result, reason = @reason, resource_type = @resource_type, resource_id = @resource_id, source_ip = @source_ip, user_agent = @user_agent, request_id = @request_id, message = @message, created_utc = @created_utc, correlation_id = @correlation_id, trace_id = @trace_id, auth_scheme = @auth_scheme, principal_type = @principal_type, session_id = @session_id, method = @method, path = @path, request_type = @request_type, authn_result = @authn_result, authz_result = @authz_result, required_permission = @required_permission, status_code = @status_code WHERE id = @id";
 
         #endregion
 
@@ -58,7 +58,19 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 UserAgent = Converters.String(reader, "user_agent"),
                 RequestId = Converters.String(reader, "request_id"),
                 Message = Converters.String(reader, "message"),
-                CreatedUtc = Converters.Utc(reader, "created_utc")
+                CreatedUtc = Converters.Utc(reader, "created_utc"),
+                CorrelationId = Converters.String(reader, "correlation_id"),
+                TraceId = Converters.String(reader, "trace_id"),
+                AuthScheme = Converters.String(reader, "auth_scheme"),
+                PrincipalType = Converters.String(reader, "principal_type"),
+                SessionId = Converters.String(reader, "session_id"),
+                Method = Converters.String(reader, "method"),
+                Path = Converters.String(reader, "path"),
+                RequestType = Converters.String(reader, "request_type"),
+                AuthnResult = Converters.String(reader, "authn_result"),
+                AuthzResult = Converters.String(reader, "authz_result"),
+                RequiredPermission = Converters.String(reader, "required_permission"),
+                StatusCode = Converters.Int(reader, "status_code")
             };
         }
 
@@ -83,7 +95,19 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("user_agent", item.UserAgent)
                 .Add("request_id", item.RequestId)
                 .Add("message", item.Message)
-                .Add("created_utc", item.CreatedUtc);
+                .Add("created_utc", item.CreatedUtc)
+                .Add("correlation_id", item.CorrelationId)
+                .Add("trace_id", item.TraceId)
+                .Add("auth_scheme", item.AuthScheme)
+                .Add("principal_type", item.PrincipalType)
+                .Add("session_id", item.SessionId)
+                .Add("method", item.Method)
+                .Add("path", item.Path)
+                .Add("request_type", item.RequestType)
+                .Add("authn_result", item.AuthnResult)
+                .Add("authz_result", item.AuthzResult)
+                .Add("required_permission", item.RequiredPermission)
+                .Add("status_code", item.StatusCode);
         }
 
         #endregion

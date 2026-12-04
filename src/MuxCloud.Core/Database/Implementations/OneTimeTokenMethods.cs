@@ -54,7 +54,7 @@ namespace MuxCloud.Core.Database.Implementations
         /// <inheritdoc />
         public async Task<bool> MarkUsedAsync(string id, DateTime usedUtc, CancellationToken token = default)
         {
-            int rows = await _Db.ExecuteAsync("UPDATE one_time_tokens SET used_utc = @t WHERE id = @id AND used_utc IS NULL", new SqlParameters().Add("t", usedUtc).Add("id", id), token).ConfigureAwait(false);
+            int rows = await _Db.ExecuteAsync("UPDATE one_time_tokens SET used_utc = @t, active = @inactive, last_update_utc = @t WHERE id = @id AND used_utc IS NULL", new SqlParameters().Add("t", usedUtc).Add("id", id).Add("inactive", false), token).ConfigureAwait(false);
             return rows > 0;
         }
 

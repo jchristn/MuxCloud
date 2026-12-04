@@ -71,7 +71,7 @@ namespace Test.Shared.Suites
                     {
                         List<SettingsFieldInfo> fields = await ServerFixture.ReadAsync<List<SettingsFieldInfo>>(await a.GetAsync("/v3.0/api/admin/settings/fields", token).ConfigureAwait(false), token).ConfigureAwait(false);
                         SettingsFieldInfo minutes = fields.Single(x => x.Path == "auth.accessTokenMinutes");
-                        TestAssert.True(minutes.Type == SettingsFieldTypeEnum.Integer && minutes.ApplyMode == SettingsApplyModeEnum.Live && minutes.Minimum == 5 && minutes.Maximum == 1440 && minutes.Default?.ToString() == "60", "accessTokenMinutes metadata");
+                        TestAssert.True(minutes.Type == SettingsFieldTypeEnum.Integer && minutes.ApplyMode == SettingsApplyModeEnum.Live && minutes.Minimum == 15 && minutes.Maximum == 60 && minutes.Default?.ToString() == "60", "accessTokenMinutes metadata");
                         SettingsFieldInfo key = fields.Single(x => x.Path == "auth.signingKey");
                         TestAssert.True(key.Secret && key.ApplyMode == SettingsApplyModeEnum.Restart && key.Default == null && key.EnvironmentVariable == "MUXCLOUD_AUTH_SIGNING_KEY", "signingKey metadata");
                         SettingsFieldInfo provider = fields.Single(x => x.Path == "email.provider");

@@ -51,6 +51,16 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether the token can still be used. False once used.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
+        /// <summary>
+        /// Last update time, UTC.
+        /// </summary>
+        public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
+
         #endregion
     }
 }

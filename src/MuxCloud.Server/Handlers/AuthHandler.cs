@@ -114,7 +114,7 @@ namespace MuxCloud.Server.Handlers
         public async Task LogoutAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            await _Server.Sessions.RevokeSessionAsync(principal.Session, "signed out", ctx.Token).ConfigureAwait(false);
+            await _Server.Sessions.RevokeSessionAsync(principal.Session, "signed out", rc.SourceIp, ctx.Token).ConfigureAwait(false);
             foreach (string cookie in Cookies.Clear(_Server.Origins.SecureCookies)) ctx.Response.Headers.Add("Set-Cookie", cookie);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }

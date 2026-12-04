@@ -284,7 +284,102 @@ namespace MuxCloud.Core.Database.SqlServer.Queries
                     "CREATE INDEX ix_devices_user ON devices (tenant_id, user_id)",
                     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_devices_token')\n" +
                     "CREATE INDEX ix_devices_token ON devices (expo_push_token)"
-                })
+                }),
+                new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3())
+            };
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        // Migration 3, schema hygiene: created, last-update, active, and protected columns where they were missing (except on
+        // the append-only logs, decision D14), backfilled from existing data; session and audit columns; and a tenant index on
+        // request history.
+        private static List<string> Migration3()
+        {
+            return new List<string>
+            {
+                "IF COL_LENGTH(N'auth_sessions', N'account_id') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD account_id NVARCHAR(64) NOT NULL CONSTRAINT df_auth_sessions_account_id DEFAULT N''",
+                "IF COL_LENGTH(N'auth_sessions', N'principal_type') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD principal_type NVARCHAR(32) NOT NULL CONSTRAINT df_auth_sessions_principal_type DEFAULT N'User'",
+                "IF COL_LENGTH(N'auth_sessions', N'auth_scheme') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD auth_scheme NVARCHAR(32) NOT NULL CONSTRAINT df_auth_sessions_auth_scheme DEFAULT N'Cookie'",
+                "IF COL_LENGTH(N'auth_sessions', N'access_expires_utc') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD access_expires_utc DATETIME2 NULL",
+                "IF COL_LENGTH(N'auth_sessions', N'active') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD active BIT NOT NULL CONSTRAINT df_auth_sessions_active DEFAULT 1",
+                "IF COL_LENGTH(N'auth_sessions', N'is_protected') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD is_protected BIT NOT NULL CONSTRAINT df_auth_sessions_is_protected DEFAULT 0",
+                "IF COL_LENGTH(N'auth_sessions', N'last_update_utc') IS NULL\n" +
+                "ALTER TABLE auth_sessions ADD last_update_utc DATETIME2 NULL",
+                "IF COL_LENGTH(N'one_time_tokens', N'active') IS NULL\n" +
+                "ALTER TABLE one_time_tokens ADD active BIT NOT NULL CONSTRAINT df_one_time_tokens_active DEFAULT 1",
+                "IF COL_LENGTH(N'one_time_tokens', N'last_update_utc') IS NULL\n" +
+                "ALTER TABLE one_time_tokens ADD last_update_utc DATETIME2 NULL",
+                "IF COL_LENGTH(N'machines', N'active') IS NULL\n" +
+                "ALTER TABLE machines ADD active BIT NOT NULL CONSTRAINT df_machines_active DEFAULT 1",
+                "IF COL_LENGTH(N'machines', N'is_protected') IS NULL\n" +
+                "ALTER TABLE machines ADD is_protected BIT NOT NULL CONSTRAINT df_machines_is_protected DEFAULT 0",
+                "IF COL_LENGTH(N'plan_features', N'active') IS NULL\n" +
+                "ALTER TABLE plan_features ADD active BIT NOT NULL CONSTRAINT df_plan_features_active DEFAULT 1",
+                "IF COL_LENGTH(N'plan_features', N'created_utc') IS NULL\n" +
+                "ALTER TABLE plan_features ADD created_utc DATETIME2 NULL",
+                "IF COL_LENGTH(N'plan_features', N'last_update_utc') IS NULL\n" +
+                "ALTER TABLE plan_features ADD last_update_utc DATETIME2 NULL",
+                "IF COL_LENGTH(N'subscriptions', N'active') IS NULL\n" +
+                "ALTER TABLE subscriptions ADD active BIT NOT NULL CONSTRAINT df_subscriptions_active DEFAULT 1",
+                "IF COL_LENGTH(N'entitlement_overrides', N'active') IS NULL\n" +
+                "ALTER TABLE entitlement_overrides ADD active BIT NOT NULL CONSTRAINT df_entitlement_overrides_active DEFAULT 1",
+                "IF COL_LENGTH(N'entitlement_overrides', N'last_update_utc') IS NULL\n" +
+                "ALTER TABLE entitlement_overrides ADD last_update_utc DATETIME2 NULL",
+                "IF COL_LENGTH(N'devices', N'active') IS NULL\n" +
+                "ALTER TABLE devices ADD active BIT NOT NULL CONSTRAINT df_devices_active DEFAULT 1",
+                "IF COL_LENGTH(N'audit_records', N'correlation_id') IS NULL\n" +
+                "ALTER TABLE audit_records ADD correlation_id NVARCHAR(64) NOT NULL CONSTRAINT df_audit_records_correlation_id DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'trace_id') IS NULL\n" +
+                "ALTER TABLE audit_records ADD trace_id NVARCHAR(64) NOT NULL CONSTRAINT df_audit_records_trace_id DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'auth_scheme') IS NULL\n" +
+                "ALTER TABLE audit_records ADD auth_scheme NVARCHAR(32) NOT NULL CONSTRAINT df_audit_records_auth_scheme DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'principal_type') IS NULL\n" +
+                "ALTER TABLE audit_records ADD principal_type NVARCHAR(32) NOT NULL CONSTRAINT df_audit_records_principal_type DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'session_id') IS NULL\n" +
+                "ALTER TABLE audit_records ADD session_id NVARCHAR(64) NOT NULL CONSTRAINT df_audit_records_session_id DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'method') IS NULL\n" +
+                "ALTER TABLE audit_records ADD method NVARCHAR(16) NOT NULL CONSTRAINT df_audit_records_method DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'path') IS NULL\n" +
+                "ALTER TABLE audit_records ADD path NVARCHAR(512) NOT NULL CONSTRAINT df_audit_records_path DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'request_type') IS NULL\n" +
+                "ALTER TABLE audit_records ADD request_type NVARCHAR(200) NOT NULL CONSTRAINT df_audit_records_request_type DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'authn_result') IS NULL\n" +
+                "ALTER TABLE audit_records ADD authn_result NVARCHAR(32) NOT NULL CONSTRAINT df_audit_records_authn_result DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'authz_result') IS NULL\n" +
+                "ALTER TABLE audit_records ADD authz_result NVARCHAR(32) NOT NULL CONSTRAINT df_audit_records_authz_result DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'required_permission') IS NULL\n" +
+                "ALTER TABLE audit_records ADD required_permission NVARCHAR(100) NOT NULL CONSTRAINT df_audit_records_required_permission DEFAULT N''",
+                "IF COL_LENGTH(N'audit_records', N'status_code') IS NULL\n" +
+                "ALTER TABLE audit_records ADD status_code INT NOT NULL CONSTRAINT df_audit_records_status_code DEFAULT 0",
+                "UPDATE auth_sessions SET account_id = COALESCE((SELECT u.account_id FROM users u WHERE u.id = auth_sessions.user_id), N'') WHERE account_id = N''",
+                "UPDATE auth_sessions SET principal_type = N'Administrator' WHERE user_id IN (SELECT u.id FROM users u WHERE u.is_admin = 1)",
+                "UPDATE auth_sessions SET auth_scheme = N'Bearer' WHERE client = N'mobile'",
+                "UPDATE auth_sessions SET access_expires_utc = last_used_utc WHERE access_expires_utc IS NULL",
+                "UPDATE auth_sessions SET active = 0 WHERE revoked_utc IS NOT NULL",
+                "UPDATE auth_sessions SET last_update_utc = COALESCE(revoked_utc, last_used_utc) WHERE last_update_utc IS NULL",
+                "UPDATE one_time_tokens SET active = 0 WHERE used_utc IS NOT NULL",
+                "UPDATE one_time_tokens SET last_update_utc = COALESCE(used_utc, created_utc) WHERE last_update_utc IS NULL",
+                "UPDATE machines SET active = 0 WHERE revoked_utc IS NOT NULL",
+                "UPDATE plan_features SET created_utc = COALESCE((SELECT p.created_utc FROM plans p WHERE p.id = plan_features.plan_id), SYSUTCDATETIME()) WHERE created_utc IS NULL",
+                "UPDATE plan_features SET last_update_utc = created_utc WHERE last_update_utc IS NULL",
+                "UPDATE entitlement_overrides SET last_update_utc = created_utc WHERE last_update_utc IS NULL",
+                "ALTER TABLE auth_sessions ALTER COLUMN access_expires_utc DATETIME2 NOT NULL",
+                "ALTER TABLE auth_sessions ALTER COLUMN last_update_utc DATETIME2 NOT NULL",
+                "ALTER TABLE one_time_tokens ALTER COLUMN last_update_utc DATETIME2 NOT NULL",
+                "ALTER TABLE plan_features ALTER COLUMN created_utc DATETIME2 NOT NULL",
+                "ALTER TABLE plan_features ALTER COLUMN last_update_utc DATETIME2 NOT NULL",
+                "ALTER TABLE entitlement_overrides ALTER COLUMN last_update_utc DATETIME2 NOT NULL",
+                "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_request_history_tenant')\n" +
+                "CREATE INDEX ix_request_history_tenant ON request_history (tenant_id, created_utc)"
             };
         }
 

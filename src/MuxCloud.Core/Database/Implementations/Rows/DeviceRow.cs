@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, tenant_id, user_id, expo_push_token, platform, name, created_utc, last_update_utc";
+        public const string Columns = "id, tenant_id, user_id, expo_push_token, platform, name, created_utc, last_update_utc, active";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO devices (id, tenant_id, user_id, expo_push_token, platform, name, created_utc, last_update_utc) VALUES (@id, @tenant_id, @user_id, @expo_push_token, @platform, @name, @created_utc, @last_update_utc)";
+        public const string Insert = "INSERT INTO devices (id, tenant_id, user_id, expo_push_token, platform, name, created_utc, last_update_utc, active) VALUES (@id, @tenant_id, @user_id, @expo_push_token, @platform, @name, @created_utc, @last_update_utc, @active)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE devices SET tenant_id = @tenant_id, user_id = @user_id, expo_push_token = @expo_push_token, platform = @platform, name = @name, created_utc = @created_utc, last_update_utc = @last_update_utc WHERE id = @id";
+        public const string Update = "UPDATE devices SET tenant_id = @tenant_id, user_id = @user_id, expo_push_token = @expo_push_token, platform = @platform, name = @name, created_utc = @created_utc, last_update_utc = @last_update_utc, active = @active WHERE id = @id";
 
         #endregion
 
@@ -53,7 +53,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 Platform = Converters.String(reader, "platform"),
                 Name = Converters.String(reader, "name"),
                 CreatedUtc = Converters.Utc(reader, "created_utc"),
-                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc"),
+                Active = Converters.Bool(reader, "active")
             };
         }
 
@@ -73,7 +74,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("platform", item.Platform)
                 .Add("name", item.Name)
                 .Add("created_utc", item.CreatedUtc)
-                .Add("last_update_utc", item.LastUpdateUtc);
+                .Add("last_update_utc", item.LastUpdateUtc)
+                .Add("active", item.Active);
         }
 
         #endregion

@@ -1692,44 +1692,6 @@
           }
         },
         {
-          "name": "Audit",
-          "request": {
-            "method": "GET",
-            "header": [],
-            "url": {
-              "raw": "{{baseUrl}}/v3.0/api/admin/audit?eventType=&userId=&pageNumber=1&pageSize=25",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "v3.0",
-                "api",
-                "admin",
-                "audit"
-              ],
-              "query": [
-                {
-                  "key": "eventType",
-                  "value": ""
-                },
-                {
-                  "key": "userId",
-                  "value": ""
-                },
-                {
-                  "key": "pageNumber",
-                  "value": "1"
-                },
-                {
-                  "key": "pageSize",
-                  "value": "25"
-                }
-              ]
-            },
-            "description": "Security and admin events: {id, eventType, result, reason, userId, tenantId, principal, resourceType, resourceId, sourceIp, requestId, message, createdUtc}."
-          }
-        },
-        {
           "name": "Settings",
           "request": {
             "method": "GET",
@@ -1862,8 +1824,8 @@
       ]
     },
     {
-      "name": "Request history",
-      "description": "Captured requests (admin). Relay traffic is recorded by template with sizes only.",
+      "name": "Audit",
+      "description": "The tenant-scoped audit store. Users read their own tenant's records; administrators read every tenant (or one with tenantId) and are the only ones who delete.",
       "item": [
         {
           "name": "List",
@@ -1871,7 +1833,170 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v3.0/api/request-history?method=&statusCode=&pathContains=&pageNumber=1&pageSize=25",
+              "raw": "{{baseUrl}}/v3.0/api/audit?tenantId=&eventType=&result=&userId=&sourceIp=&fromUtc=&toUtc=&pageNumber=1&pageSize=25",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": ""
+                },
+                {
+                  "key": "eventType",
+                  "value": ""
+                },
+                {
+                  "key": "result",
+                  "value": ""
+                },
+                {
+                  "key": "userId",
+                  "value": ""
+                },
+                {
+                  "key": "sourceIp",
+                  "value": ""
+                },
+                {
+                  "key": "fromUtc",
+                  "value": ""
+                },
+                {
+                  "key": "toUtc",
+                  "value": ""
+                },
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                }
+              ]
+            },
+            "description": "Newest first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json(); if (j.items && j.items.length) pm.collectionVariables.set('auditId', j.items[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Read",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/audit/{{auditId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "audit",
+                "{{auditId}}"
+              ]
+            },
+            "description": "One record; 404 for another tenant's record."
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/audit/{{auditId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "audit",
+                "{{auditId}}"
+              ]
+            },
+            "description": "Administrators. Returns 204."
+          }
+        },
+        {
+          "name": "Delete by filter",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/audit?tenantId=&eventType=authorization.denied&result=&userId=&sourceIp=&fromUtc=&toUtc=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": ""
+                },
+                {
+                  "key": "eventType",
+                  "value": "authorization.denied"
+                },
+                {
+                  "key": "result",
+                  "value": ""
+                },
+                {
+                  "key": "userId",
+                  "value": ""
+                },
+                {
+                  "key": "sourceIp",
+                  "value": ""
+                },
+                {
+                  "key": "fromUtc",
+                  "value": ""
+                },
+                {
+                  "key": "toUtc",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Administrators. At least one filter is required. Returns deletedCount."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Request history",
+      "description": "Captured requests, tenant-scoped: users see their own tenant's requests, administrators every tenant (or one with tenantId). Relay traffic is recorded by template with sizes only.",
+      "item": [
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/request-history?tenantId=&method=&statusCode=&pathContains=&pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1881,6 +2006,10 @@
                 "request-history"
               ],
               "query": [
+                {
+                  "key": "tenantId",
+                  "value": ""
+                },
                 {
                   "key": "method",
                   "value": ""
@@ -2139,6 +2268,12 @@
       "value": "",
       "type": "string",
       "description": "Set by request history list"
+    },
+    {
+      "key": "auditId",
+      "value": "",
+      "type": "string",
+      "description": "Set by audit list"
     },
     {
       "key": "fromUtc",
