@@ -2,7 +2,7 @@
   "info": {
     "name": "Mux Cloud",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Mux Cloud REST API: accounts, machines, the relay to your mux machines, billing, tickets, admin, and request history. Every value that differs by environment is a collection variable. Run \"Login (mobile)\" first; its test script stores the tokens that every authenticated request sends as a bearer token. Browsers use HttpOnly cookies instead (client \"web\"). Full reference: REST_API.md and WEBSOCKETS_API.md in https://github.com/jchristn/MuxCloud."
+    "description": "Mux Cloud REST API: accounts, machines, the relay to your mux machines, billing, tickets, admin, and request history. Every value that differs by environment is a collection variable. Run \"Login (mobile)\" first; its test script stores the tokens that every authenticated request sends as a bearer token. Browsers use HttpOnly cookies instead (client \"web\"). Full reference: REST_API.md and WEBSOCKETS_API.md in https://github.com/jchristn/MuxCloud. Errors use one shape, ErrorResponse: code (a stable code to localize), message, requestId (also the X-Request-Id response header), and when they apply errors, field, detailCode, args, retryAfterSeconds, and the 403 denial fields. Every authenticated route answers an anonymous caller with 401 Unauthorized. Clients identify themselves with X-Mux-Client (web/<version> or mobile/<version>); a client below the server's configured minimum gets 426 ClientUpgradeRequired, and any /v1.0 path gets 426 in the 2.x shape { error, message }."
   },
   "auth": {
     "type": "bearer",

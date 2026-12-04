@@ -98,11 +98,11 @@ namespace MuxCloud.Core.Services
         /// <param name="featureKey">Feature key.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">402 EntitlementExceeded when the feature is disabled.</exception>
+        /// <exception cref="MuxCloudException">402 EntitlementExceeded when the feature is disabled.</exception>
         public async Task RequireAsync(string accountId, string featureKey, CancellationToken token = default)
         {
             EffectiveEntitlements entitlements = await GetAsync(accountId, token).ConfigureAwait(false);
-            if (!IsEnabled(entitlements, featureKey)) throw new ApiException(402, "EntitlementExceeded", "Your plan does not include " + featureKey + ".");
+            if (!IsEnabled(entitlements, featureKey)) throw new EntitlementExceededException(featureKey, "Your plan does not include " + featureKey + ".");
         }
 
         /// <summary>

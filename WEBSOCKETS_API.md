@@ -177,7 +177,7 @@ The machine opens a WebSocket to its own `ws://127.0.0.1:<rest.port><path>` with
 
 #### `stream.error` (machine to cloud)
 
-`error: { code, message, statusCode }`. If no response has started, the cloud answers the client with `statusCode` and `{ "error": code, "message": message }`. If a response has started, the cloud ends it.
+`error: { code, message, statusCode }`. If no response has started, the cloud answers the client with `statusCode` and an `ErrorResponse` (`{ "code", "message", "requestId" }`, see REST_API.md). If a response has started, the cloud ends it.
 
 #### `machine.status` (machine to cloud)
 
@@ -234,13 +234,15 @@ Everything else passes through unchanged. Under the parity rule the relay never 
 
 ### 1.10 Errors and limits
 
+Each body is an `ErrorResponse` (REST_API.md) with `message` and `requestId` as well. The relay keeps the machine's own `X-Request-Id` and `X-Correlation-Id` response headers.
+
 | Condition | Client sees |
 | --- | --- |
-| Machine offline | `503 { "error": "machine_offline" }` |
-| Request body over `maxRequestBodyBytes` | `413 { "error": "body_too_large" }` |
-| Concurrent stream limit reached | `503 { "error": "too_many_streams" }` |
-| No response start within 30 seconds | `504 { "error": "timeout" }`. Once streaming has started there is no overall time limit. |
-| Tunnel lost mid-request | `502 { "error": "loopback_failed" }` or a truncated stream |
+| Machine offline | `503 { "code": "MachineOffline" }` |
+| Request body over `maxRequestBodyBytes` | `413 { "code": "BodyTooLarge" }` |
+| Concurrent stream limit reached | `503 { "code": "TooManyStreams" }` |
+| No response start within 30 seconds | `504 { "code": "Timeout" }`. Once streaming has started there is no overall time limit. |
+| Tunnel lost mid-request | `502 { "code": "LoopbackFailed" }` or a truncated stream |
 
 ### 1.11 Security notes
 

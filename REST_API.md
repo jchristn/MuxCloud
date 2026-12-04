@@ -10,7 +10,9 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | Versioning | Every REST route is under `/v3.0/api/`. There is no second route tree. |
 | Format | JSON request and response bodies, `Content-Type: application/json`, camelCase names, UTC ISO 8601 timestamps. Null properties are omitted. |
 | IDs | PrettyId k-sortable strings with a type prefix: `usr_`, `ten_`, `acct_`, `ses_`, `mch_`, `mcn_`, `dev_`, `pln_`, `sub_`, `eno_`, `aud_`, `req_`. |
-| Errors | `{ "error": "<Code>", "message": "<human readable>" }`. `error` is a stable code clients can localize. |
+| Errors | `ErrorResponse`: `{ "code": "<Code>", "message": "<human readable>", "requestId": "req_...", "errors": [...] }`. `code` is a stable code clients localize; `message` is English fallback text. See [Errors](#errors). |
+| Request ids | Every response carries `X-Request-Id` (the `req_` id in error bodies and request history). A caller may send `X-Correlation-Id` (1 to 128 letters, digits, and `.-_:`); it is echoed in the response header, else the request id is. A W3C `traceparent` header sets the trace id used in logs. |
+| Client version | Clients send `X-Mux-Client: web/<version>` or `mobile/<version>`. See [Client versions](#client-versions). |
 | Paging | List routes take `pageNumber` (1-based, default 1) and `pageSize` (default 25, minimum 1, maximum 1000) and return `{ "items": [...], "pageNumber": 1, "pageSize": 25, "totalCount": 248 }`. |
 | OpenAPI | `GET /openapi.json` (document) and `GET /swagger` (browser UI). |
 
@@ -22,18 +24,57 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | 201 | Created |
 | 202 | Accepted (the request was queued, or a privacy-preserving answer that reveals nothing, for example "if that email exists, we sent a link") |
 | 204 | No content |
-| 400 | `BadRequest`: validation failed. `message` names the field. |
-| 401 | `Unauthorized`, `InvalidCredentials`, or `InvalidToken` |
+| 400 | `BadRequest`: validation failed. `field`, `detailCode`, and `errors` name the field. |
+| 401 | `Unauthorized`, `InvalidCredentials`, or `InvalidToken`. Every authenticated route answers an anonymous caller with `401 Unauthorized` before its handler runs. |
 | 402 | `EntitlementExceeded`: the account's plan does not allow this (for example `machines.max`) |
 | 403 | `Forbidden`, `EmailNotVerified`, `OriginNotAllowed`, or `AccountDisabled` |
 | 404 | `NotFound`. Resources in another account are also reported as `NotFound`, never as `Forbidden`. |
 | 409 | `Conflict` or `EmailInUse` |
 | 413 | `BodyTooLarge` (relay) |
+| 426 | `ClientUpgradeRequired`: the client is older than the server accepts, or the request used a 2.x `/v1.0` path |
 | 429 | `TooManyAttempts`, with a `Retry-After` header in seconds |
 | 501 | `NotImplemented` (billing checkout and portal while no billing provider is configured) |
 | 503 | `MachineOffline` or `TooManyStreams` (relay) |
 | 504 | `Timeout` (relay) |
 | 500 | `InternalServerError` |
+
+### Errors
+
+Every failed call returns an `ErrorResponse`. Members that do not apply are omitted.
+
+```json
+{
+  "code": "BadRequest",
+  "message": "password must be at least 10 characters.",
+  "requestId": "req_2xH8mN0pQ4rS6tU8vW0yZ1",
+  "field": "password",
+  "detailCode": "TooShort",
+  "args": { "min": "10" },
+  "errors": [ { "field": "password", "code": "TooShort", "message": "password must be at least 10 characters.", "args": { "min": "10" } } ]
+}
+```
+
+| Member | Meaning |
+| --- | --- |
+| `code` | Stable error code from the status table above. Clients translate it. |
+| `message` | English text with context, shown when the client has no translation. |
+| `requestId` | The request id, equal to the `X-Request-Id` header. Quote it when reporting a problem. |
+| `errors` | Per-field validation errors (`field`, `code`, `message`, optional `args`). 400 only. |
+| `field`, `detailCode`, `args` | The field the error is about, a finer stable code under `code` (for example `TooShort`, `TooLong`, `Required`, `Invalid`, `InvalidJson`, `MachineNotFound`), and values for the localized text. |
+| `retryAfterSeconds` | Seconds before retrying, equal to the `Retry-After` header (429). |
+| `reason`, `requiredScope`, `requiredPermission`, `requestType`, `tenantId`, `resourceId` | Denial context on 403 (AUTHENTICATION.md). Each is present only when the server determined it, and the body never lists the permissions the caller does hold. |
+
+The 2.x shape `{ "error", "message" }` is used only for the `426` answer to `/v1.0` requests (see [Client versions](#client-versions)).
+
+### Client versions
+
+The web dashboard sends `X-Mux-Client: web/<version>` and the mobile app sends `X-Mux-Client: mobile/<version>` on every REST call. A request without the header counts as an unidentified 2.0.0 client. The settings `Clients.MinimumWebVersion`, `Clients.MinimumMobileVersion`, and `Clients.MinimumUnidentifiedVersion` (all empty by default, so nothing is retired) set the lowest accepted versions. A client below its minimum gets `426 ClientUpgradeRequired` with `args.client` and `args.minimumVersion`. Health, the machine routes (`enroll` and `sign-out`), the relay, and the dashboard files are never checked.
+
+Every request to a `/v1.0` path (REST, events, enroll, sign-out) gets `426` in the 2.x shape that 2.x clients already display:
+
+```json
+{ "error": "ClientUpgradeRequired", "message": "This version of Mux Cloud needs a newer client. Update the Mux Cloud app, reload the dashboard, or update mux to 3.0." }
+```
 
 ## Authentication
 

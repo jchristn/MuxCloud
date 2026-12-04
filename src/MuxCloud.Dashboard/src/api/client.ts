@@ -245,19 +245,23 @@ export class ApiClient {
     let code = 'HttpError' + response.status;
     let message = response.statusText;
     let body: unknown = null;
+    let requestId = response.headers.get('X-Request-Id');
     try {
       const text = await response.text();
       if (text) {
         body = JSON.parse(text);
-        const parsed = body as { error?: unknown; message?: unknown };
-        if (typeof parsed.error === 'string') code = parsed.error;
+        // ErrorResponse carries `code`; `error` is the 2.x shape, still sent with 426 to /v1.0 callers.
+        const parsed = body as { code?: unknown; error?: unknown; message?: unknown; requestId?: unknown };
+        if (typeof parsed.code === 'string') code = parsed.code;
+        else if (typeof parsed.error === 'string') code = parsed.error;
         if (typeof parsed.message === 'string') message = parsed.message;
+        if (typeof parsed.requestId === 'string') requestId = parsed.requestId;
       }
     } catch {
       // Body is not JSON; keep the status-derived code.
     }
     const retry = response.headers.get('Retry-After');
     const retryAfter = retry && /^\d+$/.test(retry) ? Number(retry) : null;
-    return new ApiError(response.status, code, message, retryAfter, body);
+    return new ApiError(response.status, code, message, retryAfter, body, requestId || null);
   }
 }

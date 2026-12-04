@@ -626,6 +626,8 @@ export const pt: Catalog = {
     NetworkError: 'Não foi possível acessar o Mux Cloud. Verifique sua conexão.',
     InvalidJson: 'O servidor enviou uma resposta que o painel não conseguiu ler.',
     Aborted: 'A solicitação foi cancelada.',
+    ClientUpgradeRequired: 'Esta versão está desatualizada. Recarregue ou atualize para continuar.',
+    requestId: 'ID da solicitação: {{id}}',
   },
   pageTitles: {
     login: 'Entrar',

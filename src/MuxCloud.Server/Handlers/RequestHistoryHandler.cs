@@ -59,14 +59,14 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400 when fromUtc, toUtc, or bucketMinutes is missing or invalid.</exception>
+        /// <exception cref="MuxCloudException">400 when fromUtc, toUtc, or bucketMinutes is missing or invalid.</exception>
         public async Task SummaryAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            DateTime from = Api.QueryUtc(ctx, "fromUtc") ?? throw ApiException.BadRequest("fromUtc is required.");
-            DateTime to = Api.QueryUtc(ctx, "toUtc") ?? throw ApiException.BadRequest("toUtc is required.");
-            if (!Int32.TryParse(Api.Query(ctx, "bucketMinutes"), out int bucket) || bucket < 1) throw ApiException.BadRequest("bucketMinutes must be a positive integer.");
-            if (to <= from) throw ApiException.BadRequest("toUtc must be after fromUtc.");
+            DateTime from = Api.QueryUtc(ctx, "fromUtc") ?? throw InvalidInputException.ForField("fromUtc", "Required", "fromUtc is required.");
+            DateTime to = Api.QueryUtc(ctx, "toUtc") ?? throw InvalidInputException.ForField("toUtc", "Required", "toUtc is required.");
+            if (!Int32.TryParse(Api.Query(ctx, "bucketMinutes"), out int bucket) || bucket < 1) throw InvalidInputException.ForField("bucketMinutes", "Invalid", "bucketMinutes must be a positive integer.");
+            if (to <= from) throw InvalidInputException.ForField("toUtc", "Invalid", "toUtc must be after fromUtc.");
             RequestHistorySummary summary = await _Server.RequestHistory.SummarizeAsync(from, to, bucket, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, summary).ConfigureAwait(false);
         }
@@ -77,12 +77,12 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404.</exception>
+        /// <exception cref="MuxCloudException">404.</exception>
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
             string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
-            RequestHistoryEntry entry = await _Server.Database.RequestHistory.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Request");
+            RequestHistoryEntry entry = await _Server.Database.RequestHistory.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Request");
             await Api.SendJsonAsync(ctx, rc, 200, entry).ConfigureAwait(false);
         }
 
@@ -92,12 +92,12 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404.</exception>
+        /// <exception cref="MuxCloudException">404.</exception>
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
             string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
-            if (!await _Server.Database.RequestHistory.DeleteAsync(id, ctx.Token).ConfigureAwait(false)) throw ApiException.NotFound("Request");
+            if (!await _Server.Database.RequestHistory.DeleteAsync(id, ctx.Token).ConfigureAwait(false)) throw new ResourceNotFoundException("Request");
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 

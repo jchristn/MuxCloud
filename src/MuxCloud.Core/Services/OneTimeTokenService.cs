@@ -73,14 +73,14 @@ namespace MuxCloud.Core.Services
         /// <param name="purpose">Expected purpose.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The consumed token record.</returns>
-        /// <exception cref="ApiException">400 InvalidToken when the token is missing, unknown, used, expired, or for another purpose.</exception>
+        /// <exception cref="MuxCloudException">400 InvalidToken when the token is missing, unknown, used, expired, or for another purpose.</exception>
         public async Task<OneTimeToken> ConsumeAsync(string? value, OneTimeTokenPurposeEnum purpose, CancellationToken token = default)
         {
             string message = purpose == OneTimeTokenPurposeEnum.EmailVerification ? "The verification link is invalid or has expired." : "The reset link is invalid or has expired.";
-            if (String.IsNullOrWhiteSpace(value)) throw ApiException.InvalidToken(400, message);
+            if (String.IsNullOrWhiteSpace(value)) throw new InvalidTokenException(message);
             OneTimeToken? record = await _Db.OneTimeTokens.ReadByHashAsync(SecretHash.Sha256Hex(value.Trim()), token).ConfigureAwait(false);
-            if (record == null || record.Purpose != purpose || record.UsedUtc != null || record.ExpiresUtc <= DateTime.UtcNow) throw ApiException.InvalidToken(400, message);
-            if (!await _Db.OneTimeTokens.MarkUsedAsync(record.Id, DateTime.UtcNow, token).ConfigureAwait(false)) throw ApiException.InvalidToken(400, message);
+            if (record == null || record.Purpose != purpose || record.UsedUtc != null || record.ExpiresUtc <= DateTime.UtcNow) throw new InvalidTokenException(message);
+            if (!await _Db.OneTimeTokens.MarkUsedAsync(record.Id, DateTime.UtcNow, token).ConfigureAwait(false)) throw new InvalidTokenException(message);
             return record;
         }
 

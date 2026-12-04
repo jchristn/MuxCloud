@@ -11,8 +11,8 @@ namespace MuxCloud.Server.Routes
 
     /// <summary>
     /// Base class for per-feature route registrars. Anonymous routes go in Watson's pre-authentication table and
-    /// authenticated routes in the post-authentication table; every route runs through <see cref="Api.RunAsync"/> and
-    /// carries OpenAPI metadata.
+    /// authenticated routes in the post-authentication table; every route runs through <see cref="Api.RunAsync"/>, is
+    /// recorded in <see cref="MuxCloudServer.Routes"/>, and carries OpenAPI metadata.
     /// </summary>
     public abstract class RouteRegistrar
     {
@@ -58,7 +58,9 @@ namespace MuxCloud.Server.Routes
         /// <param name="app">Webserver.</param>
         /// <param name="method">Method.</param>
         /// <param name="path">Path template; {name} segments are parameters.</param>
-        /// <param name="authenticated">Whether the route needs a signed-in caller (documented security; the handler enforces it).</param>
+        /// <param name="authenticated">Whether the route needs a signed-in caller. Such routes go in the post-authentication
+        /// table, where the AuthenticateRequest hook answers anonymous callers with 401; handlers still call
+        /// <see cref="Api.RequireUser"/> as defense in depth.</param>
         /// <param name="tag">OpenAPI tag.</param>
         /// <param name="summary">OpenAPI summary.</param>
         /// <param name="handler">Handler.</param>
@@ -76,6 +78,7 @@ namespace MuxCloud.Server.Routes
             OpenApiRouteMetadata meta = OpenApiRouteMetadata.Create(summary, tag);
             if (authenticated) meta.Security = new List<string> { "bearerAuth", "cookieAuth" };
             RoutingGroup group = authenticated ? app.Routes.PostAuthentication : app.Routes.PreAuthentication;
+            Server.Routes.Add(new RouteEntry(method, path, authenticated));
             if (path.Contains('{', StringComparison.Ordinal)) group.Parameter.Add(method, path, wrapped, null, Guid.NewGuid(), null, meta);
             else group.Static.Add(method, path, wrapped, null, Guid.NewGuid(), null, meta);
         }

@@ -20,6 +20,7 @@ export const KNOWN_ERROR_CODES = [
   'MachineOffline',
   'TooManyStreams',
   'Timeout',
+  'ClientUpgradeRequired',
   'InternalServerError',
   'NetworkError',
   'InvalidJson',
@@ -34,6 +35,8 @@ export interface ErrorText {
   values: Record<string, string | number>;
   /** The server's own message, for a details line. */
   detail: string;
+  /** The server's request id (`X-Request-Id`), for quoting a failure, or null. */
+  requestId: string | null;
 }
 
 export function errorText(error: unknown): ErrorText {
@@ -41,11 +44,12 @@ export function errorText(error: unknown): ErrorText {
     const code = (KNOWN_ERROR_CODES as readonly string[]).includes(error.code) ? error.code : 'generic';
     const values: Record<string, string | number> = { status: error.status };
     if (error.retryAfterSeconds !== null) values.seconds = error.retryAfterSeconds;
-    return { key: 'errors.' + code, values, detail: error.message };
+    return { key: 'errors.' + code, values, detail: error.message, requestId: error.requestId };
   }
   return {
     key: 'errors.generic',
     values: { status: 0 },
     detail: error instanceof Error ? error.message : String(error),
+    requestId: null,
   };
 }

@@ -73,7 +73,7 @@ namespace MuxCloud.Core.Services
         /// <param name="sourceIp">Requester IP.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>New user.</returns>
-        /// <exception cref="ApiException">400 for invalid input, 409 EmailInUse, 429 when rate limited.</exception>
+        /// <exception cref="MuxCloudException">400 for invalid input, 409 EmailInUse, 429 when rate limited.</exception>
         public async Task<User> SignupAsync(SignupRequest request, string sourceIp, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -81,11 +81,11 @@ namespace MuxCloud.Core.Services
             string email = (request.Email ?? String.Empty).Trim();
             AccountInput.ValidateEmail(email);
             _Passwords.ValidatePassword(request.Password);
-            if (!request.AcceptTerms) throw ApiException.BadRequest("acceptTerms must be true.");
+            if (!request.AcceptTerms) throw InvalidInputException.ForField("acceptTerms", "Required", "acceptTerms must be true.");
             string first = AccountInput.Limit(request.FirstName, 100, "firstName");
             string last = AccountInput.Limit(request.LastName, 100, "lastName");
             string normalized = AccountInput.NormalizeEmail(email);
-            if (await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false) != null) throw ApiException.Conflict("EmailInUse", "An account with this email already exists.");
+            if (await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false) != null) throw new ConflictException(ErrorCodes.EmailInUse, "An account with this email already exists.");
 
             DateTime now = DateTime.UtcNow;
             Account account = new Account { Name = email };
@@ -115,7 +115,7 @@ namespace MuxCloud.Core.Services
             {
                 await _Db.Tenants.DeleteAsync(tenant.Id, token).ConfigureAwait(false);
                 await _Db.Accounts.DeleteAsync(account.Id, token).ConfigureAwait(false);
-                if (await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false) != null) throw ApiException.Conflict("EmailInUse", "An account with this email already exists.");
+                if (await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false) != null) throw new ConflictException(ErrorCodes.EmailInUse, "An account with this email already exists.");
                 throw;
             }
 
@@ -144,11 +144,11 @@ namespace MuxCloud.Core.Services
         /// <param name="value">Token value from the email.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Verified user.</returns>
-        /// <exception cref="ApiException">400 InvalidToken.</exception>
+        /// <exception cref="MuxCloudException">400 InvalidToken.</exception>
         public async Task<User> VerifyEmailAsync(string? value, CancellationToken token = default)
         {
             OneTimeToken record = await _OneTimeTokens.ConsumeAsync(value, OneTimeTokenPurposeEnum.EmailVerification, token).ConfigureAwait(false);
-            User user = await _Db.Users.ReadAsync(record.TenantId, record.UserId, token).ConfigureAwait(false) ?? throw ApiException.InvalidToken(400, "The verification link is invalid or has expired.");
+            User user = await _Db.Users.ReadAsync(record.TenantId, record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The verification link is invalid or has expired.");
             bool first = user.EmailVerifiedUtc == null;
             if (first)
             {
@@ -168,7 +168,7 @@ namespace MuxCloud.Core.Services
         /// <param name="sourceIp">Requester IP.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">429 when rate limited.</exception>
+        /// <exception cref="MuxCloudException">429 when rate limited.</exception>
         public async Task ResendVerificationAsync(string? email, string sourceIp, CancellationToken token = default)
         {
             ConsumeAnonymous(sourceIp);
@@ -189,7 +189,7 @@ namespace MuxCloud.Core.Services
 
         private void ConsumeAnonymous(string sourceIp)
         {
-            if (!_AnonymousLimiter.TryConsume("ip:" + (sourceIp ?? String.Empty), out int retry)) throw ApiException.TooManyAttempts(retry);
+            if (!_AnonymousLimiter.TryConsume("ip:" + (sourceIp ?? String.Empty), out int retry)) throw new RateLimitedException(retry);
         }
 
         #endregion

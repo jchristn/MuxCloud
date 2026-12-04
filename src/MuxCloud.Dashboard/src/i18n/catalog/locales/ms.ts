@@ -628,6 +628,8 @@ export const ms: Catalog = {
     NetworkError: 'Tidak dapat mencapai Mux Cloud. Semak sambungan anda.',
     InvalidJson: 'Pelayan menghantar respons yang tidak dapat dibaca oleh papan pemuka.',
     Aborted: 'Permintaan telah dibatalkan.',
+    ClientUpgradeRequired: 'Versi ini sudah lapuk. Muat semula atau kemas kini untuk meneruskan.',
+    requestId: 'ID permintaan: {{id}}',
   },
   pageTitles: {
     login: 'Log masuk',

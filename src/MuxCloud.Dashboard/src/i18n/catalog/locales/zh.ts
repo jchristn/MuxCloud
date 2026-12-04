@@ -610,6 +610,8 @@ export const zh: Catalog = {
     NetworkError: '无法连接 Mux Cloud，请检查网络连接。',
     InvalidJson: '服务器返回了控制台无法读取的响应。',
     Aborted: '请求已取消。',
+    ClientUpgradeRequired: '此版本已过时。请重新加载或更新后继续。',
+    requestId: '请求 ID：{{id}}',
   },
   pageTitles: {
     login: '登录',

@@ -619,6 +619,8 @@ export const hi: Catalog = {
     NetworkError: 'Mux Cloud तक नहीं पहुँच सके। अपना कनेक्शन जाँचें।',
     InvalidJson: 'सर्वर ने ऐसी प्रतिक्रिया भेजी जिसे डैशबोर्ड पढ़ नहीं सका।',
     Aborted: 'अनुरोध रद्द कर दिया गया।',
+    ClientUpgradeRequired: 'यह संस्करण पुराना है। जारी रखने के लिए रीलोड या अपडेट करें।',
+    requestId: 'अनुरोध ID: {{id}}',
   },
   pageTitles: {
     login: 'साइन इन',

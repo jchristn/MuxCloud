@@ -626,6 +626,8 @@ export const ja: Catalog = {
     NetworkError: 'Mux Cloud に接続できません。接続を確認してください。',
     InvalidJson: 'サーバーからダッシュボードで読み取れない応答が返されました。',
     Aborted: 'リクエストはキャンセルされました。',
+    ClientUpgradeRequired: 'このバージョンは古くなっています。続行するには再読み込みまたは更新してください。',
+    requestId: 'リクエスト ID: {{id}}',
   },
   pageTitles: {
     login: 'サインイン',

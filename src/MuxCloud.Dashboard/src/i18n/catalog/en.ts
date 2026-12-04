@@ -624,6 +624,8 @@ export const en = {
     NetworkError: 'Could not reach Mux Cloud. Check your connection.',
     InvalidJson: 'The server sent a response the dashboard could not read.',
     Aborted: 'The request was canceled.',
+    ClientUpgradeRequired: 'This version is out of date. Reload or update to continue.',
+    requestId: 'Request ID: {{id}}',
   },
   pageTitles: {
     login: 'Sign in',

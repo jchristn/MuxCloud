@@ -633,6 +633,8 @@ export const de: Catalog = {
     NetworkError: 'Mux Cloud ist nicht erreichbar. Prüfe deine Verbindung.',
     InvalidJson: 'Der Server hat eine Antwort gesendet, die das Dashboard nicht lesen konnte.',
     Aborted: 'Die Anfrage wurde abgebrochen.',
+    ClientUpgradeRequired: 'Diese Version ist veraltet. Lade neu oder aktualisiere, um fortzufahren.',
+    requestId: 'Anfrage-ID: {{id}}',
   },
   pageTitles: {
     login: 'Anmelden',

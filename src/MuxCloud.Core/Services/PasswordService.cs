@@ -1,6 +1,7 @@
 namespace MuxCloud.Core.Services
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
@@ -72,12 +73,12 @@ namespace MuxCloud.Core.Services
         /// Validate a password against the length policy.
         /// </summary>
         /// <param name="password">Password.</param>
-        /// <exception cref="ApiException">400 when it is too short or too long.</exception>
+        /// <exception cref="MuxCloudException">400 when it is too short or too long.</exception>
         public void ValidatePassword(string? password)
         {
             int min = _Settings.Auth.MinimumPasswordLength;
-            if (String.IsNullOrEmpty(password) || password.Length < min) throw ApiException.BadRequest("password must be at least " + min + " characters.");
-            if (password.Length > 256) throw ApiException.BadRequest("password must be at most 256 characters.");
+            if (String.IsNullOrEmpty(password) || password.Length < min) throw InvalidInputException.ForField("password", "TooShort", "password must be at least " + min + " characters.", new Dictionary<string, string> { { "min", min.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
+            if (password.Length > 256) throw InvalidInputException.ForField("password", "TooLong", "password must be at most 256 characters.", new Dictionary<string, string> { { "max", "256" } });
         }
 
         /// <summary>
@@ -104,10 +105,10 @@ namespace MuxCloud.Core.Services
         /// <param name="sourceIp">Requester IP.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">429 when rate limited.</exception>
+        /// <exception cref="MuxCloudException">429 when rate limited.</exception>
         public async Task ForgotPasswordAsync(string? email, string sourceIp, CancellationToken token = default)
         {
-            if (!_AnonymousLimiter.TryConsume("ip:" + (sourceIp ?? String.Empty), out int retry)) throw ApiException.TooManyAttempts(retry);
+            if (!_AnonymousLimiter.TryConsume("ip:" + (sourceIp ?? String.Empty), out int retry)) throw new RateLimitedException(retry);
             User? user = await _Db.Users.ReadByEmailAsync(AccountInput.NormalizeEmail(email), token).ConfigureAwait(false);
             if (user == null || !user.Active) return;
             await SendResetLinkAsync(user, token).ConfigureAwait(false);
@@ -121,12 +122,12 @@ namespace MuxCloud.Core.Services
         /// <param name="password">New password.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>User.</returns>
-        /// <exception cref="ApiException">400 InvalidToken or BadRequest.</exception>
+        /// <exception cref="MuxCloudException">400 InvalidToken or BadRequest.</exception>
         public async Task<User> ResetPasswordAsync(string? value, string? password, CancellationToken token = default)
         {
             ValidatePassword(password);
             OneTimeToken record = await _OneTimeTokens.ConsumeAsync(value, OneTimeTokenPurposeEnum.PasswordReset, token).ConfigureAwait(false);
-            User user = await _Db.Users.ReadAsync(record.TenantId, record.UserId, token).ConfigureAwait(false) ?? throw ApiException.InvalidToken(400, "The reset link is invalid or has expired.");
+            User user = await _Db.Users.ReadAsync(record.TenantId, record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The reset link is invalid or has expired.");
             await SetPasswordAsync(user, password!, null, true, token).ConfigureAwait(false);
             if (user.EmailVerifiedUtc == null)
             {
@@ -147,12 +148,12 @@ namespace MuxCloud.Core.Services
         /// <param name="newPassword">New password.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400, 401 InvalidCredentials.</exception>
+        /// <exception cref="MuxCloudException">400, 401 InvalidCredentials.</exception>
         public async Task ChangePasswordAsync(AuthenticatedPrincipal principal, string? currentPassword, string? newPassword, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(principal);
             ValidatePassword(newPassword);
-            if (!PasswordHasher.Verify(currentPassword, principal.User.PasswordHash, principal.User.PasswordSalt, principal.User.PasswordIterations)) throw ApiException.InvalidCredentials();
+            if (!PasswordHasher.Verify(currentPassword, principal.User.PasswordHash, principal.User.PasswordSalt, principal.User.PasswordIterations)) throw AuthenticationRequiredException.InvalidCredentials();
             await SetPasswordAsync(principal.User, newPassword!, principal.Session.Id, true, token).ConfigureAwait(false);
             await _Audit.WriteAsync("account.password.change", "success", principal.User.TenantId, principal.User.Id, "user", principal.User.Id, null, null, token).ConfigureAwait(false);
         }
@@ -166,7 +167,7 @@ namespace MuxCloud.Core.Services
         /// <param name="keepSessionId">Session to keep signed in, or null to revoke all.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400 when the password does not meet the length policy.</exception>
+        /// <exception cref="MuxCloudException">400 when the password does not meet the length policy.</exception>
         public async Task AdminSetPasswordAsync(User user, string? password, string? keepSessionId, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
@@ -181,11 +182,11 @@ namespace MuxCloud.Core.Services
         /// <param name="user">User.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">409 when the user is disabled.</exception>
+        /// <exception cref="MuxCloudException">409 when the user is disabled.</exception>
         public async Task AdminSendPasswordResetAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            if (!user.Active) throw ApiException.Conflict("Conflict", "The user is disabled. Enable the user before sending a reset link.");
+            if (!user.Active) throw new ConflictException("The user is disabled. Enable the user before sending a reset link.");
             await SendResetLinkAsync(user, token).ConfigureAwait(false);
         }
 

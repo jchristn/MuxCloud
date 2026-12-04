@@ -1,6 +1,7 @@
 namespace MuxCloud.Core.Helpers
 {
     using System;
+    using System.Collections.Generic;
     using System.Net.Mail;
     using MuxCloud.Core.Exceptions;
 
@@ -27,19 +28,19 @@ namespace MuxCloud.Core.Helpers
         /// </summary>
         /// <param name="email">Trimmed email.</param>
         /// <exception cref="ArgumentNullException">email is null.</exception>
-        /// <exception cref="ApiException">400 when the address is empty, too long, or invalid.</exception>
+        /// <exception cref="MuxCloudException">400 when the address is empty, too long, or invalid.</exception>
         public static void ValidateEmail(string email)
         {
             ArgumentNullException.ThrowIfNull(email);
-            if (email.Length == 0 || email.Length > 254) throw ApiException.BadRequest("email must be a valid address of at most 254 characters.");
+            if (email.Length == 0 || email.Length > 254) throw InvalidInputException.ForField("email", "InvalidEmail", "email must be a valid address of at most 254 characters.", new Dictionary<string, string> { { "max", "254" } });
             try
             {
                 MailAddress parsed = new MailAddress(email);
-                if (!String.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase) || !email.Contains('@', StringComparison.Ordinal)) throw ApiException.BadRequest("email must be a valid address.");
+                if (!String.Equals(parsed.Address, email, StringComparison.OrdinalIgnoreCase) || !email.Contains('@', StringComparison.Ordinal)) throw InvalidInputException.ForField("email", "InvalidEmail", "email must be a valid address.");
             }
             catch (FormatException)
             {
-                throw ApiException.BadRequest("email must be a valid address.");
+                throw InvalidInputException.ForField("email", "InvalidEmail", "email must be a valid address.");
             }
         }
 
@@ -50,11 +51,11 @@ namespace MuxCloud.Core.Helpers
         /// <param name="max">Maximum length after trimming.</param>
         /// <param name="field">Field name for the error message.</param>
         /// <returns>Trimmed value, never null.</returns>
-        /// <exception cref="ApiException">400 when the trimmed value is longer than <paramref name="max"/>.</exception>
+        /// <exception cref="MuxCloudException">400 when the trimmed value is longer than <paramref name="max"/>.</exception>
         public static string Limit(string? value, int max, string field)
         {
             string trimmed = (value ?? String.Empty).Trim();
-            if (trimmed.Length > max) throw ApiException.BadRequest(field + " must be at most " + max + " characters.");
+            if (trimmed.Length > max) throw InvalidInputException.ForField(field, "TooLong", field + " must be at most " + max + " characters.", new Dictionary<string, string> { { "max", max.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
             return trimmed;
         }
 

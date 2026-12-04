@@ -623,6 +623,8 @@ export const ru: Catalog = {
     NetworkError: 'Не удаётся связаться с Mux Cloud. Проверьте подключение.',
     InvalidJson: 'Сервер прислал ответ, который панель не смогла прочитать.',
     Aborted: 'Запрос отменён.',
+    ClientUpgradeRequired: 'Эта версия устарела. Перезагрузите или обновите, чтобы продолжить.',
+    requestId: 'ID запроса: {{id}}',
   },
   pageTitles: {
     login: 'Вход',

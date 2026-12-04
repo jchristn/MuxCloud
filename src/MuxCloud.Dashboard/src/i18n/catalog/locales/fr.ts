@@ -634,6 +634,8 @@ export const fr: Catalog = {
     NetworkError: 'Impossible de joindre Mux Cloud. Vérifiez votre connexion.',
     InvalidJson: "Le serveur a envoyé une réponse que le tableau de bord n'a pas pu lire.",
     Aborted: 'La requête a été annulée.',
+    ClientUpgradeRequired: 'Cette version est obsolète. Rechargez ou mettez à jour pour continuer.',
+    requestId: 'ID de requête : {{id}}',
   },
   pageTitles: {
     login: 'Connexion',

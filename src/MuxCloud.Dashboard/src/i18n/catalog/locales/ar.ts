@@ -615,6 +615,8 @@ export const ar: Catalog = {
     NetworkError: 'تعذّر الوصول إلى Mux Cloud. تحقق من اتصالك.',
     InvalidJson: 'أرسل الخادم استجابة لم تتمكن اللوحة من قراءتها.',
     Aborted: 'تم إلغاء الطلب.',
+    ClientUpgradeRequired: 'هذا الإصدار قديم. أعد التحميل أو حدّث للمتابعة.',
+    requestId: 'معرّف الطلب: {{id}}',
   },
   pageTitles: {
     login: 'تسجيل الدخول',

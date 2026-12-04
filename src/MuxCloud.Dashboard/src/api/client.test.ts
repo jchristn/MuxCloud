@@ -45,7 +45,7 @@ describe('ApiClient', () => {
 
   it('refreshes once on 401 and retries (cookie mode)', async () => {
     const responses = [
-      json(401, { error: 'Unauthorized' }),
+      json(401, { code: 'Unauthorized' }),
       json(200, { sessionId: 's2' }),
       json(200, { id: 'usr_1' }),
     ];
@@ -62,9 +62,9 @@ describe('ApiClient', () => {
     const fetchImpl = vi.fn(async (url: string) => {
       if (url.endsWith('/auth/refresh')) {
         refreshCalls++;
-        return json(401, { error: 'InvalidToken' });
+        return json(401, { code: 'InvalidToken' });
       }
-      return json(401, { error: 'Unauthorized' });
+      return json(401, { code: 'Unauthorized' });
     });
     const client = new ApiClient({ fetchImpl: fetchImpl as unknown as typeof fetch, onUnauthorized });
     await Promise.allSettled([client.get('/v3.0/api/a'), client.get('/v3.0/api/b')]);
@@ -73,7 +73,7 @@ describe('ApiClient', () => {
   });
 
   it('does not refresh for the login route itself', async () => {
-    const fetchImpl = vi.fn(async () => json(401, { error: 'InvalidCredentials', message: 'nope' }));
+    const fetchImpl = vi.fn(async () => json(401, { code: 'InvalidCredentials', message: 'nope' }));
     const client = new ApiClient({ fetchImpl });
     await expect(authApi.login(client, { email: 'a@b.c', password: 'x' })).rejects.toMatchObject({
       code: 'InvalidCredentials',
@@ -84,7 +84,7 @@ describe('ApiClient', () => {
 
   it('parses error bodies and Retry-After', async () => {
     const fetchImpl = vi.fn(async () =>
-      json(429, { error: 'TooManyAttempts', message: 'slow down' }, { 'Retry-After': '60' }),
+      json(429, { code: 'TooManyAttempts', message: 'slow down' }, { 'Retry-After': '60' }),
     );
     const client = new ApiClient({ fetchImpl });
     const error = (await client.post('/v3.0/api/auth/login', {}).catch((e) => e)) as ApiError;
@@ -92,6 +92,23 @@ describe('ApiClient', () => {
     expect(error.code).toBe('TooManyAttempts');
     expect(error.retryAfterSeconds).toBe(60);
     expect(error.message).toBe('slow down');
+  });
+
+  it('reads the request id, field detail, and the 2.x error key', async () => {
+    const fetchImpl = vi.fn(async () =>
+      json(400, { code: 'BadRequest', message: 'too short', requestId: 'req_1', field: 'password', detailCode: 'TooShort' }),
+    );
+    const client = new ApiClient({ fetchImpl });
+    const error = (await client.post('/v3.0/api/auth/signup', {}).catch((e) => e)) as ApiError;
+    expect(error.requestId).toBe('req_1');
+    expect(error.field).toBe('password');
+    expect(error.detailCode).toBe('TooShort');
+    const legacy = new ApiClient({
+      fetchImpl: vi.fn(async () => json(426, { error: 'ClientUpgradeRequired', message: 'update' }, { 'X-Request-Id': 'req_2' })),
+    });
+    const old = (await legacy.get('/v3.0/api/account').catch((e) => e)) as ApiError;
+    expect(old.code).toBe('ClientUpgradeRequired');
+    expect(old.requestId).toBe('req_2');
   });
 
   it('turns network failures into NetworkError and 204 into null', async () => {

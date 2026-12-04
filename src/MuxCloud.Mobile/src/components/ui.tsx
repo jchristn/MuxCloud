@@ -494,6 +494,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
     >
       <T style={{ color: p.danger, fontWeight: '600' }}>{t(text.key, text.values)}</T>
       {text.detail && text.detail !== t(text.key, text.values) ? <T variant="small">{text.detail}</T> : null}
+      {text.requestId ? <T variant="small">{t('errors.requestId', { id: text.requestId })}</T> : null}
       {onRetry ? <Button title={t('common.retry')} kind="secondary" compact onPress={onRetry} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
   );

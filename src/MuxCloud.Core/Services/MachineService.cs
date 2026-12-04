@@ -83,7 +83,7 @@ namespace MuxCloud.Core.Services
         /// <param name="sourceIp">Requester IP.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The machine and its new secret.</returns>
-        /// <exception cref="ApiException">400, 401, 402 EntitlementExceeded, 403, 429.</exception>
+        /// <exception cref="MuxCloudException">400, 401, 402 EntitlementExceeded, 403, 429.</exception>
         public async Task<EnrollResult> EnrollAsync(EnrollRequest request, string sourceIp, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -114,7 +114,7 @@ namespace MuxCloud.Core.Services
             if (limit.HasValue)
             {
                 long count = await _Db.Machines.CountActiveAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
-                if (count >= limit.Value) throw new ApiException(402, "EntitlementExceeded", "Your plan allows " + limit.Value + " machines. Remove one or upgrade to add another.");
+                if (count >= limit.Value) throw new EntitlementExceededException(Constants.FeatureMachinesMax, "Your plan allows " + limit.Value + " machines. Remove one or upgrade to add another.");
             }
 
             Machine machine = new Machine
@@ -142,13 +142,13 @@ namespace MuxCloud.Core.Services
         /// <param name="machineId">Machine.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Machine.</returns>
-        /// <exception cref="ApiException">404 when missing or owned by someone else.</exception>
+        /// <exception cref="MuxCloudException">404 when missing or owned by someone else.</exception>
         public async Task<Machine> ReadForUserAsync(User user, string? machineId, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            if (String.IsNullOrWhiteSpace(machineId)) throw ApiException.NotFound("Machine");
+            if (String.IsNullOrWhiteSpace(machineId)) throw new ResourceNotFoundException("Machine");
             Machine? machine = await _Db.Machines.ReadAsync(user.TenantId, machineId, token).ConfigureAwait(false);
-            if (machine == null || machine.UserId != user.Id) throw ApiException.NotFound("Machine");
+            if (machine == null || machine.UserId != user.Id) throw new ResourceNotFoundException("Machine");
             return machine;
         }
 
@@ -160,7 +160,7 @@ namespace MuxCloud.Core.Services
         /// <param name="name">New name.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Updated machine.</returns>
-        /// <exception cref="ApiException">400, 404.</exception>
+        /// <exception cref="MuxCloudException">400, 404.</exception>
         public async Task<Machine> RenameAsync(User user, string? machineId, string? name, CancellationToken token = default)
         {
             Machine machine = await ReadForUserAsync(user, machineId, token).ConfigureAwait(false);
@@ -175,7 +175,7 @@ namespace MuxCloud.Core.Services
         /// <param name="machineId">Machine.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Revoked machine.</returns>
-        /// <exception cref="ApiException">404.</exception>
+        /// <exception cref="MuxCloudException">404.</exception>
         public async Task<Machine> RevokeAsync(User user, string? machineId, CancellationToken token = default)
         {
             Machine machine = await ReadForUserAsync(user, machineId, token).ConfigureAwait(false);
@@ -192,11 +192,11 @@ namespace MuxCloud.Core.Services
         /// <param name="sourceIp">Caller address, for the audit log.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The revoked machine.</returns>
-        /// <exception cref="ApiException">401 when the machine is unknown, already revoked, or the proof or timestamp is invalid.</exception>
+        /// <exception cref="MuxCloudException">401 when the machine is unknown, already revoked, or the proof or timestamp is invalid.</exception>
         public async Task<Machine> SignOutAsync(MachineSignOutRequest request, string sourceIp, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(request);
-            ApiException rejected = new ApiException(401, "Unauthorized", "The sign-out request could not be verified.");
+            AuthenticationRequiredException rejected = new AuthenticationRequiredException("The sign-out request could not be verified.");
             if (String.IsNullOrWhiteSpace(request.MachineId) || request.MachineId.Length > 64) throw rejected;
             Machine? machine = await _Db.Machines.ReadAsync(request.MachineId, token).ConfigureAwait(false);
             if (machine == null || machine.RevokedUtc != null) throw rejected;
@@ -224,7 +224,7 @@ namespace MuxCloud.Core.Services
         /// <param name="machineId">Machine.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404.</exception>
+        /// <exception cref="MuxCloudException">404.</exception>
         public async Task DeleteAsync(User user, string? machineId, CancellationToken token = default)
         {
             Machine machine = await ReadForUserAsync(user, machineId, token).ConfigureAwait(false);
@@ -298,14 +298,14 @@ namespace MuxCloud.Core.Services
         private static string Required(string? value, int min, int max, string field)
         {
             string trimmed = (value ?? String.Empty).Trim();
-            if (trimmed.Length < min || trimmed.Length > max) throw ApiException.BadRequest(field + " must be " + min + " to " + max + " characters.");
+            if (trimmed.Length < min || trimmed.Length > max) throw InvalidInputException.ForField(field, "Length", field + " must be " + min + " to " + max + " characters.", new Dictionary<string, string> { { "min", min.ToString(System.Globalization.CultureInfo.InvariantCulture) }, { "max", max.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
             return trimmed;
         }
 
         private static string Optional(string? value, int max, string field)
         {
             string trimmed = (value ?? String.Empty).Trim();
-            if (trimmed.Length > max) throw ApiException.BadRequest(field + " must be at most " + max + " characters.");
+            if (trimmed.Length > max) throw InvalidInputException.ForField(field, "TooLong", field + " must be at most " + max + " characters.", new Dictionary<string, string> { { "max", max.ToString(System.Globalization.CultureInfo.InvariantCulture) } });
             return trimmed;
         }
 

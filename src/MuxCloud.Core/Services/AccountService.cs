@@ -66,7 +66,7 @@ namespace MuxCloud.Core.Services
         /// <param name="lastName">Last name, or null to keep.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Updated user.</returns>
-        /// <exception cref="ApiException">400 when a value is too long.</exception>
+        /// <exception cref="MuxCloudException">400 when a value is too long.</exception>
         public async Task<User> UpdateProfileAsync(User user, string? firstName, string? lastName, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
@@ -83,12 +83,12 @@ namespace MuxCloud.Core.Services
         /// <param name="machines">Machine service, used to revoke and delete the user's machines.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">409 for a protected user.</exception>
+        /// <exception cref="MuxCloudException">409 for a protected user.</exception>
         public async Task DeleteUserAsync(User user, MachineService machines, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(machines);
-            if (user.IsProtected) throw ApiException.Conflict("Conflict", "The protected administrator cannot be deleted.");
+            if (user.IsProtected) throw new ConflictException("The protected administrator cannot be deleted.");
             await machines.DeleteAllForUserAsync(user, token).ConfigureAwait(false);
             await _Db.Sessions.DeleteForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
             await _Db.OneTimeTokens.DeleteForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
@@ -117,11 +117,11 @@ namespace MuxCloud.Core.Services
         /// <param name="machines">Machine service.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">401 InvalidCredentials, 409 for a protected user.</exception>
+        /// <exception cref="MuxCloudException">401 InvalidCredentials, 409 for a protected user.</exception>
         public async Task DeleteOwnAccountAsync(AuthenticatedPrincipal principal, string? password, MachineService machines, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(principal);
-            if (!PasswordHasher.Verify(password, principal.User.PasswordHash, principal.User.PasswordSalt, principal.User.PasswordIterations)) throw ApiException.InvalidCredentials();
+            if (!PasswordHasher.Verify(password, principal.User.PasswordHash, principal.User.PasswordSalt, principal.User.PasswordIterations)) throw AuthenticationRequiredException.InvalidCredentials();
             await DeleteUserAsync(principal.User, machines, token).ConfigureAwait(false);
         }
 
@@ -137,11 +137,11 @@ namespace MuxCloud.Core.Services
         /// <param name="lastName">Last name, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Updated user.</returns>
-        /// <exception cref="ApiException">409 when disabling or demoting the protected administrator.</exception>
+        /// <exception cref="MuxCloudException">409 when disabling or demoting the protected administrator.</exception>
         public async Task<User> AdminUpdateAsync(User user, bool? active, bool? isAdmin, bool? emailVerified, string? firstName, string? lastName, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            if (user.IsProtected && (active == false || isAdmin == false)) throw ApiException.Conflict("Conflict", "The protected administrator cannot be disabled or demoted.");
+            if (user.IsProtected && (active == false || isAdmin == false)) throw new ConflictException("The protected administrator cannot be disabled or demoted.");
             bool disabling = active == false && user.Active;
             if (active.HasValue) user.Active = active.Value;
             if (isAdmin.HasValue) user.IsAdmin = isAdmin.Value;

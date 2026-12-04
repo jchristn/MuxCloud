@@ -82,17 +82,17 @@ namespace MuxCloud.Core.Services
         /// <param name="request">Registration.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The device and whether it was created.</returns>
-        /// <exception cref="ApiException">400 for invalid input, 409 when the user has too many devices.</exception>
+        /// <exception cref="MuxCloudException">400 for invalid input, 409 when the user has too many devices.</exception>
         public async Task<DeviceRegistration> RegisterAsync(User user, DeviceRegisterRequest request, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(request);
             string pushToken = (request.ExpoPushToken ?? String.Empty).Trim();
-            if (!IsExpoToken(pushToken)) throw ApiException.BadRequest("expoPushToken must be an Expo push token such as ExponentPushToken[xxxx].");
+            if (!IsExpoToken(pushToken)) throw InvalidInputException.ForField("expoPushToken", "Invalid", "expoPushToken must be an Expo push token such as ExponentPushToken[xxxx].");
             string platform = (request.Platform ?? String.Empty).Trim().ToLowerInvariant();
-            if (platform != "ios" && platform != "android") throw ApiException.BadRequest("platform must be ios or android.");
+            if (platform != "ios" && platform != "android") throw InvalidInputException.ForField("platform", "Invalid", "platform must be ios or android.");
             string name = (request.Name ?? String.Empty).Trim();
-            if (name.Length > 100) throw ApiException.BadRequest("name must be at most 100 characters.");
+            if (name.Length > 100) throw InvalidInputException.ForField("name", "TooLong", "name must be at most 100 characters.", new Dictionary<string, string> { { "max", "100" } });
             Device? existing = await _Db.Devices.ReadByTokenAsync(user.TenantId, user.Id, pushToken, token).ConfigureAwait(false);
             if (existing != null)
             {
@@ -107,7 +107,7 @@ namespace MuxCloud.Core.Services
             }
 
             List<Device> current = await _Db.Devices.ListForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
-            if (current.Count >= _Settings.MaxDevicesPerUser) throw ApiException.Conflict("Conflict", "You have registered the maximum of " + _Settings.MaxDevicesPerUser + " devices. Remove one first.");
+            if (current.Count >= _Settings.MaxDevicesPerUser) throw new ConflictException("You have registered the maximum of " + _Settings.MaxDevicesPerUser + " devices. Remove one first.");
             Device device = new Device { TenantId = user.TenantId, UserId = user.Id, ExpoPushToken = pushToken, Platform = platform, Name = name };
             await _Db.Devices.CreateAsync(device, token).ConfigureAwait(false);
             return new DeviceRegistration { Device = device, Created = true };
@@ -132,12 +132,12 @@ namespace MuxCloud.Core.Services
         /// <param name="deviceId">Device.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404 when the device is missing or belongs to someone else.</exception>
+        /// <exception cref="MuxCloudException">404 when the device is missing or belongs to someone else.</exception>
         public async Task DeleteAsync(User user, string? deviceId, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
             Device? device = String.IsNullOrWhiteSpace(deviceId) ? null : await _Db.Devices.ReadAsync(user.TenantId, deviceId, token).ConfigureAwait(false);
-            if (device == null || device.UserId != user.Id) throw ApiException.NotFound("Device");
+            if (device == null || device.UserId != user.Id) throw new ResourceNotFoundException("Device");
             await _Db.Devices.DeleteAsync(user.TenantId, device.Id, token).ConfigureAwait(false);
         }
 
