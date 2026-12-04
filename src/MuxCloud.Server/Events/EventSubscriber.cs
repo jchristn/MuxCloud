@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Events
     using System.Threading;
     using System.Threading.Channels;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Telemetry;
     using WatsonWebserver.Core.WebSockets;
 
     /// <summary>
@@ -38,7 +39,8 @@ namespace MuxCloud.Server.Events
 
         #region Private-Members
 
-        private readonly Channel<string> _Outbound = Channel.CreateBounded<string>(new BoundedChannelOptions(1000) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
+        private const int QueueCapacity = 1000;
+        private readonly Channel<string> _Outbound = Channel.CreateBounded<string>(new BoundedChannelOptions(QueueCapacity) { FullMode = BoundedChannelFullMode.DropOldest, SingleReader = true });
 
         #endregion
 
@@ -67,6 +69,7 @@ namespace MuxCloud.Server.Events
         /// <param name="json">Message JSON.</param>
         public void Enqueue(string json)
         {
+            if (_Outbound.Reader.Count >= QueueCapacity) EventMetrics.Dropped();
             _Outbound.Writer.TryWrite(json);
         }
 

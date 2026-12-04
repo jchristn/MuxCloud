@@ -7,6 +7,7 @@ namespace MuxCloud.Server.Events
     using System.Net.WebSockets;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Server.Http;
 
     /// <summary>
@@ -65,7 +66,14 @@ namespace MuxCloud.Server.Events
         {
             ArgumentNullException.ThrowIfNull(message);
             string json = ServerJson.Serialize(message);
-            foreach (EventSubscriber subscriber in _Subscribers.Values.Where(s => s.TenantId == tenantId)) subscriber.Enqueue(json);
+            int recipients = 0;
+            foreach (EventSubscriber subscriber in _Subscribers.Values.Where(s => s.TenantId == tenantId))
+            {
+                subscriber.Enqueue(json);
+                recipients++;
+            }
+
+            EventMetrics.Published(message.Type, recipients);
         }
 
         /// <summary>

@@ -2,6 +2,7 @@ namespace MuxCloud.Core.Services
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
@@ -12,6 +13,7 @@ namespace MuxCloud.Core.Services
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Services.Interfaces;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Protocol;
 
     /// <summary>
@@ -200,14 +202,26 @@ namespace MuxCloud.Core.Services
                 }
             }).ToList();
             List<PushResult> results;
-            try
+            long started = Stopwatch.GetTimestamp();
+            using (Activity? span = MuxCloudTelemetry.StartSpan("push send", ActivityKind.Client))
             {
-                results = await _Sender.SendAsync(messages, token).ConfigureAwait(false);
-            }
-            catch (Exception e) when (!(e is OperationCanceledException))
-            {
-                Log?.Invoke("push dispatch failed for " + machine.Id + ": " + e.Message);
-                return 0;
+                try
+                {
+                    results = await _Sender.SendAsync(messages, token).ConfigureAwait(false);
+                }
+                catch (Exception e) when (!(e is OperationCanceledException))
+                {
+                    IntegrationMetrics.Push("error", 0, messages.Count, Stopwatch.GetElapsedTime(started).TotalSeconds);
+                    MuxCloudTelemetry.Fail(span, e.GetType().Name);
+                    Log?.Invoke("push dispatch failed for " + machine.Id + ": " + e.Message);
+                    return 0;
+                }
+
+                int accepted = results.Count(r => r.Ok);
+                string result = accepted == results.Count ? "success" : (accepted == 0 ? "failed" : "partial");
+                IntegrationMetrics.Push(result, accepted, results.Count - accepted, Stopwatch.GetElapsedTime(started).TotalSeconds);
+                span?.SetTag("muxcloud.push.result", result);
+                if (accepted < results.Count) MuxCloudTelemetry.Fail(span, result);
             }
 
             foreach (PushResult result in results.Where(r => !r.Ok))

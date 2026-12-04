@@ -13,6 +13,7 @@ namespace MuxCloud.Core.Services
     using MuxCloud.Core.Security;
     using MuxCloud.Core.Services.Interfaces;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Protocol;
 
     /// <summary>
@@ -86,7 +87,12 @@ namespace MuxCloud.Core.Services
         /// <param name="token">Cancellation token.</param>
         /// <returns>The machine and its new secret.</returns>
         /// <exception cref="MuxCloudException">400, 401, 402 EntitlementExceeded, 403, 429.</exception>
-        public async Task<EnrollResult> EnrollAsync(EnrollRequest request, string sourceIp, CancellationToken token = default)
+        public Task<EnrollResult> EnrollAsync(EnrollRequest request, string sourceIp, CancellationToken token = default)
+        {
+            return MuxCloudTelemetry.TraceAsync("machine enroll", () => EnrollCoreAsync(request, sourceIp, token));
+        }
+
+        private async Task<EnrollResult> EnrollCoreAsync(EnrollRequest request, string sourceIp, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             string name = Required(request.MachineName, 1, 100, "machineName");

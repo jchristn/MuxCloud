@@ -36,6 +36,7 @@ namespace Test.Shared
                     AccountSuites.Accounts(),
                     EmailSuites.Email(),
                     LocalizationSuites.Localization(),
+                    TelemetrySuites.Telemetry(),
                     HttpSuites.Http(),
                     PipelineSuites.RoutePipeline(),
                     PipelineSuites.ClientVersion(),

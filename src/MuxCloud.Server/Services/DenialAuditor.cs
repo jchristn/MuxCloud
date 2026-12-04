@@ -8,6 +8,7 @@ namespace MuxCloud.Server.Services
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Services;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Server.Http;
     using WatsonWebserver.Core;
 
@@ -88,6 +89,7 @@ namespace MuxCloud.Server.Services
         {
             ArgumentNullException.ThrowIfNull(ctx);
             if (!IsAudited(rc, e)) return;
+            AuthMetrics.Denial(ErrorMapper.StatusCode(e));
             string ip = rc.SourceIp ?? String.Empty;
             if (!_Budget.TryConsume(ip, out _))
             {

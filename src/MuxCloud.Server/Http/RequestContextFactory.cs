@@ -5,6 +5,7 @@ namespace MuxCloud.Server.Http
     using System.Threading.Tasks;
     using MuxCloud.Core;
     using MuxCloud.Core.Models;
+    using MuxCloud.Core.Telemetry;
     using WatsonWebserver.Core;
 
     /// <summary>
@@ -80,6 +81,7 @@ namespace MuxCloud.Server.Http
                     rc.AuthScheme = AuthSchemeEnum.Credential;
                 }
 
+                AuthMetrics.Request("credential", principal != null ? "success" : "failure");
                 return rc;
             }
 
@@ -93,6 +95,7 @@ namespace MuxCloud.Server.Http
                     rc.AuthScheme = AuthSchemeEnum.Bearer;
                 }
 
+                AuthMetrics.Request("bearer", principal != null ? "success" : "failure");
                 return rc;
             }
 
@@ -105,8 +108,12 @@ namespace MuxCloud.Server.Http
                     rc.Principal = principal;
                     rc.AuthScheme = AuthSchemeEnum.Cookie;
                 }
+
+                AuthMetrics.Request("cookie", principal != null ? "success" : "failure");
+                return rc;
             }
 
+            AuthMetrics.Request("none", "anonymous");
             return rc;
         }
 

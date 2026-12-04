@@ -14,6 +14,7 @@ namespace MuxCloud.Core.Services
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Security;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
 
     /// <summary>
     /// Sign in and sessions: credential checks with lockout, login (with MFA and tenant selection steps), tenant switching,
@@ -149,7 +150,12 @@ namespace MuxCloud.Core.Services
         /// <param name="token">Cancellation token.</param>
         /// <returns>Outcome.</returns>
         /// <exception cref="MuxCloudException">See <see cref="AuthenticateCredentialsAsync"/> and <see cref="CompleteSignInAsync"/>.</exception>
-        public async Task<LoginResult> LoginAsync(LoginRequest request, string sourceIp, string userAgent, CancellationToken token = default)
+        public Task<LoginResult> LoginAsync(LoginRequest request, string sourceIp, string userAgent, CancellationToken token = default)
+        {
+            return MuxCloudTelemetry.TraceAsync("auth login", () => LoginCoreAsync(request, sourceIp, userAgent, token));
+        }
+
+        private async Task<LoginResult> LoginCoreAsync(LoginRequest request, string sourceIp, string userAgent, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             User user = await AuthenticateCredentialsAsync(request.Email, request.Password, sourceIp, "auth.login", token).ConfigureAwait(false);
@@ -297,7 +303,12 @@ namespace MuxCloud.Core.Services
         /// <param name="token">Cancellation token.</param>
         /// <returns>New tokens.</returns>
         /// <exception cref="MuxCloudException">401 InvalidToken.</exception>
-        public async Task<LoginResult> RefreshAsync(string? refreshToken, string sourceIp, CancellationToken token = default)
+        public Task<LoginResult> RefreshAsync(string? refreshToken, string sourceIp, CancellationToken token = default)
+        {
+            return MuxCloudTelemetry.TraceAsync("auth refresh", () => RefreshCoreAsync(refreshToken, sourceIp, token));
+        }
+
+        private async Task<LoginResult> RefreshCoreAsync(string? refreshToken, string sourceIp, CancellationToken token)
         {
             if (String.IsNullOrWhiteSpace(refreshToken)) throw AuthenticationRequiredException.InvalidToken("A refresh token is required.");
             string hash = SecretHash.Sha256Hex(refreshToken);

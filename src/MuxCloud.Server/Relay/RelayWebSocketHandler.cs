@@ -64,15 +64,39 @@ namespace MuxCloud.Server.Relay
         {
             ArgumentNullException.ThrowIfNull(ctx);
             ArgumentNullException.ThrowIfNull(session);
+            RelayMeasurement measure = new RelayMeasurement("websocket");
+            try
+            {
+                await RelayAsync(ctx, session, measure).ConfigureAwait(false);
+            }
+            catch (Exception)
+            {
+                measure.Outcome = "error";
+                throw;
+            }
+            finally
+            {
+                measure.Finish();
+            }
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private async Task RelayAsync(HttpContextBase ctx, WebSocketSession session, RelayMeasurement measure)
+        {
             RequestContext? rc = await WebSocketAuth.AuthenticateAsync(ctx, _Server).ConfigureAwait(false);
             if (rc?.Principal == null)
             {
+                measure.Outcome = "refused";
                 await CloseAsync(session, 4401, "authentication required").ConfigureAwait(false);
                 return;
             }
 
             if (!RelayHandler.TryParse(ctx.Request.Url.RawWithoutQuery, out string machineId, out string localPath))
             {
+                measure.Outcome = "refused";
                 await CloseAsync(session, 4404, "not found").ConfigureAwait(false);
                 return;
             }
@@ -86,6 +110,7 @@ namespace MuxCloud.Server.Relay
             }
             catch (MuxCloudException e)
             {
+                measure.Outcome = "refused";
                 await CloseAsync(session, e is ResourceNotFoundException ? 4404 : (e is AccessDeniedException ? 4403 : 4402), e.Message).ConfigureAwait(false);
                 return;
             }
@@ -93,6 +118,7 @@ namespace MuxCloud.Server.Relay
             MachineTunnel? tunnel = _Server.Registry.Get(machine.Id);
             if (tunnel == null)
             {
+                measure.Outcome = "offline";
                 await CloseAsync(session, 4503, "machine offline").ConfigureAwait(false);
                 return;
             }
@@ -102,6 +128,7 @@ namespace MuxCloud.Server.Relay
                 RelayChannel channel = new RelayChannel(session, lifetime.Token);
                 if (!tunnel.TryOpenChannel(channel))
                 {
+                    measure.Outcome = "refused";
                     channel.Close(4503, "too many streams");
                     await channel.Closed.ConfigureAwait(false);
                     return;
@@ -118,6 +145,7 @@ namespace MuxCloud.Server.Relay
                     };
                     if (!await tunnel.SendAsync(TunnelProtocol.CreateWsOpen(channel.Id, open), lifetime.Token).ConfigureAwait(false))
                     {
+                        measure.Outcome = "offline";
                         channel.Close(1011, "machine unavailable");
                         return;
                     }
@@ -126,9 +154,12 @@ namespace MuxCloud.Server.Relay
                     Task winner = await Task.WhenAny(opened, Task.Delay(TimeSpan.FromSeconds(_Server.Settings.Tunnel.FirstByteTimeoutSeconds), lifetime.Token)).ConfigureAwait(false);
                     if (winner != opened || !opened.Result)
                     {
+                        measure.Outcome = winner != opened ? "timeout" : "machine_error";
                         channel.Close(1011, "the machine could not open its socket");
                         return;
                     }
+
+                    measure.MarkFirstByte();
 
                     await foreach (WebSocketMessage message in session.ReadMessagesAsync(lifetime.Token).ConfigureAwait(false))
                     {
@@ -144,6 +175,7 @@ namespace MuxCloud.Server.Relay
                 }
                 catch (Exception e)
                 {
+                    measure.Outcome = "error";
                     _Server.Log("relayed socket ended for " + machine.Id + ": " + e.Message);
                 }
                 finally
@@ -154,10 +186,6 @@ namespace MuxCloud.Server.Relay
                 }
             }
         }
-
-        #endregion
-
-        #region Private-Methods
 
         private static string QueryWithoutTicket(HttpContextBase ctx)
         {
