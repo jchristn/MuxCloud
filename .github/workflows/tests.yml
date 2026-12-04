@@ -1,7 +1,8 @@
 name: Tests
 
 # Every push to every branch and every pull request runs every test project: the Touchstone console runner
-# under both target frameworks, and the xUnit v3 and NUnit adapters, on Linux, Windows, and macOS. The mux job
+# under both target frameworks, and the xUnit v3 and NUnit adapters, on Linux, Windows, and macOS, and the
+# protocol suites as a native AOT binary (Test.Aot) on the same three. The mux job
 # builds Mux's feature/v3.0.0 against this commit's MuxCloud.Protocol and runs its cloud suites.
 
 on:
@@ -70,6 +71,48 @@ jobs:
           path: results-*.json
           if-no-files-found: ignore
 
+  aot:
+    # MuxCloud.Protocol is AOT compatible (README, AOT support), so its suites also run as a native AOT binary on every
+    # OS. Native AOT compiles on the target OS, so each OS publishes its own binary and runs it, not dotnet run.
+    name: AOT suite (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            exe: Test.Aot
+          - os: windows-latest
+            rid: win-x64
+            exe: Test.Aot.exe
+          - os: macos-latest
+            rid: osx-arm64
+            exe: Test.Aot
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up .NET 10.0
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Publish native AOT
+        run: dotnet publish src/Test.Aot/Test.Aot.csproj --configuration Release --runtime ${{ matrix.rid }} --output out/aot
+
+      - name: Run the native binary
+        run: ./out/aot/${{ matrix.exe }} --results results-aot.json
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: touchstone-results-aot-${{ matrix.os }}
+          path: results-aot.json
+          if-no-files-found: ignore
+
   providers:
     name: Provider matrix (${{ matrix.provider }})
     runs-on: ubuntu-latest
@@ -115,6 +158,14 @@ jobs:
           ACCEPT_EULA: "Y"
           MSSQL_SA_PASSWORD: "MuxCloud!Passw0rd"
         ports: ["1433:1433"]
+        # The job starts once every service reports healthy, so no step waits on a port. sqlcmd ships in the image;
+        # -C trusts the container's self-signed certificate.
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P $MSSQL_SA_PASSWORD -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-start-period 20s
+          --health-retries 30
 
     env:
       MUXCLOUD_TEST_DB_HOST: 127.0.0.1
@@ -135,15 +186,6 @@ jobs:
 
       - name: Build
         run: dotnet build src/MuxCloud.sln --configuration Release
-
-      - name: Wait for SQL Server
-        if: matrix.provider == 'SqlServer'
-        run: |
-          for i in $(seq 1 60); do
-            (echo > /dev/tcp/127.0.0.1/1433) >/dev/null 2>&1 && break
-            sleep 2
-          done
-          sleep 10
 
       - name: Console runner against ${{ matrix.provider }}
         run: dotnet run --project src/Test.Automated/Test.Automated.csproj --configuration Release --framework net10.0 --no-build -- --provider ${{ matrix.provider }} --results results-${{ matrix.provider }}.json

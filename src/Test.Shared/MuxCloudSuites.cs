@@ -5,7 +5,8 @@ namespace Test.Shared
     using Touchstone.Core;
 
     /// <summary>
-    /// Every shared suite, run by Test.Automated, Test.Xunit3, and Test.Nunit.
+    /// Every shared suite, run by Test.Automated, Test.Xunit3, and Test.Nunit. It starts with
+    /// <see cref="MuxCloudProtocolSuites.All"/>, the suites Test.Aot also runs as a native binary.
     /// </summary>
     public static class MuxCloudSuites
     {
@@ -18,11 +19,9 @@ namespace Test.Shared
         {
             get
             {
-                return new List<TestSuiteDescriptor>
+                List<TestSuiteDescriptor> all = new List<TestSuiteDescriptor>(MuxCloudProtocolSuites.All);
+                all.AddRange(new List<TestSuiteDescriptor>
                 {
-                    ProtocolSuites.Envelope(),
-                    ProtocolSuites.Proof(),
-                    ProtocolSuites.Policy(),
                     DatabaseSuites.Database(),
                     SchemaSuites.Schema(),
                     CascadeSuites.Cascade(),
@@ -46,8 +45,10 @@ namespace Test.Shared
                     DeviceSuites.Devices(),
                     ContractSuites.Dashboard(),
                     VersionSuites.VersionConsistency(),
-                    GuardrailSuites.SourceGuardrails()
-                };
+                    GuardrailSuites.SourceGuardrails(),
+                    SuiteRegistrationSuites.SuiteRegistration()
+                });
+                return all;
             }
         }
 
