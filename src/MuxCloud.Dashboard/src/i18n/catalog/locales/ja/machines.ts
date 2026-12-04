@@ -4,7 +4,7 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: '最終接続 {{time}}',
-    awaitingCount: '承認待ち {{count}} 件',
+    awaitingCount_other: '承認待ち {{count, number}} 件',
     title: 'マシン',
     subtitle:
       'このアカウントに接続されたすべてのコンピューターとライブの状態。開くとそのマシンの mux ダッシュボードを使えます。',
@@ -69,6 +69,8 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: '受信 / 送信',
     connStillOpen: '接続中',
     connEmpty: '接続の記録はありません。',
+    bulkRevokeTitle_other: '{{count, number}} 台のマシンを失効させますか？',
+    bulkRemoveTitle_other: '{{count, number}} 台のマシンを削除しますか？',
   },
   addMachine: {
     title: 'マシンを接続',
@@ -128,7 +130,7 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'ラベル',
     untitled: '無題の会話',
     open: 'マシンで開く',
-    loadingMachines: '{{count}} 台のマシンから会話を読み込み中...',
+    loadingMachines_other: '{{count, number}} 台のマシンから会話を読み込み中...',
     machineFailed: '{{name}} の会話を読み込めませんでした。',
     offlineSkipped: 'オフラインのマシンは含まれていません：{{names}}。',
     emptyTitle: '会話はまだありません',

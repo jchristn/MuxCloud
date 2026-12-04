@@ -39,6 +39,9 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'Saisissez votre mot de passe pour confirmer. Action irréversible.',
     deleteConfirm: 'Supprimer mon compte',
     deleted: 'Votre compte a été supprimé.',
+    preferences: 'Préférences',
+    languageHint:
+      "Enregistrée dans ce navigateur. Le tableau de bord suit la langue de votre navigateur tant que vous n'en choisissez pas une.",
   },
   billing: {
     title: 'Offre et facturation',

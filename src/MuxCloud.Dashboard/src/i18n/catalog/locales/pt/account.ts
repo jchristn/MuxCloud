@@ -39,6 +39,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'Digite sua senha para confirmar. Isso não pode ser desfeito.',
     deleteConfirm: 'Excluir minha conta',
     deleted: 'Sua conta foi excluída.',
+    preferences: 'Preferências',
+    languageHint: 'Salvo neste navegador. O painel segue o idioma do seu navegador até você escolher um.',
   },
   billing: {
     title: 'Plano e cobrança',

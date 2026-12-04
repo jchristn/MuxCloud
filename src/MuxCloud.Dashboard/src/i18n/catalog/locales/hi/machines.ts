@@ -4,7 +4,8 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: 'अंतिम बार {{time}}',
-    awaitingCount: '{{count}} मंज़ूरी की प्रतीक्षा में',
+    awaitingCount_one: '{{count, number}} मंज़ूरी की प्रतीक्षा में',
+    awaitingCount_other: '{{count, number}} मंज़ूरी की प्रतीक्षा में',
     title: 'मशीनें',
     subtitle: 'इस खाते से कनेक्ट हर कंप्यूटर, लाइव स्थिति के साथ। किसी एक को खोलकर उसका mux डैशबोर्ड इस्तेमाल करें।',
     addMachine: 'मशीन जोड़ें',
@@ -68,6 +69,10 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: 'ट्रैफ़िक आने / जाने वाला',
     connStillOpen: 'अभी भी कनेक्ट है',
     connEmpty: 'कोई कनेक्शन दर्ज नहीं है।',
+    bulkRevokeTitle_one: '{{count, number}} मशीन रद्द करें?',
+    bulkRevokeTitle_other: '{{count, number}} मशीनें रद्द करें?',
+    bulkRemoveTitle_one: '{{count, number}} मशीन हटाएँ?',
+    bulkRemoveTitle_other: '{{count, number}} मशीनें हटाएँ?',
   },
   addMachine: {
     title: 'मशीन कनेक्ट करें',
@@ -126,7 +131,8 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'लेबल',
     untitled: 'बिना शीर्षक की बातचीत',
     open: 'मशीन पर खोलें',
-    loadingMachines: '{{count}} मशीनों से बातचीत लोड हो रही है...',
+    loadingMachines_one: '{{count, number}} मशीन से बातचीत लोड हो रही है...',
+    loadingMachines_other: '{{count, number}} मशीनों से बातचीत लोड हो रही है...',
     machineFailed: '{{name}} से बातचीत लोड नहीं हो सकी।',
     offlineSkipped: 'ऑफ़लाइन मशीनें शामिल नहीं हैं: {{names}}।',
     emptyTitle: 'अभी कोई बातचीत नहीं',

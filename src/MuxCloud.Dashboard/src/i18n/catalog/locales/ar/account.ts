@@ -38,6 +38,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'أدخل كلمة المرور للتأكيد. لا يمكن التراجع عن ذلك.',
     deleteConfirm: 'حذف حسابي',
     deleted: 'تم حذف حسابك.',
+    preferences: 'التفضيلات',
+    languageHint: 'تُحفظ في هذا المتصفح. تتبع اللوحة لغة متصفحك حتى تختار لغة.',
   },
   billing: {
     title: 'الخطة والفوترة',

@@ -1,12 +1,30 @@
 /**
  * Shapes of a machine's own mux API, relayed through `/m/{machineId}`. Mux serializes PascalCase. Sources: Mux
  * src/Mux.Server/Models (ChatDtos.cs, ServerDtos.cs, ConfigDtos.cs, RunDtos.cs, WorkspaceDto.cs, SettingsDto.cs) and the
- * WebSocket frames in src/Mux.Core/Runs (WEBSOCKETS_API.md in the mux repository). The list summary types are shared
- * with the dashboard (`@dashboard/types`); everything a full client needs beyond that lives here.
+ * WebSocket frames in src/Mux.Core/Runs (WEBSOCKETS_API.md in the mux repository).
  */
-import type { MuxListResponse, MuxSessionSummary, MuxSessionTag } from '@dashboard/types';
+export interface MuxSessionTag {
+  Key: string;
+  Value: string;
+}
 
-export type { MuxListResponse, MuxSessionSummary, MuxSessionTag };
+export interface MuxSessionSummary {
+  Id: string;
+  Title?: string;
+  EndpointName?: string;
+  Model?: string;
+  CreatedUtc?: string;
+  UpdatedUtc?: string;
+  MessageCount?: number;
+  WorkingDirectory?: string;
+  Labels?: string[];
+  Tags?: MuxSessionTag[];
+}
+
+export interface MuxListResponse<T> {
+  Items: T[];
+  Count?: number;
+}
 
 export interface MuxToolCall {
   Id: string;

@@ -5,6 +5,17 @@ import { machines } from './machines';
 import { account } from './account';
 import { admin } from './admin';
 import { settings } from './settings';
+import { tenancy } from './tenancy';
+import { security } from './security';
 
 /** ms catalog, merged from its area files. */
-export const ms: LocaleCatalog = { ...core, ...auth, ...machines, ...account, ...admin, ...settings };
+export const ms: LocaleCatalog = {
+  ...core,
+  ...auth,
+  ...machines,
+  ...account,
+  ...admin,
+  ...settings,
+  ...tenancy,
+  ...security,
+};

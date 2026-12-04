@@ -39,6 +39,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'Masukkan kata laluan anda untuk mengesahkan. Tindakan ini tidak boleh dibuat asal.',
     deleteConfirm: 'Padam akaun saya',
     deleted: 'Akaun anda telah dipadam.',
+    preferences: 'Keutamaan',
+    languageHint: 'Disimpan dalam pelayar ini. Papan pemuka mengikut bahasa pelayar anda sehingga anda memilih satu.',
   },
   billing: {
     title: 'Pelan dan pengebilan',

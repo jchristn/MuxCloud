@@ -4,7 +4,7 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: '最后在线 {{time}}',
-    awaitingCount: '{{count}} 个等待批准',
+    awaitingCount_other: '{{count, number}} 个等待批准',
     title: '机器',
     subtitle: '连接到此账户的所有计算机及其实时状态。打开一台即可使用它的 mux 控制台。',
     addMachine: '添加机器',
@@ -67,6 +67,8 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: '流量 入 / 出',
     connStillOpen: '仍在连接',
     connEmpty: '没有连接记录。',
+    bulkRevokeTitle_other: '吊销 {{count, number}} 台机器？',
+    bulkRemoveTitle_other: '移除 {{count, number}} 台机器？',
   },
   addMachine: {
     title: '连接机器',
@@ -124,7 +126,7 @@ export const machines: Translated<MachinesArea> = {
     colLabels: '标签',
     untitled: '未命名对话',
     open: '在机器上打开',
-    loadingMachines: '正在加载 {{count}} 台机器上的对话...',
+    loadingMachines_other: '正在加载 {{count, number}} 台机器上的对话...',
     machineFailed: '无法加载 {{name}} 上的对话。',
     offlineSkipped: '未包含离线机器：{{names}}。',
     emptyTitle: '还没有对话',

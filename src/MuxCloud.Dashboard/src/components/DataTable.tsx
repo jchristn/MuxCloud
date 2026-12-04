@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PHONE_QUERY, useMediaQuery } from '../hooks/useMediaQuery';
 import { usePersistentState } from '../hooks/usePersistentState';
@@ -6,7 +6,7 @@ import { slicePage } from '../lib/pagination';
 import { ActionMenu, type MenuItem } from './ActionMenu';
 import { ErrorBanner } from './ErrorBanner';
 import { Icon } from './Icon';
-import { Pager, needsPaging } from './Pager';
+import { Pager } from './Pager';
 
 /** Where a column goes when rows render as cards on phones. */
 export type MobileRole = 'title' | 'badge' | 'meta' | 'hidden';
@@ -15,8 +15,10 @@ export interface Column<T> {
   id: string;
   header: string;
   render: (row: T) => ReactNode;
-  /** Enables client-side sorting on this column. */
+  /** Enables client-side sorting on this column (tables without server paging). */
   sortValue?: (row: T) => string | number;
+  /** The server's sort field for this column (REST_API.md "Lists" allow-list); enables server sorting. */
+  sortKey?: string;
   /** Always shown; cannot be hidden from Select Columns. */
   pinned?: boolean;
   /** Hidden until the user turns it on. */
@@ -38,6 +40,11 @@ export interface ServerPaging {
   totalCount: number;
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
+  /** Server sort field and direction; null means the route's default order. */
+  sortBy?: string | null;
+  sortDir?: 'asc' | 'desc' | null;
+  /** Called with the next sort (null clears it); required for columns with `sortKey` to sort. */
+  onSortChange?: (sortBy: string | null, sortDir: 'asc' | 'desc') => void;
 }
 
 interface DataTableProps<T> {
@@ -87,9 +94,10 @@ function cellClass<T>(c: Column<T>): string | undefined {
 }
 
 /**
- * The dashboard's table: a toolbar with paging (only when there is more than one page), refresh, add, and Select
- * Columns above the table; loading, empty, and error states; row action menus; row click opens edit; optional
- * selection with a bulk bar. On phones rows render as cards.
+ * The dashboard's table: a toolbar with the pager (always shown; its buttons disable when there is one page),
+ * refresh, add, and Select Columns above the table; loading, empty, and error states; row action menus; row click
+ * opens edit; optional selection with a bulk bar. Sorting is client side for local rows and passed to the server for
+ * server-paged rows. On phones rows render as cards and Select Columns picks the fields each card shows.
  */
 export function DataTable<T>(props: DataTableProps<T>) {
   const { t } = useTranslation();
@@ -101,23 +109,35 @@ export function DataTable<T>(props: DataTableProps<T>) {
   );
   const [localSize, setLocalSize] = usePersistentState<number>('muxcloud.table.' + tableId + '.pageSize', 25);
   const [localPage, setLocalPage] = useState(1);
-  const [sort, setSort] = useState<{ id: string; dir: 'asc' | 'desc' } | null>(null);
+  const [localSort, setLocalSort] = useState<{ id: string; dir: 'asc' | 'desc' } | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const serverSort = !!paging?.onSortChange;
+  const sortColumn = serverSort ? columns.find((c) => c.sortKey && c.sortKey === paging?.sortBy) : null;
+  const sort = serverSort
+    ? sortColumn
+      ? { id: sortColumn.id, dir: paging?.sortDir === 'desc' ? ('desc' as const) : ('asc' as const) }
+      : null
+    : localSort;
+  const isSortable = (c: Column<T>) => (serverSort ? !!c.sortKey : !paging && !!c.sortValue);
+  const applySort = (c: Column<T>, next: { id: string; dir: 'asc' | 'desc' } | null) => {
+    if (serverSort) paging?.onSortChange?.(next ? (c.sortKey ?? null) : null, next?.dir ?? 'asc');
+    else setLocalSort(next);
+  };
 
   const visible = columns.filter((c) => c.pinned || !hidden.includes(c.id));
 
   const sorted = useMemo(() => {
-    if (paging || !sort) return rows;
-    const column = columns.find((c) => c.id === sort.id);
+    if (paging || !localSort) return rows;
+    const column = columns.find((c) => c.id === localSort.id);
     if (!column?.sortValue) return rows;
     const value = column.sortValue;
     return rows.slice().sort((a, b) => {
       const x = value(a);
       const y = value(b);
       const result = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
-      return sort.dir === 'asc' ? result : -result;
+      return localSort.dir === 'asc' ? result : -result;
     });
-  }, [rows, sort, columns, paging]);
+  }, [rows, localSort, columns, paging]);
 
   const pageRows = paging ? sorted : slicePage(sorted, localPage, localSize);
   const pagerProps = paging ?? {
@@ -130,9 +150,27 @@ export function DataTable<T>(props: DataTableProps<T>) {
       setLocalPage(1);
     },
   };
-  const showPager = needsPaging(pagerProps.pageNumber, pagerProps.pageSize, pagerProps.totalCount);
+  // Selection belongs to the rows on screen: a new page, sort, or filter clears it so a bulk action never acts on
+  // rows the user cannot see.
+  const pageKey = pagerProps.pageNumber + '|' + pagerProps.pageSize + '|' + (sort ? sort.id + sort.dir : '');
+  useEffect(() => setSelected(new Set()), [pageKey]);
+  const rowIds = rows.map(rowKey).join('\u0000');
+  useEffect(() => {
+    const present = new Set(rowIds.split('\u0000'));
+    setSelected((current) => {
+      const kept = [...current].filter((id) => present.has(id));
+      return kept.length === current.size ? current : new Set(kept);
+    });
+  }, [rowIds]);
 
   const clearSelection = () => setSelected(new Set());
+  const toggle = (key: string) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
   const selectedRows = rows.filter((r) => selected.has(rowKey(r)));
   const allOnPage = pageRows.length > 0 && pageRows.every((r) => selected.has(rowKey(r)));
 
@@ -163,18 +201,19 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   const toolbar = (
     <div className="table-toolbar">
-      {showPager ? <Pager {...pagerProps} compact={phone} /> : null}
+      <Pager {...pagerProps} compact={phone} />
       <span className="spacer" />
       {props.toolbarExtra}
-      {columnMenu.length && !phone ? (
+      {columnMenu.length ? (
         <ActionMenu
           items={columnMenu}
           keepOpen
           label={t('table.selectColumns')}
+          triggerClassName={phone ? 'icon-btn' : undefined}
           trigger={
             <>
               <Icon name="columns" size={15} />
-              <span className="toolbar-label">{t('table.selectColumns')}</span>
+              {phone ? null : <span className="toolbar-label">{t('table.selectColumns')}</span>}
             </>
           }
         />
@@ -227,6 +266,15 @@ export function DataTable<T>(props: DataTableProps<T>) {
                 }}
               >
                 <div className="row-card-head">
+                  {props.selectable ? (
+                    <input
+                      type="checkbox"
+                      className="row-card-select"
+                      aria-label={t('table.selectRow')}
+                      checked={selected.has(key)}
+                      onChange={() => toggle(key)}
+                    />
+                  ) : null}
                   <div className="row-card-title">{title?.render(row)}</div>
                   {props.rowActions ? <ActionMenu items={props.rowActions(row)} /> : null}
                 </div>
@@ -257,7 +305,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         <thead>
           <tr>
             {props.selectable ? (
-              <th className="select-cell">
+              <th scope="col" className="select-cell">
                 <input
                   type="checkbox"
                   aria-label={t('table.selectAll')}
@@ -275,10 +323,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
             ) : null}
             {visible.map((c) => {
               const active = sort?.id === c.id ? sort.dir : null;
-              const sortable = !paging && !!c.sortValue;
+              const sortable = isSortable(c);
               return (
                 <th
                   key={c.id}
+                  scope="col"
                   className={headerClass(c)}
                   aria-sort={active === 'asc' ? 'ascending' : active === 'desc' ? 'descending' : undefined}
                 >
@@ -288,7 +337,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
                       className="sort"
                       title={t('table.sortable', { column: c.header })}
                       onClick={() =>
-                        setSort(
+                        applySort(
+                          c,
                           active === 'asc'
                             ? { id: c.id, dir: 'desc' }
                             : active === 'desc'
@@ -314,7 +364,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
               );
             })}
             {props.rowActions ? (
-              <th className="actions-cell">
+              <th scope="col" className="actions-cell">
                 <span className="sr-only">{t('common.actions')}</span>
               </th>
             ) : null}
@@ -347,12 +397,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
                         type="checkbox"
                         aria-label={t('table.selectRow')}
                         checked={selected.has(key)}
-                        onChange={() => {
-                          const next = new Set(selected);
-                          if (next.has(key)) next.delete(key);
-                          else next.add(key);
-                          setSelected(next);
-                        }}
+                        onChange={() => toggle(key)}
                       />
                     </td>
                   ) : null}
@@ -381,7 +426,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
       {props.filters ? <div className="table-filters">{props.filters}</div> : null}
       {props.notices ? <div className="table-notices">{props.notices}</div> : null}
       {props.selectable && selected.size > 0 ? (
-        <div className="bulk-bar">
+        <div className="bulk-bar" role="region" aria-label={t('table.bulkActions')}>
           <span>{t('table.selected', { count: selected.size })}</span>
           {props.bulkActions?.(selectedRows, clearSelection)}
           <button type="button" className="btn btn-sm btn-ghost" onClick={clearSelection}>

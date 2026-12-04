@@ -4,7 +4,7 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: 'Kali terakhir {{time}}',
-    awaitingCount: '{{count}} menunggu kelulusan',
+    awaitingCount_other: '{{count, number}} menunggu kelulusan',
     title: 'Mesin',
     subtitle:
       'Setiap komputer yang disambungkan ke akaun ini, dengan status langsung. Buka satu untuk menggunakan papan pemuka mux miliknya.',
@@ -69,6 +69,8 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: 'Trafik masuk / keluar',
     connStillOpen: 'Masih disambungkan',
     connEmpty: 'Tiada sambungan direkodkan.',
+    bulkRevokeTitle_other: 'Batalkan {{count, number}} mesin?',
+    bulkRemoveTitle_other: 'Alih keluar {{count, number}} mesin?',
   },
   addMachine: {
     title: 'Sambungkan mesin',
@@ -128,7 +130,7 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'Label',
     untitled: 'Perbualan tanpa tajuk',
     open: 'Buka pada mesin',
-    loadingMachines: 'Memuatkan perbualan dari {{count}} mesin...',
+    loadingMachines_other: 'Memuatkan perbualan dari {{count, number}} mesin...',
     machineFailed: 'Tidak dapat memuatkan perbualan dari {{name}}.',
     offlineSkipped: 'Mesin luar talian tidak disertakan: {{names}}.',
     emptyTitle: 'Belum ada perbualan',

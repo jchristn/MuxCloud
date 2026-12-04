@@ -6,6 +6,23 @@ export interface OpenApiParameter {
   required: boolean;
   description: string;
   type: string;
+  /** Allowed values (the `sortBy` allow-list, `sortDir`, enum filters), or empty. */
+  values: string[];
+  /** Schema format (`date-time`, `int32`), or empty. */
+  format: string;
+}
+
+/** A JSON schema as the server's document writes it: inline types, `$ref` components, arrays, and enums. */
+export interface OpenApiSchema {
+  $ref?: string;
+  type?: string;
+  format?: string;
+  nullable?: boolean;
+  enum?: unknown[];
+  items?: OpenApiSchema;
+  properties?: Record<string, OpenApiSchema>;
+  required?: string[];
+  description?: string;
 }
 
 export interface OpenApiOperation {
@@ -19,6 +36,10 @@ export interface OpenApiOperation {
   hasBody: boolean;
   bodyExample: string;
   destructive: boolean;
+  /** Request body schema name (`LoginRequest`), or empty. */
+  bodySchema: string;
+  /** Success response schema name (`MachineDtoPage`), or empty. */
+  responseSchema: string;
 }
 
 interface RawParameter {
@@ -26,7 +47,50 @@ interface RawParameter {
   in?: string;
   required?: boolean;
   description?: string;
-  schema?: { type?: string };
+  schema?: OpenApiSchema;
+}
+
+function refName(schema: OpenApiSchema | undefined): string {
+  return schema?.$ref ? schema.$ref.replace('#/components/schemas/', '') : '';
+}
+
+function components(doc: unknown): Record<string, OpenApiSchema> {
+  return (doc as { components?: { schemas?: Record<string, OpenApiSchema> } } | null)?.components?.schemas ?? {};
+}
+
+/**
+ * A body template from a schema: every property with an empty value of its type (enums take their first value,
+ * nullable values null), following `$ref` components up to a small depth so cycles end.
+ */
+export function schemaTemplate(
+  schema: OpenApiSchema | undefined,
+  schemas: Record<string, OpenApiSchema>,
+  depth = 0,
+): unknown {
+  if (!schema || depth > 4) return null;
+  if (schema.$ref) return schemaTemplate(schemas[refName(schema)], schemas, depth + 1);
+  if (schema.enum?.length) return schema.enum[0];
+  if (schema.nullable) return null;
+  switch (schema.type) {
+    case 'string':
+      return '';
+    case 'integer':
+    case 'number':
+      return 0;
+    case 'boolean':
+      return false;
+    case 'array':
+      return [];
+    case 'object': {
+      const out: Record<string, unknown> = {};
+      for (const [name, property] of Object.entries(schema.properties ?? {})) {
+        out[name] = schemaTemplate(property, schemas, depth + 1);
+      }
+      return out;
+    }
+    default:
+      return null;
+  }
 }
 
 interface RawOperation {
@@ -35,7 +99,8 @@ interface RawOperation {
   description?: string;
   operationId?: string;
   parameters?: RawParameter[];
-  requestBody?: { content?: Record<string, { example?: unknown; schema?: unknown }> };
+  requestBody?: { content?: Record<string, { example?: unknown; schema?: OpenApiSchema }> };
+  responses?: Record<string, { content?: Record<string, { schema?: OpenApiSchema }> }>;
 }
 
 const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head'];
@@ -46,6 +111,7 @@ export function flattenOpenApi(doc: unknown, untaggedLabel = 'Other'): OpenApiOp
     doc as { paths?: Record<string, Record<string, RawOperation & { parameters?: RawParameter[] }>> } | null
   )?.paths;
   if (!paths || typeof paths !== 'object') return [];
+  const schemas = components(doc);
   const operations: OpenApiOperation[] = [];
   for (const [path, item] of Object.entries(paths)) {
     const shared = Array.isArray(item.parameters) ? item.parameters : [];
@@ -64,17 +130,29 @@ export function flattenOpenApi(doc: unknown, untaggedLabel = 'Other'): OpenApiOp
           required: !!p.required || p.in === 'path',
           description: p.description ?? '',
           type: p.schema?.type ?? 'string',
+          values: (p.schema?.enum ?? []).map(String),
+          format: p.schema?.format ?? '',
         });
       }
       for (const match of path.matchAll(/\{([^}]+)\}/g)) {
         if (!names.has('path:' + match[1])) {
-          parameters.push({ name: match[1], in: 'path', required: true, description: '', type: 'string' });
+          parameters.push({
+            name: match[1],
+            in: 'path',
+            required: true,
+            description: '',
+            type: 'string',
+            values: [],
+            format: '',
+          });
           names.add('path:' + match[1]);
         }
       }
       const content = op.requestBody?.content ?? {};
       const json = content['application/json'];
       const upper = method.toUpperCase();
+      const success = Object.entries(op.responses ?? {}).find(([code]) => code.startsWith('2'))?.[1];
+      const template = json?.example === undefined && json?.schema ? schemaTemplate(json.schema, schemas) : undefined;
       operations.push({
         key: upper + ' ' + path,
         tag: op.tags?.[0] ?? untaggedLabel,
@@ -84,7 +162,14 @@ export function flattenOpenApi(doc: unknown, untaggedLabel = 'Other'): OpenApiOp
         operationId: op.operationId ?? '',
         parameters,
         hasBody: !!op.requestBody || ['POST', 'PUT', 'PATCH'].includes(upper),
-        bodyExample: json?.example !== undefined ? JSON.stringify(json.example, null, 2) : '',
+        bodyExample:
+          json?.example !== undefined
+            ? JSON.stringify(json.example, null, 2)
+            : template !== undefined && template !== null
+              ? JSON.stringify(template, null, 2)
+              : '',
+        bodySchema: refName(json?.schema),
+        responseSchema: refName(success?.content?.['application/json']?.schema),
         destructive: upper === 'DELETE' || /\/(bulk|reset|restore|revoke)(\/|$)/i.test(path),
       });
     }

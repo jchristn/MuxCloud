@@ -37,6 +37,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: '请输入密码确认。此操作无法撤销。',
     deleteConfirm: '删除我的账户',
     deleted: '你的账户已删除。',
+    preferences: '偏好设置',
+    languageHint: '保存在此浏览器中。在你选择语言之前，控制台会跟随浏览器语言。',
   },
   billing: {
     title: '套餐与账单',

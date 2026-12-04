@@ -38,6 +38,8 @@ export const account = {
     deleteBody: 'Enter your password to confirm. This cannot be undone.',
     deleteConfirm: 'Delete my account',
     deleted: 'Your account was deleted.',
+    preferences: 'Preferences',
+    languageHint: 'Saved in this browser. The dashboard follows your browser language until you choose one.',
   },
   billing: {
     title: 'Plan and billing',

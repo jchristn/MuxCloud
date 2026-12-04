@@ -4,7 +4,9 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: 'Vue {{time}}',
-    awaitingCount: "{{count}} en attente d'approbation",
+    awaitingCount_one: "{{count, number}} en attente d'approbation",
+    awaitingCount_many: "{{count, number}} en attente d'approbation",
+    awaitingCount_other: "{{count, number}} en attente d'approbation",
     title: 'Machines',
     subtitle:
       'Tous les ordinateurs connectés à ce compte, avec leur état en direct. Ouvrez-en un pour utiliser son tableau de bord mux.',
@@ -70,6 +72,12 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: 'Trafic entrant / sortant',
     connStillOpen: 'Toujours connectée',
     connEmpty: 'Aucune connexion enregistrée.',
+    bulkRevokeTitle_one: 'Révoquer {{count, number}} machine ?',
+    bulkRevokeTitle_many: 'Révoquer {{count, number}} machines ?',
+    bulkRevokeTitle_other: 'Révoquer {{count, number}} machines ?',
+    bulkRemoveTitle_one: 'Retirer {{count, number}} machine ?',
+    bulkRemoveTitle_many: 'Retirer {{count, number}} machines ?',
+    bulkRemoveTitle_other: 'Retirer {{count, number}} machines ?',
   },
   addMachine: {
     title: 'Connecter une machine',
@@ -130,7 +138,9 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'Étiquettes',
     untitled: 'Conversation sans titre',
     open: 'Ouvrir sur la machine',
-    loadingMachines: 'Chargement des conversations de {{count}} machines...',
+    loadingMachines_one: 'Chargement des conversations de {{count, number}} machine...',
+    loadingMachines_many: 'Chargement des conversations de {{count, number}} machines...',
+    loadingMachines_other: 'Chargement des conversations de {{count, number}} machines...',
     machineFailed: 'Impossible de charger les conversations de {{name}}.',
     offlineSkipped: 'Les machines hors ligne ne sont pas incluses : {{names}}.',
     emptyTitle: 'Aucune conversation pour le moment',

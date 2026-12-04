@@ -4,6 +4,7 @@ import type {
   LoginRequest,
   LoginResponse,
   MeResponse,
+  MfaRequiredResponse,
   PermissionsResponse,
   ResetResponse,
   SignupRequest,
@@ -31,14 +32,23 @@ export const authApi = {
   resetPassword: (c: ApiClient, token: string, password: string) =>
     c.post<ResetResponse>(base + '/password/reset', { token, password }, { skipRefresh: true }),
   me: (c: ApiClient) => c.get<MeResponse>(base + '/me'),
+  /** Sign in, typed with every outcome: read it with `loginOutcome` (lib/loginOutcome.ts). */
+  signIn: (c: ApiClient, request: LoginRequest) =>
+    c.post<LoginResponse | MfaRequiredResponse>(base + '/login', request, { skipRefresh: true }),
   /** Finish a sign in that answered 202 MfaRequired. */
-  loginMfa: (c: ApiClient, mfaToken: string, code: string, client?: LoginRequest['client']) =>
-    c.post<LoginResponse>(base + '/login/mfa', { mfaToken, code, client }, { skipRefresh: true }),
+  loginMfa: (c: ApiClient, mfaToken: string, code: string, client?: LoginRequest['client'], deviceName?: string) =>
+    c.post<LoginResponse>(base + '/login/mfa', { mfaToken, code, client, deviceName }, { skipRefresh: true }),
   /** Pick the tenant after a tenant_selection_required sign in, or switch (signed in, no selection token). */
-  selectTenant: (c: ApiClient, tenantId: string, tenantSelectionToken?: string, client?: LoginRequest['client']) =>
+  selectTenant: (
+    c: ApiClient,
+    tenantId: string,
+    tenantSelectionToken?: string,
+    client?: LoginRequest['client'],
+    deviceName?: string,
+  ) =>
     c.post<LoginResponse>(
       base + '/tenant',
-      { tenantId, tenantSelectionToken, client },
+      { tenantId, tenantSelectionToken, client, deviceName },
       { skipRefresh: !!tenantSelectionToken },
     ),
   permissions: (c: ApiClient) => c.get<PermissionsResponse>(base + '/permissions'),

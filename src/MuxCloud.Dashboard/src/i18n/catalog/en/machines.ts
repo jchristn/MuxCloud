@@ -4,7 +4,8 @@ import type { Strings } from './types';
 export const machines = {
   machines: {
     lastSeenAgo: 'Last seen {{time}}',
-    awaitingCount: '{{count}} waiting for approval',
+    awaitingCount_one: '{{count, number}} waiting for approval',
+    awaitingCount_other: '{{count, number}} waiting for approval',
     title: 'Machines',
     subtitle: 'Every computer connected to this account, with live status. Open one to use its mux dashboard.',
     addMachine: 'Add a machine',
@@ -69,6 +70,10 @@ export const machines = {
     connColTraffic: 'Traffic in / out',
     connStillOpen: 'Still connected',
     connEmpty: 'No connections recorded.',
+    bulkRevokeTitle_one: 'Revoke {{count, number}} machine?',
+    bulkRevokeTitle_other: 'Revoke {{count, number}} machines?',
+    bulkRemoveTitle_one: 'Remove {{count, number}} machine?',
+    bulkRemoveTitle_other: 'Remove {{count, number}} machines?',
   },
   addMachine: {
     title: 'Connect a machine',
@@ -128,7 +133,8 @@ export const machines = {
     colLabels: 'Labels',
     untitled: 'Untitled conversation',
     open: 'Open on machine',
-    loadingMachines: 'Loading conversations from {{count}} machines...',
+    loadingMachines_one: 'Loading conversations from {{count, number}} machine...',
+    loadingMachines_other: 'Loading conversations from {{count, number}} machines...',
     machineFailed: 'Could not load conversations from {{name}}.',
     offlineSkipped: 'Offline machines are not included: {{names}}.',
     emptyTitle: 'No conversations yet',

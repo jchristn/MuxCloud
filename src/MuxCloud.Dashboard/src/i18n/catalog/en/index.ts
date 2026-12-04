@@ -8,10 +8,12 @@ import { admin } from './admin';
 import { auth } from './auth';
 import { core } from './core';
 import { machines } from './machines';
+import { security } from './security';
 import { settings } from './settings';
+import { tenancy } from './tenancy';
 import type { Strings, Translated } from './types';
 
-export const en = { ...core, ...auth, ...machines, ...account, ...admin, ...settings };
+export const en = { ...core, ...auth, ...machines, ...account, ...admin, ...settings, ...tenancy, ...security };
 
 /** The shape of the English catalog. */
 export type Catalog = Strings<typeof en>;

@@ -5,7 +5,7 @@ import { adminApi } from './admin';
 import { authApi } from './auth';
 import { billingApi } from './billing';
 import { machinesApi } from './machines';
-import { relayApi } from './relay';
+import { MUX_PAGE_SIZE, relayApi } from './relay';
 
 function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -68,6 +68,17 @@ describe('ApiClient', () => {
     await Promise.allSettled([client.get('/v3.0/api/a'), client.get('/v3.0/api/b')]);
     expect(refreshCalls).toBe(1);
     expect(onUnauthorized).toHaveBeenCalled();
+  });
+
+  it('keeps the session when a signed-in call answers 401 InvalidCredentials (a wrong password)', async () => {
+    const onUnauthorized = vi.fn();
+    const fetchImpl = vi.fn(async () => json(401, { code: 'InvalidCredentials', message: 'wrong password' }));
+    const client = new ApiClient({ fetchImpl: fetchImpl as unknown as typeof fetch, onUnauthorized });
+    await expect(client.post('/v3.0/api/account/mfa/enroll', { password: 'x' })).rejects.toMatchObject({
+      code: 'InvalidCredentials',
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(onUnauthorized).not.toHaveBeenCalled();
   });
 
   it('does not refresh for the login route itself', async () => {
@@ -151,6 +162,26 @@ describe('ApiClient', () => {
     await expect(failing.get('/x')).rejects.toMatchObject({ code: 'NetworkError', status: 0 });
     const ok = new ApiClient({ fetchImpl: vi.fn(async () => new Response(null, { status: 204 })) });
     expect(await ok.delete('/x')).toBeNull();
+  });
+
+  it('reads every page of the 3.0 sessions of a machine (camelCase, paged)', async () => {
+    const seen: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => {
+      seen.push(url);
+      const pageNumber = Number(new URL(url, 'http://127.0.0.1').searchParams.get('pageNumber'));
+      return json(200, {
+        items: [{ id: 'ses_' + pageNumber, title: 'Page ' + pageNumber }],
+        pageNumber,
+        pageSize: MUX_PAGE_SIZE,
+        totalCount: 2,
+        totalPages: 2,
+      });
+    });
+    const client = new ApiClient({ fetchImpl: fetchImpl as unknown as typeof fetch });
+    const sessions = await relayApi.allSessions(client, 'mch_1');
+    expect(sessions.map((s) => s.id)).toEqual(['ses_1', 'ses_2']);
+    expect(seen[0]).toContain('/m/mch_1/v3.0/api/sessions?pageNumber=1&pageSize=1000');
+    expect(seen).toHaveLength(2);
   });
 
   it('builds relay paths and WebSocket URLs', () => {

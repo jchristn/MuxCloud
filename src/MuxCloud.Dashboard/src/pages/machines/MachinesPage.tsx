@@ -15,11 +15,13 @@ import { RemoteControlNotice } from '../../components/RemoteControlNotice';
 import { useAccountEvents } from '../../context/EventsContext';
 import { usePageTitle } from '../../context/PageTitleContext';
 import { useToast } from '../../context/ToastContext';
-import { useDebounced } from '../../hooks/useDebounced';
-import { usePersistentState } from '../../hooks/usePersistentState';
+import { useAuth } from '../../context/AuthContext';
+import { usePollingFallback } from '../../hooks/usePollingFallback';
+import { useTableQuery } from '../../hooks/useTableQuery';
 import { useLocale } from '../../i18n/runtime';
 import { formatDateTime, formatNumber, formatRelativeTime } from '../../lib/format';
 import { applyMachineEvent, machineTotals } from '../../lib/machines';
+import { Permissions, canManageMachine } from '../../lib/permissions';
 import type { Machine, MachineSummary, Page } from '../../types';
 import { AddMachineModal } from './AddMachineModal';
 import { ConnectionsModal } from './ConnectionsModal';
@@ -31,7 +33,11 @@ type Dialog =
   | { kind: 'connections'; machine: Machine }
   | { kind: 'json'; machine: Machine }
   | { kind: 'revoke'; machine: Machine }
-  | { kind: 'remove'; machine: Machine };
+  | { kind: 'remove'; machine: Machine }
+  | { kind: 'bulkRevoke'; machines: Machine[]; done: () => void }
+  | { kind: 'bulkRemove'; machines: Machine[]; done: () => void };
+
+const FILTERS = ['name', 'online', 'includeRevoked'];
 
 export function MachinesPage() {
   const { t } = useTranslation();
@@ -41,18 +47,21 @@ export function MachinesPage() {
   const [params, setParams] = useSearchParams();
   usePageTitle(t('pageTitles.machines'));
 
-  const [search, setSearch] = useState('');
-  const [state, setState] = useState<'all' | 'online' | 'offline'>('all');
-  const [includeRevoked, setIncludeRevoked] = useState(false);
-  const [pageNumber, setPageNumber] = useState(1);
-  const [pageSize, setPageSize] = usePersistentState('muxcloud.table.machines.pageSize', 25);
+  const { user, permissions, can } = useAuth();
+  // Filters, page, and sort live in the URL so a filtered view survives reload and can be shared.
+  const table = useTableQuery('machines', { filters: FILTERS });
+  const search = table.filters.name;
+  const state: 'all' | 'online' | 'offline' =
+    table.filters.online === 'true' ? 'online' : table.filters.online === 'false' ? 'offline' : 'all';
+  const includeRevoked = table.filters.includeRevoked === 'true';
+  const canEnroll = can(Permissions.MachinesEnroll);
+  const manages = (m: Machine) => canManageMachine(permissions, m, user?.id);
   const [data, setData] = useState<Page<Machine> | null>(null);
   const [summary, setSummary] = useState<MachineSummary | null>(null);
   const summaryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [dialog, setDialog] = useState<Dialog | null>(params.get('add') ? { kind: 'add' } : null);
-  const name = useDebounced(search.trim(), 300);
 
   // The KPIs count every machine, not just this page, so they come from the summary route. Events refresh it at most
   // twice a second.
@@ -84,27 +93,21 @@ export function MachinesPage() {
     setLoading(true);
     setError(null);
     try {
-      setData(
-        await machinesApi.list(api, {
-          pageNumber,
-          pageSize,
-          name: name || undefined,
-          online: state === 'all' ? undefined : state === 'online',
-          includeRevoked: includeRevoked || undefined,
-        }),
-      );
+      setData(await machinesApi.list(api, table.query));
     } catch (e) {
       setError(e);
     } finally {
       setLoading(false);
     }
-  }, [pageNumber, pageSize, name, state, includeRevoked, loadSummary]);
+    // table.key is the debounced query; table.query changes with it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [table.key, loadSummary]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  useEffect(() => setPageNumber(1), [name, state, includeRevoked]);
+  usePollingFallback(() => void load());
 
   useAccountEvents((event) => {
     if (event.type === 'server.connected' || event.type === 'ping' || event.type === 'subscription.updated') return;
@@ -138,8 +141,14 @@ export function MachinesPage() {
   const closeDialog = () => {
     setDialog(null);
     if (params.get('add')) {
-      params.delete('add');
-      setParams(params, { replace: true });
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('add');
+          return next;
+        },
+        { replace: true },
+      );
     }
   };
 
@@ -170,6 +179,7 @@ export function MachinesPage() {
     {
       id: 'name',
       header: t('machines.colName'),
+      sortKey: 'name',
       pinned: true,
       mobile: 'title',
       render: (m) => (
@@ -182,6 +192,7 @@ export function MachinesPage() {
     {
       id: 'status',
       header: t('machines.colStatus'),
+      sortKey: 'online',
       pinned: true,
       mobile: 'badge',
       className: 'nowrap',
@@ -198,6 +209,7 @@ export function MachinesPage() {
     {
       id: 'host',
       header: t('machines.colHost'),
+      sortKey: 'hostname',
       mobile: 'meta',
       render: (m) => (
         <div className="cell-stack">
@@ -247,6 +259,7 @@ export function MachinesPage() {
     {
       id: 'lastSeen',
       header: t('machines.colLastSeen'),
+      sortKey: 'lastSeenUtc',
       defaultHidden: true,
       className: 'nowrap',
       render: (m) => (m.online ? t('machines.statusOnline') : lastSeen(m)),
@@ -261,6 +274,7 @@ export function MachinesPage() {
     {
       id: 'created',
       header: t('machines.colCreated'),
+      sortKey: 'createdUtc',
       defaultHidden: true,
       className: 'nowrap',
       render: (m) => formatDateTime(locale, m.createdUtc),
@@ -274,7 +288,7 @@ export function MachinesPage() {
     },
   ];
 
-  const filtered = !!name || state !== 'all' || includeRevoked;
+  const filtered = table.filtered;
   const firstRun = !loading && !error && !filtered && data !== null && data.totalCount === 0;
 
   return (
@@ -283,7 +297,7 @@ export function MachinesPage() {
         title={t('machines.title')}
         subtitle={t('machines.subtitle')}
         actions={
-          firstRun ? undefined : (
+          firstRun || !canEnroll ? undefined : (
             <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'add' })}>
               <Icon name="plus" size={16} />
               {t('machines.addMachine')}
@@ -298,10 +312,12 @@ export function MachinesPage() {
             title={t('machines.emptyTitle')}
             body={t('machines.emptyBody')}
             action={
-              <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'add' })}>
-                <Icon name="plus" size={16} />
-                {t('machines.addMachine')}
-              </button>
+              canEnroll ? (
+                <button type="button" className="btn btn-primary" onClick={() => setDialog({ kind: 'add' })}>
+                  <Icon name="plus" size={16} />
+                  {t('machines.addMachine')}
+                </button>
+              ) : undefined
             }
           />
         </section>
@@ -345,7 +361,7 @@ export function MachinesPage() {
                 label: t('machines.rename'),
                 icon: 'edit',
                 onSelect: () => setDialog({ kind: 'rename', machine: m }),
-                disabled: m.revoked,
+                disabled: m.revoked || !manages(m),
               },
               {
                 label: t('machines.connections'),
@@ -359,15 +375,42 @@ export function MachinesPage() {
                 danger: true,
                 separatorBefore: true,
                 onSelect: () => setDialog({ kind: 'revoke', machine: m }),
-                disabled: m.revoked,
+                disabled: m.revoked || !manages(m),
               },
               {
                 label: t('machines.remove'),
                 icon: 'trash',
                 danger: true,
                 onSelect: () => setDialog({ kind: 'remove', machine: m }),
+                disabled: !manages(m),
               },
             ]}
+            selectable
+            bulkActions={(selected, done) => {
+              const managed = selected.filter(manages);
+              return (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    disabled={!managed.some((m) => !m.revoked)}
+                    onClick={() => setDialog({ kind: 'bulkRevoke', machines: managed.filter((m) => !m.revoked), done })}
+                  >
+                    <Icon name="shield" size={14} />
+                    {t('machines.revoke')}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-danger"
+                    disabled={managed.length === 0}
+                    onClick={() => setDialog({ kind: 'bulkRemove', machines: managed, done })}
+                  >
+                    <Icon name="trash" size={14} />
+                    {t('machines.remove')}
+                  </button>
+                </>
+              );
+            }}
             filters={
               <>
                 <div className="field">
@@ -378,7 +421,7 @@ export function MachinesPage() {
                     type="search"
                     placeholder={t('machines.searchPlaceholder')}
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => table.setFilter('name', e.target.value)}
                   />
                 </div>
                 <div className="field">
@@ -387,7 +430,9 @@ export function MachinesPage() {
                     id="machine-state"
                     className="select"
                     value={state}
-                    onChange={(e) => setState(e.target.value as typeof state)}
+                    onChange={(e) =>
+                      table.setFilter('online', e.target.value === 'all' ? '' : String(e.target.value === 'online'))
+                    }
                   >
                     <option value="all">{t('machines.stateAll')}</option>
                     <option value="online">{t('machines.stateOnline')}</option>
@@ -398,21 +443,21 @@ export function MachinesPage() {
                   <input
                     type="checkbox"
                     checked={includeRevoked}
-                    onChange={(e) => setIncludeRevoked(e.target.checked)}
+                    onChange={(e) => table.setFilter('includeRevoked', e.target.checked ? 'true' : '')}
                   />
                   <span>{t('machines.includeRevoked')}</span>
                 </label>
               </>
             }
             paging={{
-              pageNumber,
-              pageSize,
+              pageNumber: table.pageNumber,
+              pageSize: table.pageSize,
               totalCount: data?.totalCount ?? 0,
-              onPageChange: setPageNumber,
-              onPageSizeChange: (s) => {
-                setPageSize(s);
-                setPageNumber(1);
-              },
+              onPageChange: table.setPage,
+              onPageSizeChange: table.setPageSize,
+              sortBy: table.sortBy,
+              sortDir: table.sortDir,
+              onSortChange: table.setSort,
             }}
             empty={<EmptyState icon="search" title={t('machines.noMatches')} />}
           />
@@ -459,6 +504,26 @@ export function MachinesPage() {
             await machinesApi.remove(api, dialog.machine.id);
             toast.success(t('machines.removed'));
             await load();
+          }}
+        />
+      ) : null}
+      {dialog?.kind === 'bulkRevoke' || dialog?.kind === 'bulkRemove' ? (
+        <ConfirmModal
+          title={t(dialog.kind === 'bulkRevoke' ? 'machines.bulkRevokeTitle' : 'machines.bulkRemoveTitle', {
+            count: dialog.machines.length,
+          })}
+          body={t(dialog.kind === 'bulkRevoke' ? 'machines.revokeBody' : 'machines.removeBody')}
+          confirmLabel={t(dialog.kind === 'bulkRevoke' ? 'machines.revoke' : 'machines.remove')}
+          danger
+          onClose={closeDialog}
+          onConfirm={async () => {
+            const act = dialog.kind === 'bulkRevoke' ? machinesApi.revoke : machinesApi.remove;
+            const results = await Promise.allSettled(dialog.machines.map((m) => act(api, m.id)));
+            const failed = results.filter((r) => r.status === 'rejected').length;
+            dialog.done();
+            await load();
+            if (failed) toast.error(t('table.bulkPartial', { count: failed }));
+            else toast.success(t('table.bulkDone', { count: dialog.machines.length }));
           }}
         />
       ) : null}

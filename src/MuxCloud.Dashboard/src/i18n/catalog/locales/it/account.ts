@@ -38,6 +38,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: "Inserisci la password per confermare. L'operazione è irreversibile.",
     deleteConfirm: 'Elimina il mio account',
     deleted: 'Il tuo account è stato eliminato.',
+    preferences: 'Preferenze',
+    languageHint: 'Salvata in questo browser. Finché non ne scegli una, la dashboard segue la lingua del tuo browser.',
   },
   billing: {
     title: 'Piano e fatturazione',

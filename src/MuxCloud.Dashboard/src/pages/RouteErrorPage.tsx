@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRouteError } from 'react-router';
 import { Icon } from '../components/Icon';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { isStaleBuildError } from '../lib/staleBuild';
 
 /**
@@ -13,9 +13,7 @@ export function RouteErrorPage() {
   const error = useRouteError();
   const stale = isStaleBuildError(error);
   const title = stale ? t('errorPage.updatedTitle') : t('errorPage.title');
-  useEffect(() => {
-    document.title = title + ' · Mux Cloud';
-  }, [title]);
+  useDocumentTitle(title);
   return (
     <div className="auth-page">
       <div className="auth-utility" />

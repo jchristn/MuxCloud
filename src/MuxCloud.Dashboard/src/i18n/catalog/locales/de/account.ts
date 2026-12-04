@@ -38,6 +38,9 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'Gib zur Bestätigung dein Passwort ein. Dies kann nicht rückgängig gemacht werden.',
     deleteConfirm: 'Mein Konto löschen',
     deleted: 'Dein Konto wurde gelöscht.',
+    preferences: 'Einstellungen',
+    languageHint:
+      'Wird in diesem Browser gespeichert. Bis du eine Sprache wählst, folgt das Dashboard der Sprache deines Browsers.',
   },
   billing: {
     title: 'Tarif und Abrechnung',

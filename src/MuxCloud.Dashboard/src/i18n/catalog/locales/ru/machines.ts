@@ -4,7 +4,10 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: 'Был в сети {{time}}',
-    awaitingCount: 'Ждут одобрения: {{count}}',
+    awaitingCount_one: 'Ждут одобрения: {{count, number}}',
+    awaitingCount_few: 'Ждут одобрения: {{count, number}}',
+    awaitingCount_many: 'Ждут одобрения: {{count, number}}',
+    awaitingCount_other: 'Ждут одобрения: {{count, number}}',
     title: 'Машины',
     subtitle:
       'Все компьютеры, подключённые к этому аккаунту, с текущим состоянием. Откройте любой, чтобы работать с его панелью mux.',
@@ -69,6 +72,14 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: 'Трафик вход / выход',
     connStillOpen: 'Всё ещё подключена',
     connEmpty: 'Подключений не зафиксировано.',
+    bulkRevokeTitle_one: 'Отозвать {{count, number}} машину?',
+    bulkRevokeTitle_few: 'Отозвать {{count, number}} машины?',
+    bulkRevokeTitle_many: 'Отозвать {{count, number}} машин?',
+    bulkRevokeTitle_other: 'Отозвать {{count, number}} машины?',
+    bulkRemoveTitle_one: 'Удалить {{count, number}} машину?',
+    bulkRemoveTitle_few: 'Удалить {{count, number}} машины?',
+    bulkRemoveTitle_many: 'Удалить {{count, number}} машин?',
+    bulkRemoveTitle_other: 'Удалить {{count, number}} машины?',
   },
   addMachine: {
     title: 'Подключение машины',
@@ -129,7 +140,10 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'Метки',
     untitled: 'Диалог без названия',
     open: 'Открыть на машине',
-    loadingMachines: 'Загрузка диалогов с машин ({{count}})...',
+    loadingMachines_one: 'Загрузка диалогов с {{count, number}} машины...',
+    loadingMachines_few: 'Загрузка диалогов с {{count, number}} машин...',
+    loadingMachines_many: 'Загрузка диалогов с {{count, number}} машин...',
+    loadingMachines_other: 'Загрузка диалогов с {{count, number}} машины...',
     machineFailed: 'Не удалось загрузить диалоги с {{name}}.',
     offlineSkipped: 'Машины не в сети не учтены: {{names}}.',
     emptyTitle: 'Диалогов пока нет',

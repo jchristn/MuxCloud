@@ -38,6 +38,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'Escribe tu contraseña para confirmar. No se puede deshacer.',
     deleteConfirm: 'Eliminar mi cuenta',
     deleted: 'Tu cuenta se eliminó.',
+    preferences: 'Preferencias',
+    languageHint: 'Se guarda en este navegador. El panel usa el idioma de tu navegador hasta que elijas uno.',
   },
   billing: {
     title: 'Plan y facturación',

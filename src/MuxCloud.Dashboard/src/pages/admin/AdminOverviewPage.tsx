@@ -26,6 +26,8 @@ export function AdminOverviewPage() {
   const [params, setParams] = useState(() => rangeToParams('day'));
   const [summary, setSummary] = useState<RequestHistorySummary | null>(null);
   const [failures, setFailures] = useState<RequestHistoryEntry[] | null>(null);
+  const [summaryError, setSummaryError] = useState<unknown>(null);
+  const [failuresError, setFailuresError] = useState<unknown>(null);
   const [loadedAt, setLoadedAt] = useState<Date | null>(null);
 
   const loadStats = useCallback(async () => {
@@ -40,19 +42,24 @@ export function AdminOverviewPage() {
   const loadSummary = useCallback(async (id: RangeId) => {
     const p = rangeToParams(id);
     setParams(p);
+    setSummaryError(null);
     try {
       setSummary(await requestHistoryApi.summary(api, p.fromUtc, p.toUtc, p.bucketMinutes));
-    } catch {
+    } catch (e) {
       setSummary(null);
+      setSummaryError(e);
     }
   }, []);
 
   const loadFailures = useCallback(async () => {
+    setFailuresError(null);
     try {
-      const page = await requestHistoryApi.list(api, { pageSize: 100 });
-      setFailures(page.items.filter((r) => r.statusCode >= 400).slice(0, 6));
-    } catch {
+      // The server filters failures (status 400 and above), so the panel never misses one beyond the first page.
+      const page = await requestHistoryApi.list(api, { pageSize: 6, failed: true });
+      setFailures(page.items);
+    } catch (e) {
       setFailures(null);
+      setFailuresError(e);
     }
   }, []);
 
@@ -84,7 +91,9 @@ export function AdminOverviewPage() {
           </>
         }
       />
-      {statsError ? <ErrorBanner error={statsError} onRetry={loadStats} /> : null}
+      {statsError ? (
+        <ErrorBanner error={statsError} title={t('admin.statsFailed')} onRetry={() => void loadStats()} />
+      ) : null}
       <div className="kpis">
         <Kpi label={t('admin.kpiUsers')} value={n(stats?.users)} to="/admin/users" />
         <Kpi label={t('admin.kpiMachines')} value={n(stats?.machines)} to="/admin/machines" />
@@ -101,13 +110,22 @@ export function AdminOverviewPage() {
           }}
           onRefresh={() => void loadSummary(rangeId)}
         />
+        {summaryError ? (
+          <div className="panel-error">
+            <ErrorBanner
+              error={summaryError}
+              title={t('admin.chartFailed')}
+              onRetry={() => void loadSummary(rangeId)}
+            />
+          </div>
+        ) : null}
         <ActivityChart
           summary={summary}
           params={params}
           rangeId={rangeId}
           onBucketClick={(b) =>
             navigate(
-              '/admin/requests?fromUtc=' +
+              '/requests?fromUtc=' +
                 encodeURIComponent(b.bucketStartUtc) +
                 '&toUtc=' +
                 encodeURIComponent(b.bucketEndUtc),
@@ -118,10 +136,18 @@ export function AdminOverviewPage() {
       <section className="section">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <h2 className="section-title">{t('admin.recentFailures')}</h2>
-          <Link to="/admin/requests">{t('admin.viewAll')}</Link>
+          <Link to="/requests">{t('admin.viewAll')}</Link>
         </div>
         <div className="table-frame">
-          {failures && failures.length ? (
+          {failuresError ? (
+            <div className="panel-error">
+              <ErrorBanner
+                error={failuresError}
+                title={t('admin.failuresFailed')}
+                onRetry={() => void loadFailures()}
+              />
+            </div>
+          ) : failures && failures.length ? (
             <div className="table-scroll">
               <table className="data">
                 <tbody>
@@ -131,7 +157,7 @@ export function AdminOverviewPage() {
                       className="clickable"
                       onClick={() =>
                         navigate(
-                          '/admin/requests?fromUtc=' +
+                          '/requests?fromUtc=' +
                             encodeURIComponent(r.createdUtc) +
                             '&toUtc=' +
                             encodeURIComponent(new Date(new Date(r.createdUtc).getTime() + 1000).toISOString()),

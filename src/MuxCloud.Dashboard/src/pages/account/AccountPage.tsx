@@ -13,7 +13,9 @@ import { PasswordInput } from '../../components/PasswordInput';
 import { useAuth } from '../../context/AuthContext';
 import { usePageTitle } from '../../context/PageTitleContext';
 import { useToast } from '../../context/ToastContext';
-import { useLocale } from '../../i18n/runtime';
+import { FormField } from '../../components/FormField';
+import { LOCALES } from '../../i18n/catalog';
+import { setLocale, showPseudoLocales, useLocale } from '../../i18n/runtime';
 import { formatDate, formatDateTime, formatRelativeTime } from '../../lib/format';
 import type { AuthSession, Page } from '../../types';
 
@@ -45,7 +47,7 @@ function ProfileSection() {
   return (
     <section className="section panel">
       <h2 className="section-title">{t('account.profile')}</h2>
-      {error ? <ErrorBanner error={error} /> : null}
+      {error ? <ErrorBanner error={error} onDismiss={() => setError(null)} /> : null}
       <form className="form-stack" onSubmit={submit}>
         <dl className="kv">
           <dt>{t('account.emailFixed')}</dt>
@@ -126,7 +128,7 @@ function PasswordSection() {
   return (
     <section className="section panel">
       <h2 className="section-title">{t('account.password')}</h2>
-      {error ? <ErrorBanner error={error} /> : null}
+      {error ? <ErrorBanner error={error} onDismiss={() => setError(null)} /> : null}
       <form className="form-stack" onSubmit={submit}>
         <div className="form-grid">
           <div className="field">
@@ -311,6 +313,32 @@ function SessionsSection() {
   );
 }
 
+/** Language for this browser (stored locally), the same list as the header's picker. */
+function PreferencesSection() {
+  const { t } = useTranslation();
+  const locale = useLocale();
+  return (
+    <section className="section panel">
+      <h2 className="section-title">{t('account.preferences')}</h2>
+      <FormField id="account-language" label={t('shell.language')} hint={t('account.languageHint')}>
+        <select
+          id="account-language"
+          className="select"
+          value={locale}
+          onChange={(e) => void setLocale(e.target.value)}
+          aria-describedby="account-language-msg"
+        >
+          {LOCALES.filter((l) => !l.pseudo || showPseudoLocales()).map((l) => (
+            <option key={l.code} value={l.code} lang={l.code}>
+              {l.nativeName}
+            </option>
+          ))}
+        </select>
+      </FormField>
+    </section>
+  );
+}
+
 function DeleteSection() {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -367,6 +395,7 @@ export function AccountPage() {
     <div className="page">
       <PageHeader title={t('account.title')} subtitle={t('account.subtitle')} />
       <ProfileSection />
+      <PreferencesSection />
       <PasswordSection />
       <SessionsSection />
       <DeleteSection />

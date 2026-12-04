@@ -39,6 +39,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: '確認のためパスワードを入力してください。元に戻せません。',
     deleteConfirm: 'アカウントを削除する',
     deleted: 'アカウントを削除しました。',
+    preferences: '表示設定',
+    languageHint: 'このブラウザーに保存されます。言語を選ぶまでは、ダッシュボードはブラウザーの言語に従います。',
   },
   billing: {
     title: 'プランと請求',

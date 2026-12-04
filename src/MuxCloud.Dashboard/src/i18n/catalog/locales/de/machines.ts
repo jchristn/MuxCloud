@@ -4,7 +4,8 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: 'Zuletzt {{time}}',
-    awaitingCount: '{{count}} warten auf Freigabe',
+    awaitingCount_one: '{{count, number}} wartet auf Freigabe',
+    awaitingCount_other: '{{count, number}} warten auf Freigabe',
     title: 'Rechner',
     subtitle:
       'Alle Computer, die mit diesem Konto verbunden sind, mit Live-Status. Öffne einen, um sein mux-Dashboard zu nutzen.',
@@ -71,6 +72,10 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: 'Daten ein / aus',
     connStillOpen: 'Noch verbunden',
     connEmpty: 'Keine Verbindungen aufgezeichnet.',
+    bulkRevokeTitle_one: '{{count, number}} Rechner widerrufen?',
+    bulkRevokeTitle_other: '{{count, number}} Rechner widerrufen?',
+    bulkRemoveTitle_one: '{{count, number}} Rechner entfernen?',
+    bulkRemoveTitle_other: '{{count, number}} Rechner entfernen?',
   },
   addMachine: {
     title: 'Rechner verbinden',
@@ -131,7 +136,8 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'Labels',
     untitled: 'Unterhaltung ohne Titel',
     open: 'Auf dem Rechner öffnen',
-    loadingMachines: 'Unterhaltungen von {{count}} Rechnern werden geladen...',
+    loadingMachines_one: 'Unterhaltungen von {{count, number}} Rechner werden geladen...',
+    loadingMachines_other: 'Unterhaltungen von {{count, number}} Rechnern werden geladen...',
     machineFailed: 'Unterhaltungen von {{name}} konnten nicht geladen werden.',
     offlineSkipped: 'Rechner, die offline sind, fehlen: {{names}}.',
     emptyTitle: 'Noch keine Unterhaltungen',

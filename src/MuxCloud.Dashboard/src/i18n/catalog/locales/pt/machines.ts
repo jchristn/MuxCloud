@@ -4,7 +4,9 @@ import type { MachinesArea } from '../../en/machines';
 export const machines: Translated<MachinesArea> = {
   machines: {
     lastSeenAgo: 'Visto {{time}}',
-    awaitingCount: '{{count}} aguardando aprovação',
+    awaitingCount_one: '{{count, number}} aguardando aprovação',
+    awaitingCount_many: '{{count, number}} aguardando aprovação',
+    awaitingCount_other: '{{count, number}} aguardando aprovação',
     title: 'Máquinas',
     subtitle:
       'Todos os computadores conectados a esta conta, com status ao vivo. Abra um para usar o painel do mux dele.',
@@ -70,6 +72,12 @@ export const machines: Translated<MachinesArea> = {
     connColTraffic: 'Tráfego entrada / saída',
     connStillOpen: 'Ainda conectada',
     connEmpty: 'Nenhuma conexão registrada.',
+    bulkRevokeTitle_one: 'Revogar {{count, number}} máquina?',
+    bulkRevokeTitle_many: 'Revogar {{count, number}} máquinas?',
+    bulkRevokeTitle_other: 'Revogar {{count, number}} máquinas?',
+    bulkRemoveTitle_one: 'Remover {{count, number}} máquina?',
+    bulkRemoveTitle_many: 'Remover {{count, number}} máquinas?',
+    bulkRemoveTitle_other: 'Remover {{count, number}} máquinas?',
   },
   addMachine: {
     title: 'Conectar uma máquina',
@@ -129,7 +137,9 @@ export const machines: Translated<MachinesArea> = {
     colLabels: 'Rótulos',
     untitled: 'Conversa sem título',
     open: 'Abrir na máquina',
-    loadingMachines: 'Carregando conversas de {{count}} máquinas...',
+    loadingMachines_one: 'Carregando conversas de {{count, number}} máquina...',
+    loadingMachines_many: 'Carregando conversas de {{count, number}} máquinas...',
+    loadingMachines_other: 'Carregando conversas de {{count, number}} máquinas...',
     machineFailed: 'Não foi possível carregar as conversas de {{name}}.',
     offlineSkipped: 'Máquinas offline não estão incluídas: {{names}}.',
     emptyTitle: 'Nenhuma conversa ainda',

@@ -38,6 +38,8 @@ export const account: Translated<AccountArea> = {
     deleteBody: 'Введите пароль для подтверждения. Это действие нельзя отменить.',
     deleteConfirm: 'Удалить мой аккаунт',
     deleted: 'Ваш аккаунт удалён.',
+    preferences: 'Предпочтения',
+    languageHint: 'Сохраняется в этом браузере. Пока вы не выберете язык, панель использует язык браузера.',
   },
   billing: {
     title: 'Тариф и оплата',

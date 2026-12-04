@@ -5,6 +5,17 @@ import { machines } from './machines';
 import { account } from './account';
 import { admin } from './admin';
 import { settings } from './settings';
+import { tenancy } from './tenancy';
+import { security } from './security';
 
 /** zh catalog, merged from its area files. */
-export const zh: LocaleCatalog = { ...core, ...auth, ...machines, ...account, ...admin, ...settings };
+export const zh: LocaleCatalog = {
+  ...core,
+  ...auth,
+  ...machines,
+  ...account,
+  ...admin,
+  ...settings,
+  ...tenancy,
+  ...security,
+};

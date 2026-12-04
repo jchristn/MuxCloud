@@ -41,9 +41,11 @@ function flatten(tree, prefix = '', out = new Map()) {
   return out;
 }
 
-const tokens = (value) =>
-  [...value.matchAll(/\{\{\s*(\w+)\s*\}\}|<\/?(\w+)>/g)]
-    .map((m) => m[1] ?? '<' + m[2] + '>')
+// Placeholders ({{name}} or {{name, format}}) and tags; `skip` leaves one placeholder name out (plural count).
+const tokens = (value, skip = '') =>
+  [...value.matchAll(/\{\{\s*(\w+)\s*(?:,\s*(\w+)\s*)?\}\}|<\/?(\w+)>/g)]
+    .filter((m) => !skip || m[1] !== skip)
+    .map((m) => (m[1] ? m[1] + (m[2] ? ':' + m[2] : '') : '<' + m[3] + '>'))
     .sort()
     .join(',');
 
@@ -105,7 +107,7 @@ for (const code of localeDirs) {
       const value = forms.get(category);
       if (value === undefined) problems.push(`${code}: missing ${base}_${category}`);
       else if (!value.trim()) problems.push(`${code}: empty ${base}_${category}`);
-      else if (tokens(value).replace('count', '') !== tokens(englishForms.get('other')).replace('count', ''))
+      else if (tokens(value, 'count') !== tokens(englishForms.get('other'), 'count'))
         problems.push(`${code}: ${base}_${category} placeholders differ from English`);
     }
     for (const category of forms.keys())

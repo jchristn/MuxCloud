@@ -24,8 +24,7 @@ export default function AllConversations() {
     () =>
       mapWithConcurrency(online, 4, async (machine): Promise<MachineLoadResult> => {
         try {
-          const r = await relayApi.sessions(auth.client, machine.id);
-          return { machine, sessions: r.Items ?? [], errorCode: null };
+          return { machine, sessions: await relayApi.allSessions(auth.client, machine.id), errorCode: null };
         } catch (e) {
           return { machine, sessions: null, errorCode: (e as { code?: string }).code ?? 'generic' };
         }
@@ -55,9 +54,9 @@ export default function AllConversations() {
         {rows.map((row) => (
           <ListRow
             key={row.key}
-            title={row.session.Title || t('conversations.untitled')}
-            subtitle={[row.machineName, row.session.Model, row.session.UpdatedUtc ? formatRelativeTime(i18n.language, row.session.UpdatedUtc) : ''].filter(Boolean).join(' · ')}
-            onPress={() => router.push({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId: row.machineId, sessionId: row.session.Id } })}
+            title={row.session.title || t('conversations.untitled')}
+            subtitle={[row.machineName, row.session.model, row.session.updatedUtc ? formatRelativeTime(i18n.language, row.session.updatedUtc) : ''].filter(Boolean).join(' · ')}
+            onPress={() => router.push({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId: row.machineId, sessionId: row.session.id } })}
           />
         ))}
       </View>

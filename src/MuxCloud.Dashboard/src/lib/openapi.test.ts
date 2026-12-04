@@ -41,3 +41,60 @@ describe('openapi helpers', () => {
     );
   });
 });
+
+describe('schema-driven explorer', () => {
+  const spec = {
+    paths: {
+      '/v3.0/api/machines': {
+        get: {
+          operationId: 'MachineList',
+          parameters: [
+            { name: 'sortBy', in: 'query', schema: { type: 'string', enum: ['online', 'name'] } },
+            { name: 'fromUtc', in: 'query', schema: { type: 'string', format: 'date-time' } },
+          ],
+          responses: {
+            '200': { content: { 'application/json': { schema: { $ref: '#/components/schemas/MachineDtoPage' } } } },
+          },
+        },
+      },
+      '/v3.0/api/auth/login': {
+        post: {
+          requestBody: { content: { 'application/json': { schema: { $ref: '#/components/schemas/LoginRequest' } } } },
+        },
+      },
+    },
+    components: {
+      schemas: {
+        LoginRequest: {
+          type: 'object',
+          properties: {
+            email: { type: 'string' },
+            password: { type: 'string' },
+            client: { type: 'string', enum: ['web', 'mobile'] },
+            tenantId: { type: 'string', nullable: true },
+            remember: { type: 'boolean' },
+          },
+        },
+      },
+    },
+  };
+
+  it('parameters carry their allowed values and format', () => {
+    const list = flattenOpenApi(spec).find((o) => o.key === 'GET /v3.0/api/machines');
+    expect(list?.parameters[0]).toMatchObject({ name: 'sortBy', values: ['online', 'name'] });
+    expect(list?.parameters[1].format).toBe('date-time');
+    expect(list?.responseSchema).toBe('MachineDtoPage');
+  });
+
+  it('bodies start from a template built from the request schema', () => {
+    const login = flattenOpenApi(spec).find((o) => o.key === 'POST /v3.0/api/auth/login');
+    expect(login?.bodySchema).toBe('LoginRequest');
+    expect(JSON.parse(login?.bodyExample ?? '')).toEqual({
+      email: '',
+      password: '',
+      client: 'web',
+      tenantId: null,
+      remember: false,
+    });
+  });
+});

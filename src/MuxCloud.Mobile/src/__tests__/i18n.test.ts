@@ -46,7 +46,8 @@ describe('mobile i18n catalog', () => {
 
   it('defines every literal key the app uses, in the mobile or the shared catalog', () => {
     const mobile = new Set(enKeys.map((k) => 'mobile.' + k));
-    const shared = new Set(flattenKeys(sharedEn));
+    // A plural key (`name_one`, `name_other`, ...) is used by its base name.
+    const shared = new Set(flattenKeys(sharedEn).map((k) => k.replace(/_(zero|one|two|few|many|other)$/, '')));
     const missing = usedKeys().filter((k) => !mobile.has(k) && !shared.has(k));
     expect(missing).toEqual([]);
   });

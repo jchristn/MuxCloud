@@ -16,15 +16,15 @@ const machine = (id: string): Machine => ({
 describe('conversation fan-out', () => {
   it('merges and sorts newest first, then filters', () => {
     const rows = mergeConversations([
-      { machine: machine('a'), sessions: [{ Id: '1', Title: 'Refactor', UpdatedUtc: '2026-01-01' }], errorCode: null },
+      { machine: machine('a'), sessions: [{ id: '1', title: 'Refactor', updatedUtc: '2026-01-01' }], errorCode: null },
       {
         machine: machine('b'),
-        sessions: [{ Id: '2', Title: 'Tests', UpdatedUtc: '2026-02-01', Labels: ['ci'] }],
+        sessions: [{ id: '2', title: 'Tests', updatedUtc: '2026-02-01', labels: ['ci'] }],
         errorCode: null,
       },
       { machine: machine('c'), sessions: null, errorCode: 'MachineOffline' },
     ]);
-    expect(rows.map((r) => r.session.Id)).toEqual(['2', '1']);
+    expect(rows.map((r) => r.session.id)).toEqual(['2', '1']);
     expect(filterConversations(rows, 'a', '')).toHaveLength(1);
     expect(filterConversations(rows, '', 'ci')).toHaveLength(1);
   });
