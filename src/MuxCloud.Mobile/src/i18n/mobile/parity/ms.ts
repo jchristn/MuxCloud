@@ -277,11 +277,15 @@ export const msParity: ParityCatalog = {
   },
   approvals: {
     question: 'Perlukan jawapan',
+    confirm: 'Ya atau tidak',
   },
   ask: {
     title: 'mux ada soalan',
     pickOne: 'Pilih satu.',
     pickSeveral: 'Pilih satu atau lebih.',
+    yes: 'Ya',
+    no: 'Tidak',
+    confirmHint: 'Jawab ya atau tidak.',
     other: 'Jawapan lain',
     otherHint: 'Pilihan. Tulis jawapan anda sendiri, atau tambah pada pilihan anda.',
     submit: 'Hantar jawapan',

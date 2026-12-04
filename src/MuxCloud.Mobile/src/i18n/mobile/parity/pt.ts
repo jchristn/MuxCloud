@@ -277,11 +277,15 @@ export const ptParity: ParityCatalog = {
   },
   approvals: {
     question: 'Precisa de resposta',
+    confirm: 'Sim ou não',
   },
   ask: {
     title: 'O mux tem uma pergunta',
     pickOne: 'Escolha uma.',
     pickSeveral: 'Escolha uma ou mais.',
+    yes: 'Sim',
+    no: 'Não',
+    confirmHint: 'Responda sim ou não.',
     other: 'Outra resposta',
     otherHint: 'Opcional. Escreva sua própria resposta ou complemente a escolha.',
     submit: 'Enviar resposta',

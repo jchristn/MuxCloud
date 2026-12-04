@@ -277,11 +277,15 @@ export const hiParity: ParityCatalog = {
   },
   approvals: {
     question: 'जवाब चाहिए',
+    confirm: 'हाँ या नहीं',
   },
   ask: {
     title: 'mux का एक सवाल है',
     pickOne: 'कोई एक चुनें।',
     pickSeveral: 'एक या ज़्यादा चुनें।',
+    yes: 'हाँ',
+    no: 'नहीं',
+    confirmHint: 'हाँ या नहीं में जवाब दें।',
     other: 'दूसरा जवाब',
     otherHint: 'वैकल्पिक। अपना जवाब लिखें या अपनी पसंद में जोड़ें।',
     submit: 'जवाब भेजें',

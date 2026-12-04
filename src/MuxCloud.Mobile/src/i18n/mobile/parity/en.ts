@@ -280,11 +280,15 @@ export const enParity = {
   },
   approvals: {
     question: 'Needs an answer',
+    confirm: 'Yes or no',
   },
   ask: {
     title: 'mux has a question',
     pickOne: 'Pick one.',
     pickSeveral: 'Pick one or more.',
+    yes: 'Yes',
+    no: 'No',
+    confirmHint: 'Answer yes or no.',
     other: 'Other answer',
     otherHint: 'Optional. Write your own answer, or add to your choice.',
     submit: 'Send answer',

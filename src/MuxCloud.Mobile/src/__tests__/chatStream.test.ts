@@ -67,10 +67,17 @@ describe('chat stream events (mux 3.0)', () => {
         runId: 'run_1',
         questionId: 'q_1',
         question: 'Which?',
+        kind: 'choice',
         options: [{ label: 'A', description: 'first' }],
         multiSelect: true,
         timeoutSeconds: 60,
       },
+    });
+    expect(
+      toChatEvent(sse('ask_user', { ...run, questionId: 'q_2', question: 'Delete?', kind: 'confirm', options: [{ label: 'Yes' }, { label: 'No' }] })),
+    ).toMatchObject({
+      type: 'ask_user',
+      question: { kind: 'confirm', options: [{ label: 'Yes' }, { label: 'No' }], multiSelect: false },
     });
     expect(toChatEvent(sse('ask_user', { question: 'no ids' }))).toBeNull();
   });

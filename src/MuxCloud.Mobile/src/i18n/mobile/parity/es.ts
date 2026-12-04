@@ -277,11 +277,15 @@ export const esParity: ParityCatalog = {
   },
   approvals: {
     question: 'Necesita una respuesta',
+    confirm: 'Sí o no',
   },
   ask: {
     title: 'mux tiene una pregunta',
     pickOne: 'Elige una.',
     pickSeveral: 'Elige una o más.',
+    yes: 'Sí',
+    no: 'No',
+    confirmHint: 'Responde sí o no.',
     other: 'Otra respuesta',
     otherHint: 'Opcional. Escribe tu propia respuesta o añádela a tu elección.',
     submit: 'Enviar respuesta',

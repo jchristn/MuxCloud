@@ -277,11 +277,15 @@ export const ruParity: ParityCatalog = {
   },
   approvals: {
     question: 'Нужен ответ',
+    confirm: 'Да или нет',
   },
   ask: {
     title: 'У mux есть вопрос',
     pickOne: 'Выберите один вариант.',
     pickSeveral: 'Выберите один или несколько.',
+    yes: 'Да',
+    no: 'Нет',
+    confirmHint: 'Ответьте «да» или «нет».',
     other: 'Другой ответ',
     otherHint: 'Необязательно. Напишите свой ответ или дополните выбор.',
     submit: 'Отправить ответ',

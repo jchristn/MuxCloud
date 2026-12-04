@@ -168,6 +168,23 @@ export interface MuxRunSummary {
   pendingApprovalCount?: number;
   /** ask_user questions waiting for an answer; the run reads `awaiting_approval` while any is pending. */
   pendingQuestionCount?: number;
+  /** The waiting ask_user questions with their kind (mux 3.0); absent from older machines. */
+  pendingQuestions?: MuxPendingQuestion[];
+}
+
+/**
+ * An ask_user question's kind: `choice` picks from 2 to 4 options; `confirm` is a yes/no question whose options are the
+ * wire labels `Yes` and `No` (never localized; the app shows localized text). A missing kind means `choice`.
+ */
+export type MuxQuestionKind = 'choice' | 'confirm';
+
+/** A pending ask_user question as the run list reports it. */
+export interface MuxPendingQuestion {
+  questionId: string;
+  question: string;
+  kind?: MuxQuestionKind;
+  options?: { label: string; description?: string }[];
+  multiSelect?: boolean;
 }
 
 export interface MuxRunCancelReply {
@@ -509,6 +526,8 @@ export interface MuxQuestion {
   questionId: string;
   sessionId?: string;
   question: string;
+  /** `confirm` for a yes/no question (answered with the labels `Yes` or `No`); `choice` otherwise. */
+  kind: MuxQuestionKind;
   options: { label: string; description?: string }[];
   multiSelect: boolean;
   allowOther: boolean;
