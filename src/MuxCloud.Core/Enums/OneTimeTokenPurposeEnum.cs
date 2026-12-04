@@ -13,6 +13,16 @@ namespace MuxCloud.Core.Enums
         /// <summary>
         /// Reset a password.
         /// </summary>
-        PasswordReset = 1
+        PasswordReset = 1,
+
+        /// <summary>
+        /// Pick a tenant after signing in with several (POST /v3.0/api/auth/tenant).
+        /// </summary>
+        TenantSelection = 2,
+
+        /// <summary>
+        /// Finish signing in with an MFA code (POST /v3.0/api/auth/login/mfa).
+        /// </summary>
+        MfaChallenge = 3
     }
 }

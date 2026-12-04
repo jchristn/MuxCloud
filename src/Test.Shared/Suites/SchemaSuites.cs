@@ -88,6 +88,11 @@ namespace Test.Shared.Suites
                         TestAssert.True(item.Active && Near(item.LastUpdateUtc, _Created), "override updated when created");
                         AuditRecord record = (await db.Audit.EnumerateAsync(new AuditFilter { EventType = "legacy" }, new ListQuery(), token).ConfigureAwait(false)).Items.Single();
                         TestAssert.True(record.StatusCode == 0 && record.Method.Length == 0 && record.CorrelationId.Length == 0, "audit rows gain empty columns");
+                        TenantMembership? owner = await db.Memberships.ReadAsync("ten_legacy", "usr_legacy", token).ConfigureAwait(false);
+                        TestAssert.True(owner != null && owner.Role == "owner" && owner.Active && owner.Id == "tmb_legacy", "each user owns their personal tenant");
+                        TestAssert.True((await db.Tenants.ReadAsync("ten_legacy", token).ConfigureAwait(false))!.IsPersonal, "a user's tenant becomes personal");
+                        TestAssert.Equal("usr_legacy", machine!.EnrolledByUserId, "machines record who enrolled them");
+                        TestAssert.True(!(await db.Users.ReadAsync("usr_legacy", token).ConfigureAwait(false))!.MfaEnabled, "users start without MFA");
                     }
 
                     TestDatabase.ReleasePools();
@@ -185,6 +190,10 @@ namespace Test.Shared.Suites
 
         private static async Task SeedVersion2RowsAsync(DatabaseExecutor db, CancellationToken token)
         {
+            await InsertAsync(db, "tenants", new Dictionary<string, object?>
+            {
+                ["id"] = "ten_legacy", ["account_id"] = "acct_legacy", ["name"] = "Legacy", ["active"] = true, ["is_protected"] = false, ["created_utc"] = _Created, ["last_update_utc"] = _Created
+            }, token).ConfigureAwait(false);
             await InsertAsync(db, "users", new Dictionary<string, object?>
             {
                 ["id"] = "usr_legacy", ["tenant_id"] = "ten_legacy", ["account_id"] = "acct_legacy", ["email"] = "old@example.com", ["email_normalized"] = "old@example.com",

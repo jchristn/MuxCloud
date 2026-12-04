@@ -256,7 +256,8 @@ namespace MuxCloud.Core.Database.Sqlite.Queries
                     "CREATE INDEX IF NOT EXISTS ix_devices_user ON devices (tenant_id, user_id)",
                     "CREATE INDEX IF NOT EXISTS ix_devices_token ON devices (expo_push_token)"
                 }),
-                new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3()))
+                new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3())),
+                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(SqliteMigration4Queries.Statements()))
             };
         }
 
