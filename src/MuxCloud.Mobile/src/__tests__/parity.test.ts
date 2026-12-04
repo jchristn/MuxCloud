@@ -8,11 +8,23 @@ interface Feature {
   status: 'implemented' | 'planned' | 'not-applicable';
   screen?: string;
   reason?: string;
+  api?: string[];
 }
 
 const root = path.join(__dirname, '..', '..');
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'parity.json'), 'utf8')) as { views: string[]; features: Feature[] };
-const template = path.join(process.env.MUX_REPO ?? path.resolve(root, '..', '..', '..', 'Mux'), 'src', 'Mux.Server', 'DashboardTemplate.cs');
+const pagesDir = path.join(process.env.MUX_REPO ?? path.resolve(root, '..', '..', '..', 'Mux'), 'dashboard', 'src', 'pages');
+const operations = new Set(
+  (JSON.parse(fs.readFileSync(path.join(root, '..', 'vendor', 'mux-sdk', 'src', 'rest', 'generated', 'operations.json'), 'utf8')) as { operationId: string }[]).map((o) => o.operationId),
+);
+
+/** The React dashboard's views: one per route path in pages/index.tsx and pages/<area>/routes.tsx ("/" is home). */
+function dashboardViews(): string[] {
+  const files = [path.join(pagesDir, 'index.tsx'), ...fs.readdirSync(pagesDir).map((d) => path.join(pagesDir, d, 'routes.tsx'))].filter((f) => fs.existsSync(f));
+  const views = new Set<string>();
+  for (const file of files) for (const m of fs.readFileSync(file, 'utf8').matchAll(/path:\s*'(\/[a-z0-9-]*)'/g)) views.add(m[1] === '/' ? 'home' : m[1].slice(1));
+  return [...views].sort();
+}
 
 describe('parity with the mux local dashboard', () => {
   it('has unique feature ids and only known statuses', () => {
@@ -34,9 +46,16 @@ describe('parity with the mux local dashboard', () => {
     expect(manifest.features.filter((f) => f.status === 'not-applicable' && !(f.reason && f.reason.length > 20)).map((f) => f.id)).toEqual([]);
   });
 
-  (fs.existsSync(template) ? it : it.skip)('covers every view of the live mux dashboard (needs the mux repository beside MuxCloud, or MUX_REPO)', () => {
-    const views = [...new Set([...fs.readFileSync(template, 'utf8').matchAll(/data-view="([a-z0-9-]+)"/g)].map((m) => m[1]))];
+  it('names only @mux/sdk operations or WS frames in api', () => {
+    const unknown = manifest.features.flatMap((f) => (f.api ?? []).filter((a) => !a.startsWith('WS ') && !operations.has(a)).map((a) => f.id + ': ' + a));
+    expect(unknown).toEqual([]);
+  });
+
+  (fs.existsSync(pagesDir) ? it : it.skip)('covers every view of the live mux dashboard (needs the mux repository beside MuxCloud, or MUX_REPO)', () => {
+    const views = dashboardViews();
+    expect(views.length).toBeGreaterThan(10);
     const covered = new Set(manifest.features.map((f) => f.view));
     expect(views.filter((v) => !covered.has(v))).toEqual([]);
+    expect(manifest.views).toEqual(views);
   });
 });
