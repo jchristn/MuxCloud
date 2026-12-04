@@ -296,7 +296,7 @@ Pass 1 splits the files the later phases must change, so new code lands in small
 | Task | File (lines) | Split |
 | --- | --- | --- |
 | P2.1 | `Mux.Core/Settings/SettingsLoader.cs` (1,939) | Thin static facade over instance stores, each with async variants: `ConfigDirectory`, `AtomicFile` (also makes `settings.json` writes atomic), `ConfigSeeder`, `EndpointStore`, `EndpointsFile`, `EndpointResolver`, `SettingsStore`, `SettingsNormalizer`, `SettingsEnvironmentOverrides`, `PromptStore`, `McpServerStore`, `KeybindingStore`, `SubagentStore`, `PricingStore`, `SkillIndexStore`, `EnvironmentReferenceExpander`. The seven nested wrapper types get their own files. |
-| P2.2 | `Mux.Cli/App/MuxTuiApp.cs` (7,726) | Collaborators behind a narrow `ITuiShell` interface (notices, modals, sidebar and footer refresh, the sync context): `TuiEndpointController`, `TuiFirstRunWizard`, `TuiThemeController`, `TuiSessionController`, `TuiTurnRunner`, `TuiComposerController`, `TuiMemoryCommands`, `TuiMcpController`, `TuiSkillsController`, `TuiLoopsController`, `TuiProcessesController`, `TuiCloudCommands`, `TuiUsageView`, `TuiCommandCatalogBuilder`. `MuxTuiApp` keeps construction, layout, the render loop, and the shell. |
+| P2.2 | `Mux.Cli/App/MuxTuiApp.cs` (7,726) | Collaborators behind a narrow `ITuiShell` interface (notices, modals, sidebar and footer refresh, the sync context): `TuiEndpointController`, `TuiModelSettingsController`, `TuiFirstRunWizard`, `TuiThemeController`, `TuiSessionController`, `TuiSessionMetadataCommands`, `TuiSessionBrowser`, `TuiTurnRunner`, `TuiThinkingIndicator`, `TuiComposerController`, `TuiCompletionController`, `TuiMemoryCommands`, `TuiPluginHooks`, `TuiMcpController`, `TuiSkillsController`, `TuiSkillPacksController`, `TuiLoopsController`, `TuiProcessesController`, `TuiCloudCommands`, `TuiUsageView`, `TuiCommandCatalogBuilder`, with shared state in `TuiContext`, cross-calls through `TuiControllers`, and layout constants in `TuiLayoutMetrics`. `MuxTuiApp` keeps construction, layout, the render loop, and the shell. |
 | P2.3 | `Mux.Desktop/Shell/MainWindow.cs` (4,738) | `MainWindowLayoutBuilder`, `ConversationTabsController`, `ModelPickerController`, `DesktopSlashCommandRouter`, `TranscriptRenderer`, `ThreadPersistenceController`, `ThemeLocaleController`, `NativeMenuBuilder`, `OverviewPanel`, `WindowLauncher`, plus `ComposerController` and `TurnController` (needed to bring `MainWindow` under 800 lines) |
 | P2.4 | `Mux.Server/Documentation/ApiDoc.cs` (2,347) | `ApiDocTags`, `ApiDocConfiguration`, `OpenApiBuilders`, and one route class plus one schema registrar per tag, with `ApiDoc` kept as a one-method `Configure` facade. Phase 3 rewrites the content for `/v3.0`, so this split is the frame it lands in. |
 | P2.5 | DTO files with many types: `Models/ConfigDtos.cs` (15 types), `ChatDtos.cs` (14), `ServerDtos.cs` (12), `RunDtos.cs`, `SettingsDto.cs`, `UsageDtos.cs`, extra types in `Routes/EndpointRoutes.cs` and `Cli/Commands/EndpointCommand.cs` (7) | One type per file, into `Requests/` and `Responses/` folders ready for P3.1 |
@@ -345,11 +345,16 @@ Phase 2 notes (as built, 2026-12-03):
 - REST mutations record origin `rest` for every caller until P3 adds a relay marker to the request.
 - P2.10 keeps the two existing suites (`HttpApi`, `TunnelRelay`) in their own files rather than splitting further, so case ids and result history are unchanged.
 - P2.7 removed the em-dashes and `localhost` from the authored desktop strings rather than carrying them into the generated per-locale files.
+- P2.2: `MuxTuiApp` went from 7,726 to 1,399 lines (still above 800, so it stays on the size baseline for pass 2 in section 13); every new collaborator is under 800. Effort and thinking display live in `TuiModelSettingsController`, not the endpoint controller.
 - P2.14: the watchers live in `Mux.Core` (`EndpointsFileWatcher`, `ConfigFileWatcher`, `ConfigChangeSubscription`); the local server forwards their events on `/v3.0/ws` to `all: true` subscribers. `config_changed` carries the section and file name, not item ids, until P3.2. Suppressing the sync engine's own writes is opt-in (`EndpointMutations.SuppressFileEvents`) and works only within the writing process.
 
 Phase 3 notes (as built):
 - P3.13: the capability constant is `TunnelCapabilities.EndpointSync` ("endpoints.sync"), matching P6.1. `TunnelCapabilities.Base` holds the five relay capabilities and `OptIn` the gated ones; the relay advertises `Base` plus enabled opt-ins, and Mux advertises its explicit `CloudTunnelCapabilities.Implemented` list, with endpoint sync off until phase 6. The legacy `/v1.0/tunnel` path is `TunnelEndpoint.LegacyPath`. Tenant fields in the welcome wait for P3.8.
 - P3.11: suite id `SettingsAdmin` (file `SettingsAdminSuites.cs`). Field metadata covers 65 settings; a 400 carries per-field `errors` (`UnknownSetting`, `InvalidType`, `OutOfRange`, `InvalidValue`, `Required`, `EnvironmentOverridden`) through `SettingsErrorResponse` until P3.5's `ErrorResponse` replaces it. Docker mounts `muxcloud.json` read-write. Hand edits to the file are not watched.
+- P3.5: the error body has no `error` key (section 2.3 item 4, D12). Denial fields on a 403 are `tenantId` and `resourceId`, matching MuxCloud id naming (AUTHENTICATION.md says `tenantGuid` and `resourceGuid`). Domain exceptions live in `MuxCloud.Core/Exceptions` and `ErrorMapper` maps them; `ApiException` is gone. BA-5 (`ctx.Request.Url.Parameters`) and AUTH-7 (AmbiguousCredentials) were not in the P3.5 bullets and remain open for the pass-2 backlog. Mux follow-up: `CloudEnrollmentClient` must read `code` instead of `error`.
+- P3.7: `Page<T>` adds `totalPages` to match Mux. New `GET /v3.0/api/machines/summary` drives the dashboard Machines KPIs. Request-history entry ids equal the request's `X-Request-Id`.
+- P3.12: client minimums are the live settings `clients.minimumWebVersion`, `clients.minimumMobileVersion`, and `clients.minimumUnidentifiedVersion`, all empty by default; a request without `X-Mux-Client` counts as an unidentified 2.0.0 client.
+- P3.10: audit deletes are administrator-only and "own tenant" means the user's personal tenant until P3.8 adds roles and multi-user tenants. Audit retention pruning and denial auditing on the WebSockets are not done yet.
 - P3.4: `docs/CONFORMANCE.md` section 1.4 lists three AUTH points no decision records yet: the local key in clear text when the user binds a non-loopback address without TLS, Mux's `/v3.0/api/session` in place of `/token` routes (D14 covers only Mux Cloud), and AUTH-9 and AUTH-12, now assigned to P3.1 and P5.1.
 
 ---
@@ -468,7 +473,7 @@ Workstream and row ids refer to `muxcloud-compliance-audit.md`.
 - Clamps everywhere.
 - A form-based dashboard settings page.
 
-**P3.12 Client version and upgrade path.** Every cloud client sends `X-Mux-Client: web/<version>` or `mobile/<version>`, and the server can answer `426 ClientUpgradeRequired` when a future release needs to retire a client. Any `/v1.0/*` request gets `426` (D27).
+**P3.12 Client version and upgrade path.** Every cloud client sends `X-Mux-Client: web/<version>` or `mobile/<version>`, and the server can answer `426 ClientUpgradeRequired` when a future release needs to retire a client. Any `/v1.0/*` request gets `426` (D27). The check covers `/v3.0/api` REST routes; WebSockets are exempt (browsers cannot set headers on them), and `/v1.0/tunnel` is left to P3.13's 4426 close.
 
 **P3.13 Tunnel protocol 3** (D25, D26).
 
@@ -932,7 +937,7 @@ Every suite lives in the repository's `Test.Shared` and runs in every runner. Da
 ### 12.1 MuxCloud
 
 **Compliance suites**
-- `RoutePipelineSuite`: anonymous rejection for every PostAuthentication route; request ids; error shape including 2.0 keys.
+- `RoutePipelineSuite`: anonymous rejection for every PostAuthentication route; request ids; error shape: 3.0 `code`; the 2.x `{error, message}` shape only on the `/v1.0` 426.
 - `ListConventionsSuite`: every list route paged, sort and filter allow-lists, machine totals, page-size clamping.
 - `SchemaHygieneSuite`: migration 3 columns, backfill, MySQL rerun, cascade per parent.
 - `AuthorizationSuite`: scope map covers every route, event, and tunnel message; built-in roles; deny-first; cached effective permissions; admin bypass audited.
