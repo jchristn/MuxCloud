@@ -55,6 +55,7 @@ namespace MuxCloud.Server.Services
         private readonly MuxCloudSettings _Running;
         private readonly MuxCloudSettings _Saved;
         private readonly SemaphoreSlim _Lock = new SemaphoreSlim(1, 1);
+        private readonly object _StateLock = new object();
         private int _RestartRequested = 0;
 
         #endregion
@@ -82,6 +83,112 @@ namespace MuxCloud.Server.Services
         /// <returns>Fields in display order.</returns>
         public List<SettingsFieldInfo> Fields()
         {
+            lock (_StateLock)
+            {
+                return BuildFields();
+            }
+        }
+
+        /// <summary>
+        /// The saved settings with secrets masked, field metadata, and status.
+        /// </summary>
+        /// <returns>Response.</returns>
+        public AdminSettingsResponse Snapshot()
+        {
+            MuxCloudSettings copy;
+            List<SettingsFieldInfo> fields;
+            lock (_StateLock)
+            {
+                copy = Clone(_Saved);
+                CopyLive(_Running, copy);
+                fields = BuildFields();
+            }
+
+            foreach (SettingsField field in SettingsCatalog.All.Where(f => f.Secret))
+            {
+                string value = (string?)field.Read(copy) ?? String.Empty;
+                field.Write(copy, value.Length == 0 ? SettingsField.SecretNotSetMask : SettingsField.SecretSetMask);
+            }
+
+            return new AdminSettingsResponse
+            {
+                Settings = copy,
+                EnvironmentOverrides = _Running.EnvironmentOverrides.ToList(),
+                Fields = fields,
+                PendingRestart = fields.Where(f => f.PendingRestart).Select(f => f.Path).ToList(),
+                Writable = SettingsUpdater.IsWritable(FilePath),
+                RestartAvailable = RestartAvailable
+            };
+        }
+
+        /// <summary>
+        /// Validate and apply an update: write it to the settings file, apply live fields to the running server, and
+        /// hold restart fields until the next start. Nothing changes when any field is invalid.
+        /// </summary>
+        /// <param name="body">Update body in the shape of the settings object.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The validated update; check <see cref="SettingsUpdate.IsValid"/>.</returns>
+        /// <exception cref="ApiException">409 SettingsNotWritable when the file is missing or read only.</exception>
+        public async Task<SettingsUpdate> UpdateAsync(JsonElement body, CancellationToken token)
+        {
+            await _Lock.WaitAsync(token).ConfigureAwait(false);
+            try
+            {
+                SettingsUpdate update;
+                lock (_StateLock)
+                {
+                    CopyLive(_Running, _Saved);
+                    update = SettingsUpdater.Prepare(body, _Saved, _Running);
+                }
+
+                if (!update.IsValid || update.Changes.Count == 0) return update;
+                if (String.IsNullOrWhiteSpace(FilePath)) throw new ApiException(409, "SettingsNotWritable", "This server was started without a settings file, so settings cannot be saved.");
+                try
+                {
+                    SettingsUpdater.Persist(FilePath, update);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
+                {
+                    throw new ApiException(409, "SettingsNotWritable", "The settings file could not be written (" + e.Message + "). Mount it read-write to change settings here.");
+                }
+
+                lock (_StateLock)
+                {
+                    SettingsUpdater.Apply(_Saved, update, false);
+                    SettingsUpdater.Apply(_Running, update, true);
+                }
+
+                return update;
+            }
+            finally
+            {
+                _Lock.Release();
+            }
+        }
+
+        /// <summary>
+        /// Ask the host to restart the server. The request is raised once, after a short delay so the response can be
+        /// sent first; later calls return true without raising it again.
+        /// </summary>
+        /// <returns>True when the request was raised or already pending; false when no host can restart the server.</returns>
+        public bool RequestRestart()
+        {
+            if (!RestartAvailable) return false;
+            if (Interlocked.Exchange(ref _RestartRequested, 1) == 1) return true;
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(250, CancellationToken.None).ConfigureAwait(false);
+                RestartRequested?.Invoke(this, EventArgs.Empty);
+            }, CancellationToken.None);
+            return true;
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private List<SettingsFieldInfo> BuildFields()
+        {
             MuxCloudSettings defaults = new MuxCloudSettings();
             List<SettingsFieldInfo> fields = new List<SettingsFieldInfo>();
             foreach (SettingsField field in SettingsCatalog.All)
@@ -107,89 +214,6 @@ namespace MuxCloud.Server.Services
 
             return fields;
         }
-
-        /// <summary>
-        /// The saved settings with secrets masked, field metadata, and status.
-        /// </summary>
-        /// <returns>Response.</returns>
-        public AdminSettingsResponse Snapshot()
-        {
-            MuxCloudSettings copy = Clone(_Saved);
-            CopyLive(_Running, copy);
-            foreach (SettingsField field in SettingsCatalog.All.Where(f => f.Secret))
-            {
-                string value = (string?)field.Read(copy) ?? String.Empty;
-                field.Write(copy, value.Length == 0 ? SettingsField.SecretNotSetMask : SettingsField.SecretSetMask);
-            }
-
-            List<SettingsFieldInfo> fields = Fields();
-            return new AdminSettingsResponse
-            {
-                Settings = copy,
-                EnvironmentOverrides = _Running.EnvironmentOverrides.ToList(),
-                Fields = fields,
-                PendingRestart = fields.Where(f => f.PendingRestart).Select(f => f.Path).ToList(),
-                Writable = SettingsUpdater.IsWritable(FilePath),
-                RestartAvailable = RestartAvailable
-            };
-        }
-
-        /// <summary>
-        /// Validate and apply an update: write it to the settings file, apply live fields to the running server, and
-        /// hold restart fields until the next start. Nothing changes when any field is invalid.
-        /// </summary>
-        /// <param name="body">Update body in the shape of the settings object.</param>
-        /// <param name="token">Cancellation token.</param>
-        /// <returns>The validated update; check <see cref="SettingsUpdate.IsValid"/>.</returns>
-        /// <exception cref="ApiException">409 SettingsNotWritable when the file is missing or read only.</exception>
-        public async Task<SettingsUpdate> UpdateAsync(JsonElement body, CancellationToken token)
-        {
-            await _Lock.WaitAsync(token).ConfigureAwait(false);
-            try
-            {
-                CopyLive(_Running, _Saved);
-                SettingsUpdate update = SettingsUpdater.Prepare(body, _Saved, _Running);
-                if (!update.IsValid || update.Changes.Count == 0) return update;
-                if (String.IsNullOrWhiteSpace(FilePath)) throw new ApiException(409, "SettingsNotWritable", "This server was started without a settings file, so settings cannot be saved.");
-                try
-                {
-                    SettingsUpdater.Persist(FilePath, update);
-                }
-                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
-                {
-                    throw new ApiException(409, "SettingsNotWritable", "The settings file could not be written (" + e.Message + "). Mount it read-write to change settings here.");
-                }
-
-                SettingsUpdater.Apply(_Saved, update, false);
-                SettingsUpdater.Apply(_Running, update, true);
-                return update;
-            }
-            finally
-            {
-                _Lock.Release();
-            }
-        }
-
-        /// <summary>
-        /// Ask the host to restart the server. The request is raised once, after a short delay so the response can be
-        /// sent first; later calls return false until the process restarts.
-        /// </summary>
-        /// <returns>True when the request was raised; false when unavailable or already requested.</returns>
-        public bool RequestRestart()
-        {
-            if (!RestartAvailable) return false;
-            if (Interlocked.Exchange(ref _RestartRequested, 1) == 1) return true;
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(250, CancellationToken.None).ConfigureAwait(false);
-                RestartRequested?.Invoke(this, EventArgs.Empty);
-            }, CancellationToken.None);
-            return true;
-        }
-
-        #endregion
-
-        #region Private-Methods
 
         private bool IsPending(SettingsField field)
         {
