@@ -106,7 +106,7 @@ The web dashboard sends `X-Mux-Client: web/<version>` and the mobile app sends `
 Every request to a `/v1.0` path (REST, events, enroll, sign-out) gets `426` in the 2.x shape that 2.x clients already display:
 
 ```json
-{ "error": "ClientUpgradeRequired", "message": "This version of Mux Cloud needs a newer client. Update the Mux Cloud app, reload the dashboard, or update mux to 3.0." }
+{ "error": "ClientUpgradeRequired", "message": "This version of Mux Cloud needs a newer client. Update the Mux Cloud app, reload the dashboard, or update mux to 3.0. Scripts: see docs/MIGRATING_TO_3.0.md at https://github.com/jchristn/MuxCloud." }
 ```
 
 ## Authentication
@@ -158,7 +158,7 @@ Anonymous.
 
 ```json
 200
-{ "status": "healthy", "product": "MuxCloud", "version": "2.0.0", "utc": "2026-11-17T18:00:00.0000000Z" }
+{ "status": "healthy", "product": "MuxCloud", "version": "3.0.0", "utc": "2026-11-17T18:00:00.0000000Z" }
 ```
 
 ---

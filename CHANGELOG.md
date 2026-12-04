@@ -1,8 +1,69 @@
 # Changelog
 
-All notable changes to Mux Cloud are recorded here. Versions follow [Semantic Versioning](https://semver.org).
+All notable changes to Mux Cloud are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com)
+and versions follow [Semantic Versioning](https://semver.org). Releases are cut by pushing a `v<version>` tag, which
+requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
 
-## 2.0.0
+## [Unreleased]
+
+Mux Cloud 3.0.0, in step with mux 3.0.0. A breaking release: 2.x clients and machines are refused with an upgrade
+message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md](docs/MIGRATING_TO_3.0.md).
+
+### Breaking
+
+- One version for everything: product 3.0.0, REST under `/v3.0/api`, sockets at `/v3.0/events` and `/v3.0/tunnel`, and
+  tunnel protocol 3. Every `/v1.0` request gets `426 ClientUpgradeRequired` in the 2.x error shape, and machines on
+  protocol 1 or 2 (or the 2.x tunnel path) are closed with `4426` and "Update mux to 3.0 to reconnect to Mux Cloud".
+- Errors use one body with mux: `ErrorResponse { code, message, requestId, errors?, field?, detailCode?, args? }` plus
+  the 403 denial fields (`requiredPermission`, `tenantId`, `resourceId`, and others). The 2.x `error` key is gone.
+- Every list route returns a page (`items`, `pageNumber`, `pageSize`, `totalCount`, `totalPages`) and takes
+  `pageNumber`, `pageSize`, `sortBy` (a per-route allow-list), `sortDir`, `fromUtc`, and `toUtc`. Devices, plans, and
+  overrides were arrays in 2.x.
+- Multi-tenancy: sessions, tokens, tickets, and credentials are bound to one tenant. Sign in can answer
+  `tenant_selection_required`, and `POST /v3.0/api/auth/tenant` selects or switches the tenant. Machines, devices,
+  audit records, and request history belong to a tenant.
+- Audit moved from `GET /admin/audit` to the tenant-scoped `/v3.0/api/audit`.
+- The access token lifetime is clamped to 15 to 60 minutes (it was 5 to 1440).
+- Clients send `X-Mux-Client: web/<version>` or `mobile/<version>`; the server can retire old clients with `426`.
+
+### Added
+
+- Team tenants with roles (`owner`, `admin`, `member`, `viewer`) and permissions, members, invitations (accepted from
+  the invitee's inbox; the email carries no token), ownership transfer, and leaving a tenant.
+- API key credentials for scripts and services (`x-access-key` with a secret or an HMAC signature), 25 per user per
+  tenant, and an administrator view of every tenant's credentials.
+- Optional multi-factor authentication (TOTP with recovery codes); sign in answers `202 MfaRequired` when it is on,
+  and administrators can reset a user's MFA.
+- Runtime settings: `GET`, `PUT /v3.0/api/admin/settings` with field metadata and per-field errors, a writable
+  `muxcloud.json`, and `POST /v3.0/api/admin/restart`, with a form-based settings page in the dashboard.
+- Denied requests (401, 403, 429, and signed-in 404s) are audited with request context; audit records and request
+  history can be filtered and deleted by tenant owners; per-IP limits on the auth routes.
+- `GET /v3.0/api/machines/summary`, request history ids equal to `X-Request-Id`, and an OpenAPI document that
+  declares every operation's parameters, bodies, and response schemas.
+- Telemetry: meters and spans on auth, sessions, enrollment, the tunnel, the relay, events, push, email, the database,
+  and maintenance; OTLP export, an internal Prometheus listener (127.0.0.1:9464 by default), Loki logs, and Grafana
+  dashboards under an `observability` compose profile.
+- Localization: the dashboard in 12 locales with pseudo-locales and right-to-left layout, and every email localized
+  in the user's stored locale (migration 5 adds `users.locale`).
+- Dashboard: team, roles, invitations, API keys, two-step sign-in, audit, and administrator credential pages.
+- Release engineering: `.github/workflows/release.yml` (tag and changelog checks, multi-arch server image with
+  immutable version tags, `MuxCloud.Protocol` with symbols and its license file, GitHub Release), `.gitattributes`,
+  and healthchecks with healthy dependencies in every compose profile.
+- Docs: a full `REST_API.md` entry for every operation, a Postman collection covering every operation, a test that
+  keeps OpenAPI, `REST_API.md`, and Postman in step, and the 2.x to 3.0 migration guide.
+
+### Changed
+
+- Database migrations 3 (schema hygiene, session and audit columns), 4 (tenancy, roles, credentials, and MFA; every
+  existing user becomes the owner of their personal tenant), and 5 (user locale) run at startup on all four engines.
+- `muxcloud.json` is mounted read-write in Docker so the settings page can save changes.
+- `MuxCloud.Protocol` ships `LICENSE.md` as its license file.
+- Large server classes were split by responsibility (`MuxCloudServer`, `AccountService`, and the server suites) with no
+  behavior change.
+- The dashboard's Machines and Conversations tables shrink their name and host columns instead of scrolling sideways
+  with wider platform fonts, and Linux CI compares screenshots against Linux baselines.
+
+## [2.0.0] - 2026-11-18
 
 First release, versioned in step with mux 2.0.0. `MuxCloud.Protocol` 2.0.0 is on NuGet (0.1.0-alpha was published
 briefly before it) and `jchristn77/muxcloud-server:v2.0.0` is on Docker Hub for amd64 and arm64.
@@ -57,3 +118,7 @@ briefly before it) and `jchristn77/muxcloud-server:v2.0.0` is on Docker Hub for 
 - Shared Touchstone suites run by the console runner, xUnit v3, and NUnit on Linux, Windows, and macOS, plus a
   provider matrix job for the three server engines, a dashboard job (unit tests, build, Playwright), and a mobile job
   (typecheck, lint, tests).
+
+## [0.1.0-alpha] - 2026-11-18
+
+`MuxCloud.Protocol` only, published to NuGet as a preview of the tunnel contract and replaced the same day by 2.0.0.

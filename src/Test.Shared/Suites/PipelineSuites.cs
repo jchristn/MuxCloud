@@ -298,6 +298,7 @@ namespace Test.Shared.Suites
                                 JsonElement body = await BodyAsync(response, token).ConfigureAwait(false);
                                 TestAssert.Equal("ClientUpgradeRequired", Text(body, "error"), entry + " error key");
                                 TestAssert.True(!String.IsNullOrEmpty(Text(body, "message")) && !body.TryGetProperty("code", out JsonElement _), entry + " 2.x shape");
+                                TestAssert.True((Text(body, "message") ?? String.Empty).Contains("docs/MIGRATING_TO_3.0.md", StringComparison.Ordinal), entry + " points scripts at the migration guide");
                                 TestAssert.True(Header(response, "X-Request-Id").Length > 0, entry + " request id header");
                             }
                         }
