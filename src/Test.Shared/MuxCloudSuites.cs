@@ -36,6 +36,7 @@ namespace Test.Shared
                     EmailSuites.Email(),
                     HttpSuites.Http(),
                     PipelineSuites.RoutePipeline(),
+                    RouteCoverageSuites.RouteCoverage(),
                     PipelineSuites.ClientVersion(),
                     PipelineSuites.LegacyClients(),
                     ListSuites.ListConventions(),

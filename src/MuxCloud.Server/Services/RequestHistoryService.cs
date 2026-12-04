@@ -64,7 +64,7 @@ namespace MuxCloud.Server.Services
             RequestHistoryEntry entry = new RequestHistoryEntry
             {
                 Id = rc.RequestId,
-                TenantId = rc.User?.TenantId ?? String.Empty,
+                TenantId = rc.Principal?.TenantId ?? String.Empty,
                 UserId = rc.User?.Id ?? String.Empty,
                 Method = ctx.Request.Method.ToString(),
                 Path = rc.IsRelay ? "/m/{machineId}/*" : Truncate(path, 2048),
