@@ -57,7 +57,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             UpdateProfileRequest request = Api.ReadJson<UpdateProfileRequest>(ctx, rc);
-            User user = await _Server.Accounts.UpdateProfileAsync(principal.User, request.FirstName, request.LastName, ctx.Token).ConfigureAwait(false);
+            User user = await _Server.Accounts.UpdateProfileAsync(principal.User, request.FirstName, request.LastName, request.Locale, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(user)).ConfigureAwait(false);
         }
 

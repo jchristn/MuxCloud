@@ -39,10 +39,10 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Your Mux Cloud password changed", Preheader = "If this was not you, contact us right away.", Heading = "Your password changed" };
+            EmailDocument d = NewDocument();
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock("The password for your Mux Cloud account was changed on " + ChangedUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC. Other sessions were signed out."));
-            d.Blocks.Add(new EmailCalloutBlock("If you did not make this change, reset your password now and email " + SupportAddress + ". Anyone with your password can operate your connected machines.", EmailCalloutToneEnum.Warning));
+            d.Blocks.Add(new EmailParagraphBlock(Text("password_changed.body", "when", UtcStamp(ChangedUtc))));
+            d.Blocks.Add(new EmailCalloutBlock(Text("password_changed.warning", "supportAddress", SupportAddress), EmailCalloutToneEnum.Warning));
             return d;
         }
 

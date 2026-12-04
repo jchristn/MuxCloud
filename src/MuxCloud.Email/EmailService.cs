@@ -1,6 +1,7 @@
 namespace MuxCloud.Email
 {
     using System;
+    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Enums;
@@ -8,6 +9,7 @@ namespace MuxCloud.Email
     using MuxCloud.Core.Services;
     using MuxCloud.Core.Services.Interfaces;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Email.Providers;
     using MuxCloud.Email.Templates;
 
@@ -114,31 +116,28 @@ namespace MuxCloud.Email
         {
             ArgumentNullException.ThrowIfNull(template);
             if (String.IsNullOrWhiteSpace(to)) return false;
-            try
+            long started = Stopwatch.GetTimestamp();
+            using (Activity? span = MuxCloudTelemetry.StartSpan("email send", ActivityKind.Client))
             {
-                EmailRendered rendered = Render(template);
-                EmailMessage message = new EmailMessage
+                span?.SetTag("muxcloud.email.template", TelemetryLabels.Token(template.Key));
+                span?.SetTag("muxcloud.email.provider", TelemetryLabels.Token(Provider.Name));
+                try
                 {
-                    To = to.Trim(),
-                    FromName = _Settings.Email.FromName,
-                    FromAddress = _Settings.Email.FromAddress,
-                    Subject = rendered.Subject,
-                    Html = rendered.Html,
-                    Text = rendered.Text,
-                    TemplateKey = template.Key
-                };
-                bool sent = await Provider.SendAsync(message, token).ConfigureAwait(false);
-                Log?.Invoke("email " + template.Key + " via " + Provider.Name + (sent ? " sent" : " skipped"));
-                return sent;
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception e)
-            {
-                Log?.Invoke("email " + template.Key + " via " + Provider.Name + " failed: " + e.Message);
-                return false;
+                    bool sent = await DeliverAsync(to, template, token).ConfigureAwait(false);
+                    IntegrationMetrics.Email(template.Key, Provider.Name, sent ? "sent" : "skipped", Stopwatch.GetElapsedTime(started).TotalSeconds);
+                    return sent;
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
+                {
+                    throw;
+                }
+                catch (Exception e)
+                {
+                    IntegrationMetrics.Email(template.Key, Provider.Name, "failed", Stopwatch.GetElapsedTime(started).TotalSeconds);
+                    MuxCloudTelemetry.Fail(span, e.GetType().Name);
+                    Log?.Invoke("email " + template.Key + " via " + Provider.Name + " failed: " + e.Message);
+                    return false;
+                }
             }
         }
 
@@ -146,28 +145,28 @@ namespace MuxCloud.Email
         public Task SendVerificationAsync(User user, string link, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new VerifyEmailEmail { FirstName = user.FirstName, Link = link }, token);
+            return SendAsync(user.Email, new VerifyEmailEmail { Locale = user.Locale, FirstName = user.FirstName, Link = link }, token);
         }
 
         /// <inheritdoc />
         public Task SendWelcomeAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new WelcomeEmail { FirstName = user.FirstName, DashboardUrl = _Settings.Server.PublicUrl + "/machines" }, token);
+            return SendAsync(user.Email, new WelcomeEmail { Locale = user.Locale, FirstName = user.FirstName, DashboardUrl = _Settings.Server.PublicUrl + "/machines" }, token);
         }
 
         /// <inheritdoc />
         public Task SendPasswordResetAsync(User user, string link, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new PasswordResetEmail { FirstName = user.FirstName, Link = link }, token);
+            return SendAsync(user.Email, new PasswordResetEmail { Locale = user.Locale, FirstName = user.FirstName, Link = link }, token);
         }
 
         /// <inheritdoc />
         public Task SendPasswordChangedAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new PasswordChangedEmail { FirstName = user.FirstName, ChangedUtc = DateTime.UtcNow, SupportAddress = _Settings.Email.SupportAddress }, token);
+            return SendAsync(user.Email, new PasswordChangedEmail { Locale = user.Locale, FirstName = user.FirstName, ChangedUtc = DateTime.UtcNow, SupportAddress = _Settings.Email.SupportAddress }, token);
         }
 
         /// <inheritdoc />
@@ -177,6 +176,7 @@ namespace MuxCloud.Email
             ArgumentNullException.ThrowIfNull(machine);
             return SendAsync(user.Email, new MachineEnrolledEmail
             {
+                Locale = user.Locale,
                 FirstName = user.FirstName,
                 MachineName = machine.Name,
                 Hostname = machine.Hostname,
@@ -192,27 +192,49 @@ namespace MuxCloud.Email
         {
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(machine);
-            return SendAsync(user.Email, new MachineRevokedEmail { FirstName = user.FirstName, MachineName = machine.Name }, token);
+            return SendAsync(user.Email, new MachineRevokedEmail { Locale = user.Locale, FirstName = user.FirstName, MachineName = machine.Name }, token);
         }
 
         /// <inheritdoc />
-        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, string locale, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(invitation);
-            return SendAsync(invitation.Email, new TenantInvitationEmail { TenantName = tenantName, InvitedBy = invitedBy, Role = invitation.Role, Link = link, ExpiresDays = InvitationService.ExpiryDays }, token);
+            return SendAsync(invitation.Email, new TenantInvitationEmail { Locale = locale, TenantName = tenantName, InvitedBy = invitedBy, Role = invitation.Role, Link = link, ExpiresDays = InvitationService.ExpiryDays }, token);
         }
 
         /// <inheritdoc />
         public Task SendAccountDeletedAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new AccountDeletedEmail { FirstName = user.FirstName, SupportAddress = _Settings.Email.SupportAddress }, token);
+            return SendAsync(user.Email, new AccountDeletedEmail { Locale = user.Locale, FirstName = user.FirstName, SupportAddress = _Settings.Email.SupportAddress }, token);
         }
 
         /// <inheritdoc />
-        public Task<bool> SendTestAsync(string to, CancellationToken token = default)
+        public Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default)
         {
-            return SendAsync(to, new AdminTestEmail { NodeId = _Settings.Server.NodeId, Provider = Provider.Name }, token);
+            return SendAsync(to, new AdminTestEmail { Locale = locale, NodeId = _Settings.Server.NodeId, Provider = Provider.Name }, token);
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private async Task<bool> DeliverAsync(string to, EmailTemplate template, CancellationToken token)
+        {
+            EmailRendered rendered = Render(template);
+            EmailMessage message = new EmailMessage
+            {
+                To = to.Trim(),
+                FromName = _Settings.Email.FromName,
+                FromAddress = _Settings.Email.FromAddress,
+                Subject = rendered.Subject,
+                Html = rendered.Html,
+                Text = rendered.Text,
+                TemplateKey = template.Key
+            };
+            bool sent = await Provider.SendAsync(message, token).ConfigureAwait(false);
+            Log?.Invoke("email " + template.Key + " via " + Provider.Name + (sent ? " sent" : " skipped"));
+            return sent;
         }
 
         #endregion

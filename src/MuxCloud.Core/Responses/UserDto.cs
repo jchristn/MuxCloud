@@ -76,6 +76,12 @@ namespace MuxCloud.Core.Responses
         [JsonPropertyName("createdUtc")]
         public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Preferred locale for email, one of the 12 supported codes (en, es, pt, fr, it, de, zh, ar, ru, ms, hi, ja).
+        /// </summary>
+        [JsonPropertyName("locale")]
+        public string Locale { get; set; } = "en";
+
         #endregion
     }
 }

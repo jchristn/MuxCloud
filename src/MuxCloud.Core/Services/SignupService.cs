@@ -12,6 +12,7 @@ namespace MuxCloud.Core.Services
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Services.Interfaces;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
 
     /// <summary>
     /// Onboarding: signup, email verification, and resending the verification email. Each signup gets a personal account and
@@ -75,7 +76,12 @@ namespace MuxCloud.Core.Services
         /// <param name="token">Cancellation token.</param>
         /// <returns>New user.</returns>
         /// <exception cref="MuxCloudException">400 for invalid input, 409 EmailInUse, 429 when rate limited.</exception>
-        public async Task<User> SignupAsync(SignupRequest request, string sourceIp, CancellationToken token = default)
+        public Task<User> SignupAsync(SignupRequest request, string sourceIp, CancellationToken token = default)
+        {
+            return MuxCloudTelemetry.TraceAsync("auth signup", () => SignupCoreAsync(request, sourceIp, token));
+        }
+
+        private async Task<User> SignupCoreAsync(SignupRequest request, string sourceIp, CancellationToken token)
         {
             ArgumentNullException.ThrowIfNull(request);
             ConsumeAnonymous(sourceIp);
@@ -102,6 +108,7 @@ namespace MuxCloud.Core.Services
                 TermsVersion = _Settings.Auth.TermsVersion,
                 TermsAcceptedUtc = now,
                 IsTenantAdmin = true,
+                Locale = SupportedLocales.Normalize(request.Locale),
                 EmailVerifiedUtc = _Settings.Auth.RequireEmailVerification ? null : now
             };
             _Passwords.ApplyPassword(user, request.Password!);

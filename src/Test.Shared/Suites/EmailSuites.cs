@@ -72,7 +72,7 @@ namespace Test.Shared.Suites
                     TestAssert.True(!skipped, "blank recipient is skipped");
                     settings.Email.Provider = MuxCloud.Core.Enums.EmailProviderEnum.Mailgun;
                     EmailService unconfigured = new EmailService(settings);
-                    TestAssert.True(!await unconfigured.SendTestAsync("ops@example.com", token).ConfigureAwait(false), "unconfigured Mailgun fails quietly");
+                    TestAssert.True(!await unconfigured.SendTestAsync("ops@example.com", "en", token).ConfigureAwait(false), "unconfigured Mailgun fails quietly");
                     Directory.Delete(settings.Email.File.Directory, true);
                 })
             });

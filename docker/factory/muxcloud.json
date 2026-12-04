@@ -82,7 +82,13 @@
     "Enable": true,
     "EnableMetrics": true,
     "EnableTraces": true,
-    "PropagateContext": true
+    "PropagateContext": true,
+    "OtlpEndpoint": "",
+    "OtlpTracesOnly": false,
+    "PrometheusEnable": false,
+    "PrometheusHostname": "127.0.0.1",
+    "PrometheusPort": 9464,
+    "LokiEndpoint": ""
   },
   "Push": {
     "Enabled": true,

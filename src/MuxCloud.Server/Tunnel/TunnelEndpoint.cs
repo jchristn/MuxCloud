@@ -2,12 +2,14 @@ namespace MuxCloud.Server.Tunnel
 {
     using System;
     using System.Collections.Generic;
+    using System.Diagnostics;
     using System.Net.WebSockets;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Services;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Protocol;
     using MuxCloud.Server.Http;
     using WatsonWebserver.Core;
@@ -72,8 +74,11 @@ namespace MuxCloud.Server.Tunnel
             ArgumentNullException.ThrowIfNull(session);
             string ip = RequestContextFactory.SourceIp(ctx, _Server);
             CancellationToken token = ctx.Token;
+            long started = Stopwatch.GetTimestamp();
+            Activity? span = MuxCloudTelemetry.StartSpan("tunnel handshake", ActivityKind.Server);
             if (_Failures.IsLocked("ip:" + ip, out _))
             {
+                HandshakeDone(span, started, "rate_limited");
                 await CloseAsync(session, TunnelCloseCodes.RateLimited, "too many failed handshakes").ConfigureAwait(false);
                 return;
             }
@@ -82,7 +87,7 @@ namespace MuxCloud.Server.Tunnel
             if (hello?.Hello == null)
             {
                 _Failures.RecordFailure("ip:" + ip);
-                MuxCloudTelemetry.Handshake("bad_handshake");
+                HandshakeDone(span, started, "bad_handshake");
                 await CloseAsync(session, TunnelCloseCodes.BadHandshake, "the first frame must be tunnel.hello").ConfigureAwait(false);
                 return;
             }
@@ -90,13 +95,14 @@ namespace MuxCloud.Server.Tunnel
             TunnelHelloPayload h = hello.Hello;
             if (_Failures.IsLocked("machine:" + h.MachineId, out _))
             {
+                HandshakeDone(span, started, "rate_limited");
                 await CloseAsync(session, TunnelCloseCodes.RateLimited, "too many failed handshakes").ConfigureAwait(false);
                 return;
             }
 
             if (h.ProtocolVersion < TunnelProtocol.MinimumSupportedVersion)
             {
-                MuxCloudTelemetry.Handshake("unsupported_version");
+                HandshakeDone(span, started, "unsupported_version");
                 await CloseAsync(session, TunnelCloseCodes.UnsupportedVersion, TunnelProtocol.UnsupportedVersionReason).ConfigureAwait(false);
                 return;
             }
@@ -105,7 +111,7 @@ namespace MuxCloud.Server.Tunnel
             {
                 // A skewed clock is recoverable, so it closes with a non-terminal code and mux keeps retrying.
                 _Failures.RecordFailure("ip:" + ip);
-                MuxCloudTelemetry.Handshake("clock_skew");
+                HandshakeDone(span, started, "clock_skew");
                 await CloseAsync(session, TunnelCloseCodes.BadHandshake, "timestamp is more than " + TunnelProtocol.HandshakeSkewSeconds + " seconds from server time; check this machine's clock").ConfigureAwait(false);
                 return;
             }
@@ -116,7 +122,7 @@ namespace MuxCloud.Server.Tunnel
             {
                 _Failures.RecordFailure("ip:" + ip);
                 _Failures.RecordFailure("machine:" + h.MachineId);
-                MuxCloudTelemetry.Handshake(code == TunnelCloseCodes.Revoked ? "revoked" : "unauthorized");
+                HandshakeDone(span, started, code == TunnelCloseCodes.Revoked ? "revoked" : "unauthorized");
                 await _Server.Audit.WriteAsync("tunnel.handshake", "failure", machine?.TenantId, machine?.UserId, "machine", h.MachineId, ip, "close " + code, token).ConfigureAwait(false);
                 await CloseAsync(session, code, code == TunnelCloseCodes.Revoked ? "machine revoked" : "invalid machine credential").ConfigureAwait(false);
                 return;
@@ -166,11 +172,12 @@ namespace MuxCloud.Server.Tunnel
             };
             if (!await tunnel.SendAsync(TunnelProtocol.CreateWelcome(welcome), token).ConfigureAwait(false))
             {
+                HandshakeDone(span, started, "failed");
                 await FinishAsync(tunnel, machine, null).ConfigureAwait(false);
                 return;
             }
 
-            MuxCloudTelemetry.Handshake("success");
+            HandshakeDone(span, started, "success");
             _Server.Log("tunnel up " + machine.Id + " (" + machine.Name + ") connection " + record.Id + " from " + ip);
             await _Server.Fanout.PublishMachineAsync(machine.Id, "machine.online").ConfigureAwait(false);
             using (CancellationTokenSource heartbeat = CancellationTokenSource.CreateLinkedTokenSource(token, tunnel.Lifetime))
@@ -210,7 +217,7 @@ namespace MuxCloud.Server.Tunnel
             ArgumentNullException.ThrowIfNull(ctx);
             ArgumentNullException.ThrowIfNull(session);
             await ReadHelloAsync(session, ctx.Token).ConfigureAwait(false);
-            MuxCloudTelemetry.Handshake("unsupported_version");
+            TunnelMetrics.Handshake("unsupported_version", 0);
             await CloseAsync(session, TunnelCloseCodes.UnsupportedVersion, TunnelProtocol.UnsupportedVersionReason).ConfigureAwait(false);
         }
 
@@ -363,6 +370,7 @@ namespace MuxCloud.Server.Tunnel
                         if (tunnel.MissedHeartbeats >= _Server.Settings.Tunnel.MissedHeartbeats)
                         {
                             _Server.Log("tunnel heartbeat timeout for " + tunnel.MachineId);
+                            TunnelMetrics.HeartbeatEviction();
                             await tunnel.CloseAsync(TunnelCloseCodes.HeartbeatTimeout, "heartbeat timeout").ConfigureAwait(false);
                             return;
                         }
@@ -387,6 +395,7 @@ namespace MuxCloud.Server.Tunnel
             tunnel.Connection.CloseReason = Truncate(session?.CloseStatusDescription ?? String.Empty, 200);
             tunnel.Connection.BytesIn = tunnel.BytesIn;
             tunnel.Connection.BytesOut = tunnel.BytesOut;
+            TunnelMetrics.Disconnect(tunnel.Connection.CloseCode ?? 1006, (now - tunnel.Connection.ConnectedUtc).TotalSeconds);
             try
             {
                 await _Server.Database.MachineConnections.UpdateAsync(tunnel.Connection, CancellationToken.None).ConfigureAwait(false);
@@ -399,6 +408,15 @@ namespace MuxCloud.Server.Tunnel
 
             _Server.Log("tunnel down " + machine.Id + " connection " + tunnel.Connection.Id + " code " + tunnel.Connection.CloseCode + (offline ? String.Empty : " (replaced)"));
             if (offline) await _Server.Fanout.PublishMachineAsync(machine.Id, "machine.offline").ConfigureAwait(false);
+        }
+
+        private static void HandshakeDone(Activity? span, long started, string result)
+        {
+            TunnelMetrics.Handshake(result, Stopwatch.GetElapsedTime(started).TotalSeconds);
+            if (span == null) return;
+            span.SetTag("muxcloud.result", result);
+            if (result != "success") MuxCloudTelemetry.Fail(span, result);
+            span.Dispose();
         }
 
         private static async Task CloseAsync(WebSocketSession session, int code, string reason)

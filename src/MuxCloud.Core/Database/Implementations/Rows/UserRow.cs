@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, tenant_id, account_id, email, email_normalized, first_name, last_name, password_hash, password_salt, password_algorithm, password_iterations, email_verified_utc, terms_version, terms_accepted_utc, is_admin, is_tenant_admin, active, is_protected, last_login_utc, created_utc, last_update_utc, mfa_enabled";
+        public const string Columns = "id, tenant_id, account_id, email, email_normalized, first_name, last_name, password_hash, password_salt, password_algorithm, password_iterations, email_verified_utc, terms_version, terms_accepted_utc, is_admin, is_tenant_admin, active, is_protected, last_login_utc, created_utc, last_update_utc, mfa_enabled, locale";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO users (id, tenant_id, account_id, email, email_normalized, first_name, last_name, password_hash, password_salt, password_algorithm, password_iterations, email_verified_utc, terms_version, terms_accepted_utc, is_admin, is_tenant_admin, active, is_protected, last_login_utc, created_utc, last_update_utc, mfa_enabled) VALUES (@id, @tenant_id, @account_id, @email, @email_normalized, @first_name, @last_name, @password_hash, @password_salt, @password_algorithm, @password_iterations, @email_verified_utc, @terms_version, @terms_accepted_utc, @is_admin, @is_tenant_admin, @active, @is_protected, @last_login_utc, @created_utc, @last_update_utc, @mfa_enabled)";
+        public const string Insert = "INSERT INTO users (id, tenant_id, account_id, email, email_normalized, first_name, last_name, password_hash, password_salt, password_algorithm, password_iterations, email_verified_utc, terms_version, terms_accepted_utc, is_admin, is_tenant_admin, active, is_protected, last_login_utc, created_utc, last_update_utc, mfa_enabled, locale) VALUES (@id, @tenant_id, @account_id, @email, @email_normalized, @first_name, @last_name, @password_hash, @password_salt, @password_algorithm, @password_iterations, @email_verified_utc, @terms_version, @terms_accepted_utc, @is_admin, @is_tenant_admin, @active, @is_protected, @last_login_utc, @created_utc, @last_update_utc, @mfa_enabled, @locale)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE users SET tenant_id = @tenant_id, account_id = @account_id, email = @email, email_normalized = @email_normalized, first_name = @first_name, last_name = @last_name, password_hash = @password_hash, password_salt = @password_salt, password_algorithm = @password_algorithm, password_iterations = @password_iterations, email_verified_utc = @email_verified_utc, terms_version = @terms_version, terms_accepted_utc = @terms_accepted_utc, is_admin = @is_admin, is_tenant_admin = @is_tenant_admin, active = @active, is_protected = @is_protected, last_login_utc = @last_login_utc, created_utc = @created_utc, last_update_utc = @last_update_utc, mfa_enabled = @mfa_enabled WHERE id = @id";
+        public const string Update = "UPDATE users SET tenant_id = @tenant_id, account_id = @account_id, email = @email, email_normalized = @email_normalized, first_name = @first_name, last_name = @last_name, password_hash = @password_hash, password_salt = @password_salt, password_algorithm = @password_algorithm, password_iterations = @password_iterations, email_verified_utc = @email_verified_utc, terms_version = @terms_version, terms_accepted_utc = @terms_accepted_utc, is_admin = @is_admin, is_tenant_admin = @is_tenant_admin, active = @active, is_protected = @is_protected, last_login_utc = @last_login_utc, created_utc = @created_utc, last_update_utc = @last_update_utc, mfa_enabled = @mfa_enabled, locale = @locale WHERE id = @id";
 
         #endregion
 
@@ -67,7 +67,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 LastLoginUtc = Converters.NullableUtc(reader, "last_login_utc"),
                 CreatedUtc = Converters.Utc(reader, "created_utc"),
                 LastUpdateUtc = Converters.Utc(reader, "last_update_utc"),
-                MfaEnabled = Converters.Bool(reader, "mfa_enabled")
+                MfaEnabled = Converters.Bool(reader, "mfa_enabled"),
+                Locale = Converters.String(reader, "locale")
             };
         }
 
@@ -101,7 +102,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("last_login_utc", item.LastLoginUtc)
                 .Add("created_utc", item.CreatedUtc)
                 .Add("last_update_utc", item.LastUpdateUtc)
-                .Add("mfa_enabled", item.MfaEnabled);
+                .Add("mfa_enabled", item.MfaEnabled)
+                .Add("locale", item.Locale);
         }
 
         #endregion

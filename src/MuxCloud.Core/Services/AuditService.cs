@@ -5,6 +5,7 @@ namespace MuxCloud.Core.Services
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Models;
+    using MuxCloud.Core.Telemetry;
 
     /// <summary>
     /// The audit store's service handle: writes records (failures never break the request that caused them), and reads,
@@ -84,6 +85,7 @@ namespace MuxCloud.Core.Services
         public async Task WriteAsync(AuditRecord record, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(record);
+            AuthMetrics.AuditEvent(record.EventType, record.Result);
             try
             {
                 record.EventType = Truncate(record.EventType, 100);

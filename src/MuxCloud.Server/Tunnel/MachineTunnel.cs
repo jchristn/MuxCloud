@@ -7,6 +7,7 @@ namespace MuxCloud.Server.Tunnel
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Models;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Protocol;
     using WatsonWebserver.Core.WebSockets;
 
@@ -180,6 +181,7 @@ namespace MuxCloud.Server.Tunnel
                 {
                     await _Session.SendTextAsync(json, linked.Token).ConfigureAwait(false);
                     Interlocked.Add(ref _BytesOut, json.Length);
+                    TunnelMetrics.Frame(false, json.Length);
                     return true;
                 }
                 catch (Exception)
@@ -201,6 +203,7 @@ namespace MuxCloud.Server.Tunnel
         {
             Interlocked.Add(ref _BytesIn, bytes);
             Volatile.Write(ref _MissedHeartbeats, 0);
+            TunnelMetrics.Frame(true, bytes);
         }
 
         /// <summary>

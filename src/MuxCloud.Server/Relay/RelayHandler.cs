@@ -2,7 +2,6 @@ namespace MuxCloud.Server.Relay
 {
     using System;
     using System.Collections.Generic;
-    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core;
@@ -77,6 +76,35 @@ namespace MuxCloud.Server.Relay
         /// <exception cref="MuxCloudException">401, 402, 404, 413, 503.</exception>
         public async Task HandleAsync(HttpContextBase ctx, RequestContext rc, string machineId, string localPath)
         {
+            RelayMeasurement measure = new RelayMeasurement("rest");
+            try
+            {
+                await RelayAsync(ctx, rc, machineId, localPath, measure).ConfigureAwait(false);
+            }
+            catch (MuxCloudException e)
+            {
+                measure.Status = ErrorMapper.StatusCode(e);
+                measure.Outcome = e.ErrorCode == ErrorCodes.MachineOffline ? "offline" : "refused";
+                throw;
+            }
+            catch (Exception)
+            {
+                measure.Status = 500;
+                measure.Outcome = "error";
+                throw;
+            }
+            finally
+            {
+                measure.Finish();
+            }
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private async Task RelayAsync(HttpContextBase ctx, RequestContext rc, string machineId, string localPath, RelayMeasurement measure)
+        {
             rc.IsRelay = true;
             rc.SkipBodyCapture = true;
             rc.PathTemplate = "/m/{machineId}/*";
@@ -93,8 +121,6 @@ namespace MuxCloud.Server.Relay
             RelayStream? stream = tunnel.TryOpenStream();
             if (stream == null) throw new ServiceUnavailableException(ErrorCodes.TooManyStreams, machine.Name + " is handling the maximum number of concurrent requests. Try again.");
 
-            Stopwatch watch = Stopwatch.StartNew();
-            int status = 502;
             try
             {
                 HttpRequestPayload request = BuildRequest(ctx, rc, localPath, body);
@@ -103,18 +129,13 @@ namespace MuxCloud.Server.Relay
                     throw new ServiceUnavailableException(ErrorCodes.MachineOffline, machine.Name + " is offline.");
                 }
 
-                status = await PumpAsync(ctx, rc, tunnel, stream).ConfigureAwait(false);
+                measure.Status = await PumpAsync(ctx, rc, tunnel, stream, measure).ConfigureAwait(false);
             }
             finally
             {
                 tunnel.RemoveStream(stream.Id);
-                MuxCloudTelemetry.Relay(status, watch.Elapsed.TotalMilliseconds);
             }
         }
-
-        #endregion
-
-        #region Private-Methods
 
         private static HttpRequestPayload BuildRequest(HttpContextBase ctx, RequestContext rc, string localPath, byte[] body)
         {
@@ -139,7 +160,7 @@ namespace MuxCloud.Server.Relay
             };
         }
 
-        private async Task<int> PumpAsync(HttpContextBase ctx, RequestContext rc, MachineTunnel tunnel, RelayStream stream)
+        private async Task<int> PumpAsync(HttpContextBase ctx, RequestContext rc, MachineTunnel tunnel, RelayStream stream, RelayMeasurement measure)
         {
             bool started = false;
             int status = 502;
@@ -160,6 +181,8 @@ namespace MuxCloud.Server.Relay
                                     if (started || frame.HttpResponseStart == null) break;
                                     started = true;
                                     status = frame.HttpResponseStart.StatusCode;
+                                    if ((frame.HttpResponseStart.ContentType ?? String.Empty).StartsWith("text/event-stream", StringComparison.OrdinalIgnoreCase)) measure.Kind = "sse";
+                                    measure.MarkFirstByte();
                                     StartResponse(ctx, frame.HttpResponseStart);
                                     break;
                                 case TunnelMessageTypes.HttpResponseChunk:
@@ -169,6 +192,7 @@ namespace MuxCloud.Server.Relay
                                     rc.ResponseBytes += data.Length;
                                     if (data.Length > 0 && !await ctx.Response.SendChunk(data, false, ctx.Token).ConfigureAwait(false))
                                     {
+                                        measure.Outcome = "cancelled";
                                         await CancelAsync(tunnel, stream).ConfigureAwait(false);
                                         return status;
                                     }
@@ -177,6 +201,7 @@ namespace MuxCloud.Server.Relay
                                 case TunnelMessageTypes.HttpResponseEnd:
                                     if (!started)
                                     {
+                                        measure.Outcome = "machine_error";
                                         await Api.SendErrorAsync(ctx, rc, 502, ErrorCodes.LoopbackFailed, "The machine ended the response without starting it.").ConfigureAwait(false);
                                         return 502;
                                     }
@@ -184,6 +209,7 @@ namespace MuxCloud.Server.Relay
                                     await ctx.Response.SendChunk(Array.Empty<byte>(), true, ctx.Token).ConfigureAwait(false);
                                     return status;
                                 case TunnelMessageTypes.StreamError:
+                                    measure.Outcome = "machine_error";
                                     if (!started)
                                     {
                                         TunnelErrorPayload error = frame.Error ?? new TunnelErrorPayload();
@@ -200,8 +226,10 @@ namespace MuxCloud.Server.Relay
                 catch (OperationCanceledException)
                 {
                     await CancelAsync(tunnel, stream).ConfigureAwait(false);
+                    measure.Outcome = "cancelled";
                     if (!started && !ctx.Token.IsCancellationRequested)
                     {
+                        measure.Outcome = "timeout";
                         await Api.SendErrorAsync(ctx, rc, 504, ErrorCodes.Timeout, "The machine did not start responding within " + _Server.Settings.Tunnel.FirstByteTimeoutSeconds + " seconds.").ConfigureAwait(false);
                         return 504;
                     }
@@ -210,11 +238,13 @@ namespace MuxCloud.Server.Relay
                 }
                 catch (Exception)
                 {
+                    measure.Outcome = "error";
                     await CancelAsync(tunnel, stream).ConfigureAwait(false);
                     return status;
                 }
             }
 
+            measure.Outcome = "disconnected";
             if (!started) await Api.SendErrorAsync(ctx, rc, 502, ErrorCodes.LoopbackFailed, "The machine disconnected.").ConfigureAwait(false);
             else await ctx.Response.SendChunk(Array.Empty<byte>(), true, ctx.Token).ConfigureAwait(false);
             return status;

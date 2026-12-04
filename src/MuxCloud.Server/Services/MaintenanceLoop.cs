@@ -1,9 +1,11 @@
 namespace MuxCloud.Server.Services
 {
     using System;
+    using System.Diagnostics;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
+    using MuxCloud.Core.Telemetry;
 
     /// <summary>
     /// Hourly housekeeping, starting immediately: prunes request history and deletes one-time tokens that expired more than a
@@ -61,22 +63,41 @@ namespace MuxCloud.Server.Services
                 {
                     do
                     {
-                        try
-                        {
-                            int pruned = await _RequestHistory.PruneAsync(token).ConfigureAwait(false);
-                            await _Db.OneTimeTokens.DeleteExpiredAsync(DateTime.UtcNow.AddDays(-1), token).ConfigureAwait(false);
-                            if (pruned > 0) _Log("pruned " + pruned + " request history entries");
-                        }
-                        catch (Exception e) when (!(e is OperationCanceledException))
-                        {
-                            _LogError("maintenance failed: " + e.Message);
-                        }
+                        long pruned = await RunTaskAsync("request_history_prune", async () => await _RequestHistory.PruneAsync(token).ConfigureAwait(false)).ConfigureAwait(false);
+                        if (pruned > 0) _Log("pruned " + pruned + " request history entries");
+                        await RunTaskAsync("one_time_token_prune", async () => await _Db.OneTimeTokens.DeleteExpiredAsync(DateTime.UtcNow.AddDays(-1), token).ConfigureAwait(false)).ConfigureAwait(false);
                     }
                     while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false));
                 }
             }
             catch (OperationCanceledException)
             {
+            }
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        // One task in its own span, timed and counted; a failure is logged and does not stop the other tasks.
+        private async Task<long> RunTaskAsync(string task, Func<Task<long>> work)
+        {
+            long started = Stopwatch.GetTimestamp();
+            using (Activity? span = MuxCloudTelemetry.StartSpan("maintenance " + task))
+            {
+                try
+                {
+                    long pruned = await work().ConfigureAwait(false);
+                    MaintenanceMetrics.Run(task, "success", pruned, Stopwatch.GetElapsedTime(started).TotalSeconds);
+                    return pruned;
+                }
+                catch (Exception e) when (!(e is OperationCanceledException))
+                {
+                    MaintenanceMetrics.Run(task, "failure", 0, Stopwatch.GetElapsedTime(started).TotalSeconds);
+                    MuxCloudTelemetry.Fail(span, e.GetType().Name);
+                    _LogError("maintenance " + task + " failed: " + e.Message);
+                    return 0;
+                }
             }
         }
 

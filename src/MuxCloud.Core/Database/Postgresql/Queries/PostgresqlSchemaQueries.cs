@@ -250,7 +250,8 @@ namespace MuxCloud.Core.Database.Postgresql.Queries
                     "CREATE INDEX IF NOT EXISTS ix_devices_token ON devices (expo_push_token)"
                 }),
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3()),
-                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", PostgresqlMigration4Queries.Statements())
+                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", PostgresqlMigration4Queries.Statements()),
+                new SchemaMigration(5, "User locale", new List<string> { "ALTER TABLE users ADD COLUMN IF NOT EXISTS locale VARCHAR(16) NOT NULL DEFAULT 'en'" })
             };
         }
 

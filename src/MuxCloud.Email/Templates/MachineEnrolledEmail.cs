@@ -59,19 +59,19 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "New machine connected to Mux Cloud: " + MachineName, Preheader = "A machine was just connected to your account.", Heading = "A new machine was connected" };
+            EmailDocument d = NewDocument("machineName", MachineName);
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock("A machine was connected to your Mux Cloud account. Anyone signed in to your account can now use mux on it, including approving tools."));
+            d.Blocks.Add(new EmailParagraphBlock(Text("machine_enrolled.intro")));
             d.Blocks.Add(new EmailFieldsBlock(new List<EmailField>
             {
-                new EmailField("Machine", MachineName),
-                new EmailField("Host", Hostname),
-                new EmailField("System", Os),
-                new EmailField("From IP", SourceIp),
-                new EmailField("When", EnrolledUtc.ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " UTC")
+                new EmailField(Text("machine_enrolled.field_machine"), MachineName),
+                new EmailField(Text("machine_enrolled.field_host"), Hostname),
+                new EmailField(Text("machine_enrolled.field_system"), Os),
+                new EmailField(Text("machine_enrolled.field_ip"), SourceIp),
+                new EmailField(Text("machine_enrolled.field_when"), UtcStamp(EnrolledUtc))
             }));
-            d.Blocks.Add(new EmailCalloutBlock("Not you? Revoke the machine and change your password now.", EmailCalloutToneEnum.Warning));
-            d.Blocks.Add(new EmailButtonBlock("Review machine", ReviewLink));
+            d.Blocks.Add(new EmailCalloutBlock(Text("machine_enrolled.warning"), EmailCalloutToneEnum.Warning));
+            d.Blocks.Add(Button("machine_enrolled.button", ReviewLink));
             return d;
         }
 

@@ -174,6 +174,12 @@ namespace MuxCloud.Core.Settings
                 Flag("telemetry.enableMetrics", Restart, s => s.Telemetry.EnableMetrics, (s, v) => s.Telemetry.EnableMetrics = v, "Emit metrics.", null),
                 Flag("telemetry.enableTraces", Restart, s => s.Telemetry.EnableTraces, (s, v) => s.Telemetry.EnableTraces = v, "Emit traces.", null),
                 Flag("telemetry.propagateContext", Restart, s => s.Telemetry.PropagateContext, (s, v) => s.Telemetry.PropagateContext = v, "Adopt inbound W3C trace context.", null),
+                Text("telemetry.otlpEndpoint", Restart, s => s.Telemetry.OtlpEndpoint, (s, v) => s.Telemetry.OtlpEndpoint = v, "OTLP gRPC collector endpoint, for example http://127.0.0.1:4317. Empty turns OTLP export off.", SettingsTextFormatEnum.Any, "MUXCLOUD_OTLP_ENDPOINT"),
+                Flag("telemetry.otlpTracesOnly", Restart, s => s.Telemetry.OtlpTracesOnly, (s, v) => s.Telemetry.OtlpTracesOnly = v, "Send only traces over OTLP, for an endpoint such as Tempo that accepts nothing else.", "MUXCLOUD_OTLP_TRACES_ONLY"),
+                Flag("telemetry.prometheusEnable", Restart, s => s.Telemetry.PrometheusEnable, (s, v) => s.Telemetry.PrometheusEnable = v, "Serve an internal Prometheus scrape endpoint at /metrics on its own port. Never expose it publicly.", "MUXCLOUD_PROMETHEUS_ENABLE"),
+                Text("telemetry.prometheusHostname", Restart, s => s.Telemetry.PrometheusHostname, (s, v) => s.Telemetry.PrometheusHostname = v, "Host name the scrape endpoint answers to; the container name inside Docker. No wildcards.", SettingsTextFormatEnum.Hostname, "MUXCLOUD_PROMETHEUS_HOSTNAME"),
+                Number("telemetry.prometheusPort", Restart, 1, 65535, s => s.Telemetry.PrometheusPort, (s, v) => s.Telemetry.PrometheusPort = (int)v, "Scrape endpoint port.", "MUXCLOUD_PROMETHEUS_PORT"),
+                Text("telemetry.lokiEndpoint", Restart, s => s.Telemetry.LokiEndpoint, (s, v) => s.Telemetry.LokiEndpoint = v, "Loki OTLP endpoint for server logs, for example http://127.0.0.1:3100/otlp. Empty turns log export off.", SettingsTextFormatEnum.Any, "MUXCLOUD_LOKI_ENDPOINT"),
 
                 Flag("push.enabled", Live, s => s.Push.Enabled, (s, v) => s.Push.Enabled = v, "Send mobile push notifications.", "MUXCLOUD_PUSH_ENABLED"),
                 Secret("push.expoAccessToken", Live, s => s.Push.ExpoAccessToken, (s, v) => s.Push.ExpoAccessToken = v, "Expo access token, needed only with Expo enhanced push security.", SettingsTextFormatEnum.Any, "MUXCLOUD_EXPO_ACCESS_TOKEN"),

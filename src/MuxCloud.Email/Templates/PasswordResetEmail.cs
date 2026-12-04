@@ -34,11 +34,11 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Reset your Mux Cloud password", Preheader = "Choose a new password. The link expires in an hour.", Heading = "Reset your password" };
+            EmailDocument d = NewDocument();
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock("Someone asked to reset the password for this Mux Cloud account. If that was you, choose a new password below."));
-            d.Blocks.Add(new EmailButtonBlock("Choose a new password", Link));
-            d.Blocks.Add(new EmailCalloutBlock("The link works once and expires in 1 hour. Resetting signs you out everywhere. If you did not ask for this, ignore this email and your password stays the same.", EmailCalloutToneEnum.Info));
+            d.Blocks.Add(new EmailParagraphBlock(Text("password_reset.intro")));
+            d.Blocks.Add(Button("password_reset.button", Link));
+            d.Blocks.Add(new EmailCalloutBlock(Text("password_reset.notice"), EmailCalloutToneEnum.Info));
             return d;
         }
 

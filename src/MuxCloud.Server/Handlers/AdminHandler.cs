@@ -287,10 +287,10 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">400 without a recipient.</exception>
         public async Task EmailTestAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
+            AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
             EmailTestRequest request = Api.ReadJson<EmailTestRequest>(ctx, rc);
             if (String.IsNullOrWhiteSpace(request.To)) throw InvalidInputException.ForField("to", "Required", "to is required.");
-            bool sent = await _Server.Email.SendTestAsync(request.To, ctx.Token).ConfigureAwait(false);
+            bool sent = await _Server.Email.SendTestAsync(request.To, admin.User.Locale, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse { Accepted = sent }).ConfigureAwait(false);
         }
 

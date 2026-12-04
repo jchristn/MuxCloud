@@ -34,17 +34,19 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Welcome to Mux Cloud", Preheader = "Connect a machine and pick up your conversations anywhere.", Heading = "You are all set" };
+            EmailDocument d = NewDocument();
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock("Your email is confirmed. To reach a machine from anywhere, sign in to Mux Cloud from mux on that machine:"));
+            d.Blocks.Add(new EmailParagraphBlock(Text("welcome.intro")));
             d.Blocks.Add(new EmailListBlock(new List<string>
             {
-                "Terminal: run mux cloud login",
-                "Desktop app or VS Code: open Mux Cloud and sign in",
-                "Local dashboard: Settings, then Mux Cloud"
+                Text("welcome.step_terminal", "command", "mux cloud login"),
+                Text("welcome.step_desktop"),
+                Text("welcome.step_dashboard")
             }, true));
-            d.Blocks.Add(new EmailParagraphBlock("Once it shows Connected, open Mux Cloud and pick the machine. You get its conversations exactly as if you were sitting at it."));
-            d.Blocks.Add(new EmailButtonBlock("Open Mux Cloud", DashboardUrl) { ShowFallbackLink = false });
+            d.Blocks.Add(new EmailParagraphBlock(Text("welcome.outro")));
+            EmailButtonBlock open = Button("welcome.button", DashboardUrl);
+            open.ShowFallbackLink = false;
+            d.Blocks.Add(open);
             return d;
         }
 

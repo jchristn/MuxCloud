@@ -22,6 +22,13 @@ namespace MuxCloud.Core.Requests
         [JsonPropertyName("lastName")]
         public string? LastName { get; set; } = null;
 
+        /// <summary>
+        /// Preferred locale for email, one of the 12 supported codes or a regional tag of one (pt-BR stores pt); null leaves
+        /// it unchanged. An unsupported value is rejected with 400.
+        /// </summary>
+        [JsonPropertyName("locale")]
+        public string? Locale { get; set; } = null;
+
         #endregion
     }
 }

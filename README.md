@@ -133,6 +133,10 @@ Settings live in `muxcloud.json` (path from `--config`, then `MUXCLOUD_SETTINGS_
 | `Push.Enabled` | `true` | `MUXCLOUD_PUSH_ENABLED` |
 | `Push.ExpoAccessToken` | | `MUXCLOUD_EXPO_ACCESS_TOKEN` |
 | `Tunnel.*` | heartbeat 20 s, 3 missed pings, 32 streams, 8 MiB bodies, 30 s first byte | |
+| `Telemetry.OtlpEndpoint` | empty (off) | `MUXCLOUD_OTLP_ENDPOINT` |
+| `Telemetry.OtlpTracesOnly` | `false` (`true` for a traces-only endpoint such as Tempo) | `MUXCLOUD_OTLP_TRACES_ONLY` |
+| `Telemetry.PrometheusEnable`, `PrometheusHostname`, `PrometheusPort` | `false`, `127.0.0.1`, `9464` | `MUXCLOUD_PROMETHEUS_ENABLE`, `_HOSTNAME`, `_PORT` |
+| `Telemetry.LokiEndpoint` | empty (off) | `MUXCLOUD_LOKI_ENDPOINT` |
 
 Changing `Auth.SigningKey` signs everyone out and invalidates every machine secret, so machines must sign in again. [EMAIL.md](EMAIL.md) covers email settings.
 
@@ -143,6 +147,26 @@ shown, and a field set by an environment variable is read only. "Restart server"
 drains tunnels and exits with code 75, so run the server under a supervisor that restarts it (the Docker compose file's
 `restart: unless-stopped`, or systemd's `Restart=on-failure`). Invalid values in `muxcloud.json` stop the server at
 startup with the field named. See [REST_API.md](REST_API.md#runtime-settings).
+
+### Telemetry
+
+The server measures itself with OpenTelemetry: Watson's HTTP metrics and request spans plus the `MuxCloud` meter and
+activity source (authentication and denials, audited domain events, tunnel handshakes, disconnects, heartbeats, and
+frames, relays by kind (`rest`, `sse`, `websocket`) with time to first byte, account events, push, email, every
+database call, maintenance, and request history writes). Histograms are in seconds and named `_seconds`; counters end
+in `_total`. Labels are a small fixed vocabulary: no identifiers, names, emails, URLs, tokens, or content ever become
+a label or span name, and conversation content is never measured.
+
+Nothing is exported until it is configured. `Telemetry.OtlpEndpoint` sends metrics, traces, and logs over OTLP gRPC;
+with `OtlpTracesOnly` it sends only traces there (for Tempo) and metrics go to the scrape endpoint instead.
+`PrometheusEnable` serves `/metrics` on its own listener (`PrometheusHostname:PrometheusPort`, loopback by default),
+never on the public port. `LokiEndpoint` ships the server's log lines, stamped with the trace id when written during a
+traced request. `Telemetry.Enable` turns all of it off.
+
+`docker compose --profile observability up -d` (in `docker/`) adds Prometheus, Tempo, Loki, and Grafana on
+`127.0.0.1`, with the Mux Cloud dashboards from `assets/grafana` (Overview, HTTP, Tunnel and relay, Auth and
+sessions, Events and push, Database and maintenance, Integrations). The header of `docker/compose.yaml` lists the
+`.env` values that point the server at them.
 
 ## Documentation
 

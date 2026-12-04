@@ -120,6 +120,22 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public bool MfaEnabled { get; set; } = false;
 
+        /// <summary>
+        /// Preferred locale for email and other server-rendered text, one of <see cref="SupportedLocales.All"/>.
+        /// Default en. Setting an unsupported or null value stores en; a regional tag such as pt-BR stores its language.
+        /// </summary>
+        public string Locale
+        {
+            get { return _Locale; }
+            set { _Locale = SupportedLocales.Normalize(value); }
+        }
+
+        #endregion
+
+        #region Private-Members
+
+        private string _Locale = SupportedLocales.Default;
+
         #endregion
     }
 }

@@ -1,6 +1,7 @@
 namespace MuxCloud.Server
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
@@ -9,6 +10,7 @@ namespace MuxCloud.Server
     using MuxCloud.Core.Services.Implementations;
     using MuxCloud.Core.Services.Interfaces;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Email;
     using MuxCloud.Protocol;
     using MuxCloud.Server.ApiDocs;
@@ -260,6 +262,8 @@ namespace MuxCloud.Server
         private ExpoPushSender? _ExpoSender = null;
         private Webserver? _Webserver = null;
         private Task? _Maintenance = null;
+        private TelemetryCollector? _Telemetry = null;
+        private readonly List<IDisposable> _Gauges = new List<IDisposable>();
         private bool _Disposed = false;
 
         #endregion
@@ -318,7 +322,10 @@ namespace MuxCloud.Server
             _ExpoSender = new ExpoPushSender(Settings.Push);
             _Devices = new DeviceService(_Database, Settings.Push, _Entitlements, _ExpoSender, _Sessions.Authorization) { Log = (string line) => LogError(line) };
             _Fanout = new MachineEventFanout(this);
-            MuxCloudTelemetry.RegisterGauges(() => Registry.Count, () => Events.Count);
+            _Gauges.Add(TunnelMetrics.Online.Register(() => Registry.Count));
+            _Gauges.Add(EventMetrics.Subscribers.Register(() => Events.Count));
+            _Telemetry = TelemetryCollector.Start(Settings.Telemetry, Settings.Server.NodeId, (string line) => LogError(line));
+            if (_Telemetry.Exports.Count > 0) Log("telemetry exporting " + String.Join(", ", _Telemetry.Exports));
 
             _Webserver = BuildWebserver();
             _Webserver.Start(_Stopping.Token);
@@ -362,6 +369,7 @@ namespace MuxCloud.Server
             try
             {
                 Logger?.Invoke(line);
+                _Telemetry?.Log(line);
             }
             catch (Exception)
             {
@@ -377,6 +385,7 @@ namespace MuxCloud.Server
             try
             {
                 (ErrorLogger ?? Logger)?.Invoke(line);
+                _Telemetry?.LogError(line);
             }
             catch (Exception)
             {
@@ -415,6 +424,9 @@ namespace MuxCloud.Server
                 {
                 }
 
+                foreach (IDisposable gauge in _Gauges) gauge.Dispose();
+                _Gauges.Clear();
+                _Telemetry?.Dispose();
                 _ExpoSender?.Dispose();
                 _Database?.Dispose();
                 _Stopping.Dispose();

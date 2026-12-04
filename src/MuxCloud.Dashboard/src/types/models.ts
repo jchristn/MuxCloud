@@ -64,6 +64,8 @@ export interface User {
   accountId: string;
   createdUtc: string;
   lastLoginUtc?: string;
+  /** Language of the user's email, one of the 12 supported locale codes. */
+  locale?: string;
 }
 
 export interface EntitlementFeature {

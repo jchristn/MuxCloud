@@ -10,6 +10,7 @@ namespace MuxCloud.Server.Services
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Core.Telemetry;
     using MuxCloud.Server.Http;
     using WatsonWebserver.Core;
 
@@ -93,9 +94,11 @@ namespace MuxCloud.Server.Services
                 try
                 {
                     await _Db.RequestHistory.CreateAsync(entry, CancellationToken.None).ConfigureAwait(false);
+                    MaintenanceMetrics.HistoryWrite("written");
                 }
                 catch (Exception e)
                 {
+                    MaintenanceMetrics.HistoryWrite("failed");
                     _OnError("request history capture failed: " + e.Message);
                 }
             });

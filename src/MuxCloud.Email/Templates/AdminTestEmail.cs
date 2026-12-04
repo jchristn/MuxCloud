@@ -34,13 +34,13 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Mux Cloud test email", Preheader = "Email delivery works.", Heading = "Email delivery works" };
-            d.Blocks.Add(new EmailParagraphBlock("This is a test message from Mux Cloud. If you can read it, outgoing email is configured correctly."));
+            EmailDocument d = NewDocument();
+            d.Blocks.Add(new EmailParagraphBlock(Text("admin_test.body")));
             d.Blocks.Add(new EmailFieldsBlock(new List<EmailField>
             {
-                new EmailField("Node", NodeId),
-                new EmailField("Provider", Provider),
-                new EmailField("Sent", DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " UTC")
+                new EmailField(Text("admin_test.field_node"), NodeId),
+                new EmailField(Text("admin_test.field_provider"), Provider),
+                new EmailField(Text("admin_test.field_sent"), DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture) + " UTC")
             }));
             return d;
         }

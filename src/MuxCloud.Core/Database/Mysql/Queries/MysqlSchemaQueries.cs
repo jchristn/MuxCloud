@@ -258,7 +258,8 @@ namespace MuxCloud.Core.Database.Mysql.Queries
                     "CREATE INDEX ix_devices_token ON devices (expo_push_token)"
                 })),
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3())),
-                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(MysqlMigration4Queries.Statements()))
+                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(MysqlMigration4Queries.Statements())),
+                new SchemaMigration(5, "User locale", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN locale VARCHAR(16) NOT NULL DEFAULT 'en'" }))
             };
         }
 

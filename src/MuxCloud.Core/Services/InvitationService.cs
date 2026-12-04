@@ -104,7 +104,7 @@ namespace MuxCloud.Core.Services
             await _Db.Invitations.CreateAsync(invitation, token).ConfigureAwait(false);
             await _Audit.WriteAsync("invitation.create", "success", tenant.Id, principal.User.Id, "invitation", invitation.Id, sourceIp, chosen, token).ConfigureAwait(false);
             string inviter = (principal.User.FirstName + " " + principal.User.LastName).Trim();
-            await _Notifier.SendInvitationAsync(invitation, tenant.Name, inviter.Length > 0 ? inviter : principal.User.Email, _Settings.Server.PublicUrl + "/invitations", token).ConfigureAwait(false);
+            await _Notifier.SendInvitationAsync(invitation, tenant.Name, inviter.Length > 0 ? inviter : principal.User.Email, _Settings.Server.PublicUrl + "/invitations", existing != null ? existing.Locale : principal.User.Locale, token).ConfigureAwait(false);
             return invitation;
         }
 
