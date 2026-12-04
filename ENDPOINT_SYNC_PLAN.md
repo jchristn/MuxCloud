@@ -69,7 +69,7 @@ The file name predates the wider scope; the owner asked for `ENDPOINT_SYNC_PLAN.
 | Repository | Command |
 | --- | --- |
 | Mux | `dotnet build src/Mux.sln` (zero warnings) |
-| Mux | `dotnet run --project src/Test.Automated/Test.Automated.csproj --framework net8.0` and `--framework net10.0` |
+| Mux | `dotnet run --project src/Test.Automated/Test.Automated.csproj --framework net10.0` (net10.0 only, D31) |
 | Mux | `dotnet test src/Test.Xunit3/Test.Xunit3.csproj`, `dotnet test src/Test.Nunit/Test.Nunit.csproj` (Test.Xunit became Test.Xunit3 in P5.3) |
 | Mux | VS Code extension: `npm ci && npm test` in `src/Mux.VSCode`; dashboard (after P4.1): `npm ci && npm test && npm run test:e2e` in `dashboard/` |
 | MuxCloud | `dotnet build src/MuxCloud.sln` |
@@ -108,6 +108,7 @@ Section 11.3 lists the release gates. Every task in phases 0 through 8 is done o
 | D27 | No 2.x releases. The phase 1 security fix ships in 3.0.0 only. Every `/v1.0/*` request to a 3.0 component (REST, events, WebSocket, enroll) returns `426 ClientUpgradeRequired` in the 2.x error shape, so old clients show a readable message. |
 | D28 | Benchmarks (P8.3) are built in 3.0.0 but do not block the release. |
 | D29 | Endpoint export masks secrets by default, and a separate audited route exports them unmasked (D21). |
+| D31 | .NET 8 is dropped from both products end to end (owner, 2026-12-03): every project, test runner, CI leg, script, installer, package, and doc targets .NET 10 only, and only net10.0 tests run. |
 
 ### 1.2 Defaults this plan adopts
 
@@ -358,6 +359,9 @@ Phase 5 notes, MuxCloud (as built):
 - P5.4: REST_API.md has an entry for every one of the 96 routes plus the two API document routes; the `DocsParity` suite checks that OpenAPI, REST_API.md, and the Postman collection list the same operations. D20 covers source files only, so REST_API.md (about 3,800 lines) is not size-limited. `release.yml` runs only on a `v<version>` tag push (a manual run is a dry run), refuses an existing image tag or NuGet version, and moves `latest` only for stable versions. `MuxCloud.Protocol` packs `LICENSE.md` as its license file. Compose `required: false` dependencies need Docker Compose 2.20 or later. The `/v1.0` 426 answer points to `docs/MIGRATING_TO_3.0.md`. The `/machines` overflow on Linux was a truncation cap acting as a minimum column width (`cell-fluid` fixes it).
 
 Phase 4 notes (as built):
+- P4.1 wave 1: the last 2.x-shaped Mux routes are per-record: `/sessions/{id}` (POST creates `ses_` ids), `/processes/{id}` and `/processes/stop-all`, `/memories/{id}`, `/skills/{id}` with `/skill-categories` and `/skill-packs/{id}`, `/worktrees/{name}`, `/usage/events/{id}` with `fromUtc`/`toUtc` (ISO 8601, end exclusive) replacing millisecond `from`/`to`, and `/prompt-catalog/{key}`. The `@mux/sdk` REST module is generated from the server's OpenAPI document (`generate-rest --check` gates drift), so SDK generation also corrected OpenAPI schemas. Referenced nested objects are optional in SDK types until OpenApiBuilders gets a nullable-reference form (P5.4). VS Code writes one record per action and patches settings; its v2 adapters are deleted. Saved sessions keep every message field (tool calls and reasoning).
+- P4.1 wave 2: the React dashboard is served at `/dashboard` by `DashboardAssets` (`/` redirects; relay base path honored). `dotnet build` runs the npm build when `dashboard/node_modules` exists; `MuxRequireDashboard=true` (CI) makes a missing build an error. Pages call typed functions in `dashboard/src/api/pending/` until they move to the `@mux/sdk` client (follow-up). The old dashboard is deleted. macOS visual baselines only; Linux skips the comparison until a Linux baseline run.
+- P4.5: `kind` is `choice` (default) or `confirm`; a `confirm` call with options (other than an empty array) or `multi_select: true` is `invalid_arguments`. `confirmed` is null when the user answered in free text. The run summary and run-state replies list `pendingQuestions` (id, question, `kind`, options, `multiSelect`). In print mode a `confirm` question gets a no-user answer telling the model to take the safer choice and state the assumption.
 - P4.3: the API Explorer stays admin-only at `/admin/explorer`. Spanish uses "grupo" for team because "equipo" already means a machine. Playwright screenshot baselines exist for macOS only; Linux baselines are committed (P5.4 slice), and the CI dashboard job runs inside the Playwright Docker image matching `@playwright/test`, so the two versions move together. Backend gaps listed in the dashboard's ROUTES.md: no member search, users sort only by email and created date, no MFA QR code.
 - P4.2 (dashboard): catalogs are split per area under each locale; `docs/I18N.md` holds the rules and glossary.
 
