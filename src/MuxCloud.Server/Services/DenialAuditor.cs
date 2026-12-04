@@ -109,7 +109,7 @@ namespace MuxCloud.Server.Services
                 TenantId = principal?.TenantId ?? String.Empty,
                 UserId = principal?.User.Id ?? String.Empty,
                 SessionId = principal?.Session.Id ?? String.Empty,
-                PrincipalType = principal == null ? "Anonymous" : (principal.User.IsAdmin ? "Administrator" : "User"),
+                PrincipalType = principal == null ? "Anonymous" : (principal.Credential != null ? "Credential" : (principal.User.IsAdmin ? "Administrator" : "User")),
                 AuthScheme = rc.AuthScheme.ToString(),
                 AuthnResult = principal != null ? "Success" : (CredentialPresented(ctx) ? "Invalid" : "NotFound"),
                 AuthzResult = status == 403 ? ((e as AccessDeniedException)?.AuthzResult ?? "DeniedImplicit") : (status == 404 ? "NotFound" : String.Empty),

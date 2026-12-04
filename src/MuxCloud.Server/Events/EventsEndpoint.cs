@@ -77,7 +77,7 @@ namespace MuxCloud.Server.Events
             {
                 Task pump = Task.Run(() => subscriber.PumpAsync(lifetime.Token), CancellationToken.None);
                 _Server.Events.Add(subscriber);
-                subscriber.Enqueue(ServerJson.Serialize(new EventMessage { Type = "server.connected", UserId = rc.Principal.User.Id, HeartbeatSeconds = HeartbeatSeconds }));
+                subscriber.Enqueue(ServerJson.Serialize(new EventMessage { Type = "server.connected", UserId = rc.Principal.User.Id, TenantId = rc.Principal.TenantId, HeartbeatSeconds = HeartbeatSeconds }));
                 Task beat = Task.Run(() => HeartbeatAsync(subscriber, lifetime.Token), CancellationToken.None);
                 try
                 {

@@ -4,6 +4,7 @@ import type {
   LoginRequest,
   LoginResponse,
   MeResponse,
+  PermissionsResponse,
   ResetResponse,
   SignupRequest,
   SignupResponse,
@@ -30,4 +31,11 @@ export const authApi = {
   resetPassword: (c: ApiClient, token: string, password: string) =>
     c.post<ResetResponse>(base + '/password/reset', { token, password }, { skipRefresh: true }),
   me: (c: ApiClient) => c.get<MeResponse>(base + '/me'),
+  /** Finish a sign in that answered 202 MfaRequired. */
+  loginMfa: (c: ApiClient, mfaToken: string, code: string, client?: LoginRequest['client']) =>
+    c.post<LoginResponse>(base + '/login/mfa', { mfaToken, code, client }, { skipRefresh: true }),
+  /** Pick the tenant after a tenant_selection_required sign in, or switch (signed in, no selection token). */
+  selectTenant: (c: ApiClient, tenantId: string, tenantSelectionToken?: string, client?: LoginRequest['client']) =>
+    c.post<LoginResponse>(base + '/tenant', { tenantId, tenantSelectionToken, client }, { skipRefresh: !!tenantSelectionToken }),
+  permissions: (c: ApiClient) => c.get<PermissionsResponse>(base + '/permissions'),
 };

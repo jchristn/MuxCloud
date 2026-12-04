@@ -5,7 +5,7 @@ Mux Cloud exposes three WebSocket surfaces. This document is the reference for a
 | Path | Who connects | Purpose |
 | --- | --- | --- |
 | `/v3.0/tunnel` | A mux machine (`Mux.Agent` or `mux serve`) | The machine's one persistent outbound connection. Carries every relayed request, response, and WebSocket channel. |
-| `/v3.0/events` | The cloud dashboard and the mobile app | Live account events: machines going online and offline, renames, removals, subscription changes. |
+| `/v3.0/events` | The cloud dashboard and the mobile app | Live tenant events: the session tenant's machines going online and offline, renames, removals, subscription changes. |
 | `/m/{machineId}/v3.0/ws` | The cloud dashboard and the mobile app | The machine's own mux WebSocket (`/v3.0/ws`), relayed through the tunnel. Its messages are defined by mux; see mux's `WEBSOCKETS_API.md`. |
 
 The tunnel contract is implemented by the `MuxCloud.Protocol` package, which both Mux Cloud and mux use. Field names, types, and defaults below match that package.
@@ -53,7 +53,9 @@ Example:
 
 ### 1.3 Machine credentials and enrollment
 
-A machine authenticates with a per-machine credential, never with the user's password. The user signs in once from any mux surface. Mux calls `POST /v3.0/api/machines/enroll` (see `REST_API.md`) with the user's email and password and a description of the machine. It receives a `machineId` (`mch_...`) and a `machineSecret` (`mcs_` plus 48 alphanumeric characters), saves both in `settings.json` under `cloud`, and discards the password. The secret is shown once. The cloud stores it encrypted and shows only its last four characters.
+A machine authenticates with a per-machine credential, never with the user's password. The user signs in once from any mux surface. Mux calls `POST /v3.0/api/machines/enroll` (see `REST_API.md`) with the user's email and password and a description of the machine. It receives a `machineId` (`mch_...`), a `machineSecret` (`mcs_` plus 48 alphanumeric characters), and the `tenantId` and `tenantName` the machine was enrolled into, saves the id and secret in `settings.json` under `cloud`, and discards the password. The secret is shown once. The cloud stores it encrypted and shows only its last four characters.
+
+The machine credential is bound to that tenant. A user with several tenants names one in the enroll request (`tenantId`, by id or name), and a user with MFA on adds `mfaCode`. Everyone in the tenant with `machines.relay.any` can use the machine; the user who enrolled it can with `machines.relay.own`. The handshake is refused with `4403` once that user is no longer an active member of the tenant, or the tenant or its account is disabled.
 
 Re-enrolling from the same machine (same fingerprint, same user) keeps the `machineId`, rotates the secret, and clears a revocation. Removing or revoking the machine in the dashboard invalidates the secret and closes any live tunnel with `4403`. So does signing out on the machine itself: mux calls `POST /v3.0/api/machines/sign-out` with a sign-out proof (the handshake proof with the prefix `mux-signout:` instead of `mux-tunnel:`, see `REST_API.md`) before it deletes its local credential.
 
@@ -61,9 +63,9 @@ Re-enrolling from the same machine (same fingerprint, same user) keeps the `mach
 
 1. The machine opens `wss://app.usemux.ai/v3.0/tunnel`. No upgrade headers are needed.
 2. Within 15 seconds it sends `tunnel.hello` as the first frame. Anything else, or nothing, closes the socket with `4400`.
-3. The cloud checks the protocol version (`4426` if unsupported), the timestamp (`4400` if more than 120 seconds from server time, so a machine with a skewed clock keeps retrying and shows the reason), the nonce (rejected if seen in the last 5 minutes), the machine record (`4401` if unknown or if its stored secret can no longer be read, for example after `Auth.SigningKey` changed; `4403` if revoked or the user is deactivated), and the proof (`4401` if wrong, compared in constant time). Failed handshakes count toward a per-IP and per-machine lockout (`4429`).
+3. The cloud checks the protocol version (`4426` if unsupported), the timestamp (`4400` if more than 120 seconds from server time, so a machine with a skewed clock keeps retrying and shows the reason), the nonce (rejected if seen in the last 5 minutes), the machine record (`4401` if unknown or if its stored secret can no longer be read, for example after `Auth.SigningKey` changed; `4403` if revoked, the user is deactivated, the user is no longer a member of the machine's tenant, or the tenant is disabled), and the proof (`4401` if wrong, compared in constant time). Failed handshakes count toward a per-IP and per-machine lockout (`4429`).
 4. If the machine already has a live tunnel, the cloud closes the older one with `4409` and fails its in-flight streams. Cleanup of the older connection never touches the newer one: the registry entry is removed only if it still holds the older `connectionId`.
-5. The cloud sends `tunnel.welcome`. **The machine is online from this moment**, not from socket open. Account subscribers receive `machine.online`.
+5. The cloud sends `tunnel.welcome`. **The machine is online from this moment**, not from socket open. Event subscribers in the machine's tenant receive `machine.online`.
 6. Both sides send `tunnel.ping` every `heartbeatSeconds` (default 20). The other side answers with `tunnel.pong` echoing the nonce. Three consecutive unanswered pings mean the connection is dead: the cloud closes it with `4408` and marks the machine offline, and the machine reconnects.
 7. The cloud sends `http.request` and `ws.open` frames as clients use the machine. Streams and channels run concurrently, up to `maxConcurrentStreams`.
 8. The machine may send `machine.status` at any time.
@@ -127,6 +129,8 @@ proof   = lowercase_hex( HMAC-SHA256( key = UTF8(machineSecret), data = UTF8(mes
 | `maxConcurrentStreams` | integer | Largest number of concurrent streams and channels. Default 32. |
 | `capabilities` | string[] | Capabilities in effect: the intersection of both sides |
 | `machineName` | string | Name the cloud holds for the machine (it may have been renamed in the dashboard) |
+| `tenantId` | string | Tenant the machine belongs to (`ten_...`). Added in 3.0.0; an older relay omits it, which parses as empty. |
+| `tenantName` | string | The tenant's display name, for the machine to show beside its cloud status. Added in 3.0.0; empty when omitted. |
 
 #### `tunnel.ping` and `tunnel.pong` (either direction)
 
@@ -223,7 +227,7 @@ types. The cloud checks it with `MachineTunnel.Supports`.
 | --- | --- | --- |
 | `4400` | Bad or missing handshake, or the machine's clock is more than 120 seconds off | Yes, with backoff |
 | `4401` | Unknown machine or wrong proof | No. The user signs in again. |
-| `4403` | Machine removed or revoked | No. The user signs in again. |
+| `4403` | Machine removed or revoked, or its enrolling user left the tenant | No. The user signs in again. |
 | `4408` | Heartbeat timeout | Yes |
 | `4409` | Replaced by a newer connection | Not on this connection |
 | `4426` | Protocol version unsupported, or the 2.x tunnel path. Reason: `Update mux to 3.0 to reconnect to Mux Cloud` | No. Upgrade mux. |
@@ -274,14 +278,14 @@ Each body is an `ErrorResponse` (REST_API.md) with `message` and `requestId` as 
 
 ---
 
-## 2. Account events (`/v3.0/events`)
+## 2. Tenant events (`/v3.0/events`)
 
 ### 2.1 Authentication
 
 - **Browser:** the session cookie set at login travels on the upgrade request. The `Origin` header must be the cloud origin (`https://app.usemux.ai`).
 - **Mobile:** request a single-use ticket with `POST /v3.0/api/ws-tickets` (valid for 30 seconds) and connect to `/v3.0/events?ticket=<ticket>`.
 
-A failed authentication closes the socket with `4401`.
+A failed authentication closes the socket with `4401`. The socket receives the events of the session's tenant (the tenant the cookie's session or the ticket was issued in), and needs `machines.read` there; a caller without it is closed with `4403`. Switching tenant (`POST /v3.0/api/auth/tenant`) ends the session the socket was opened with, so reconnect after a switch.
 
 ### 2.2 Messages (server to client)
 
@@ -289,12 +293,12 @@ Every message is `{ "type": "...", "timestampUtc": "...", ... }`.
 
 | Type | Fields | When |
 | --- | --- | --- |
-| `server.connected` | `userId`, `heartbeatSeconds` | After authentication |
-| `machine.online` | `machine` | A machine's tunnel was accepted |
+| `server.connected` | `userId`, `tenantId`, `heartbeatSeconds` | After authentication |
+| `machine.online` | `machine` | A machine of the tenant connected |
 | `machine.offline` | `machine` | A machine's tunnel closed or timed out |
 | `machine.updated` | `machine` | Renamed, new mux version, or new counters from `machine.status` |
 | `machine.removed` | `machineId` | Deleted or revoked |
-| `subscription.updated` | `entitlements` | Plan or entitlement change |
+| `subscription.updated` | `entitlements` | The tenant account's plan or entitlements changed |
 | `ping` | none | Every `heartbeatSeconds`. Clients may ignore it. |
 
 `machine` is the same object `GET /v3.0/api/machines/{id}` returns: `id`, `name`, `hostname`, `os`, `muxVersion`, `online`, `lastSeenUtc`, `activeRuns`, `awaitingApproval`, `remoteToolApproval`.
@@ -309,6 +313,6 @@ Every message is `{ "type": "...", "timestampUtc": "...", ... }`.
 
 ## 3. Relayed machine WebSocket (`/m/{machineId}/v3.0/ws`)
 
-The cloud dashboard and the mobile app open the machine's own mux WebSocket through the relay. Authentication is the same as the events socket (cookie and Origin for browsers, ticket for mobile). After authentication, the cloud checks that the machine belongs to the user, that the plan includes `web.access` (cookie) or `mobile.access` (ticket), and that the machine is online. Failures close the client socket with `4401` (not authenticated), `4404` (machine not found), `4402` (entitlement), or `4503` (machine offline, or the tunnel's stream limit is reached). It then opens a `ws.*` channel on the machine's tunnel and passes frames through untouched. The frames are mux's own `/v3.0/ws` protocol, including `subscribe`, `approve`, `answer`, and run event frames such as `approval_requested`, `ask_user`, and `ask_user_resolved`. They are documented in mux's `WEBSOCKETS_API.md`.
+The cloud dashboard and the mobile app open the machine's own mux WebSocket through the relay. Authentication is the same as the events socket (cookie and Origin for browsers, ticket for mobile). After authentication, the cloud checks that the machine belongs to the session's tenant and that the caller may relay to it (`machines.relay.own` for a machine they enrolled, `machines.relay.any` otherwise), that the tenant's plan includes `web.access` (cookie) or `mobile.access` (ticket), and that the machine is online. Failures close the client socket with `4401` (not authenticated), `4404` (machine not found or in another tenant), `4403` (missing the relay permission), `4402` (entitlement), or `4503` (machine offline, or the tunnel's stream limit is reached). It then opens a `ws.*` channel on the machine's tunnel and passes frames through untouched. The frames are mux's own `/v3.0/ws` protocol, including `subscribe`, `approve`, `answer`, and run event frames such as `approval_requested`, `ask_user`, and `ask_user_resolved`. They are documented in mux's `WEBSOCKETS_API.md`.
 
 When the tunnel drops, every relayed socket for that machine closes with `1001`. Clients reconnect when `machine.online` arrives on the events socket.
