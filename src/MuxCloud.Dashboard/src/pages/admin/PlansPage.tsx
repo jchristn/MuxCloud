@@ -17,6 +17,9 @@ import { FEATURE_KEYS } from '../../lib/entitlements';
 import { formatCurrency } from '../../lib/format';
 import type { Plan, PlanRequest } from '../../types';
 
+/** A plan code is a wire identifier, the same in every language. */
+const PLAN_CODE_EXAMPLE = 'pro';
+
 interface FeatureRow {
   key: string;
   limit: string;
@@ -113,7 +116,7 @@ function PlanModal({
               value={form.code}
               disabled={mode === 'edit'}
               onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase() })}
-              placeholder="pro"
+              placeholder={PLAN_CODE_EXAMPLE}
             />
           </div>
           <div className="field">

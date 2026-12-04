@@ -7,14 +7,17 @@ import { expand, pseudoTree, rtl } from './pseudo';
 import { TRANSLATIONS } from './translations';
 
 export { en } from './en';
-export type { Catalog } from './en';
+export type { Catalog, LocaleCatalog } from './en';
 export * from './locales';
 
 type Tree = { [key: string]: string | Tree };
 
 export const resources: Record<string, { translation: Catalog }> = {
   en: { translation: en },
-  ...Object.fromEntries(Object.entries(TRANSLATIONS).map(([code, catalog]) => [code, { translation: catalog }])),
+  // Translations differ from English only in plural forms, which i18next picks per language.
+  ...Object.fromEntries(
+    Object.entries(TRANSLATIONS).map(([code, catalog]) => [code, { translation: catalog as unknown as Catalog }]),
+  ),
   'qps-ploc': { translation: pseudoTree(en as unknown as Tree, expand) as unknown as Catalog },
   'qps-rtl': { translation: pseudoTree(en as unknown as Tree, rtl) as unknown as Catalog },
 };

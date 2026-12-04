@@ -36,6 +36,10 @@ export const authApi = {
     c.post<LoginResponse>(base + '/login/mfa', { mfaToken, code, client }, { skipRefresh: true }),
   /** Pick the tenant after a tenant_selection_required sign in, or switch (signed in, no selection token). */
   selectTenant: (c: ApiClient, tenantId: string, tenantSelectionToken?: string, client?: LoginRequest['client']) =>
-    c.post<LoginResponse>(base + '/tenant', { tenantId, tenantSelectionToken, client }, { skipRefresh: !!tenantSelectionToken }),
+    c.post<LoginResponse>(
+      base + '/tenant',
+      { tenantId, tenantSelectionToken, client },
+      { skipRefresh: !!tenantSelectionToken },
+    ),
   permissions: (c: ApiClient) => c.get<PermissionsResponse>(base + '/permissions'),
 };
