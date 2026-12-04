@@ -98,6 +98,27 @@ first store build the owner needs:
 `eas.json` has `development` (simulator / APK), `preview` (TestFlight and Play internal track), and `production`
 profiles. Nothing here builds or submits automatically.
 
+## Over-the-air updates
+
+The binary (native code, version, and build number) ships only through the stores. JavaScript and asset fixes for a
+binary already installed can ship as EAS Update updates, without a store review, under these rules:
+
+- **Channels.** Each build profile in `eas.json` has its own channel: `development`, `preview`, `production`. A binary
+  only receives updates published to its own channel, so a preview update never reaches store users.
+- **Runtime version.** `runtimeVersion` uses the `fingerprint` policy: it is a hash of the native project (dependencies
+  with native code, config plugins, `app.config.ts` native settings). An update reaches only binaries with the same
+  fingerprint, so a JavaScript update that needs new native code cannot load on an older binary. Any native change
+  needs a new store binary.
+- **Code signing.** `updates.codeSigningCertificate` is `certs/certificate.pem` (committed; key id `main`, algorithm
+  `rsa-v1_5-sha256`, valid ten years from 2026-12-04). The app refuses any update whose manifest is not signed with the
+  matching private key. `npx expo-updates codesigning:generate` wrote the key pair to `keys/` (`private-key.pem`,
+  `public-key.pem`), which the root `.gitignore` excludes; keep the private key in the private ops folder, never in
+  Git. Losing it means no further signed updates for binaries carrying this certificate until a new binary ships with a
+  new certificate.
+- **Publishing** (owner go-ahead only, like every release): `npx eas-cli update --channel production --message "..."
+  --private-key-path <path to private-key.pem>`. EAS signs the manifest with that key. Nothing in this repository or in
+  CI publishes an update.
+
 ## Dependency audit
 
 `npm run audit:check` fails on any advisory not reviewed in `audit-allowlist.json`. The three listed today

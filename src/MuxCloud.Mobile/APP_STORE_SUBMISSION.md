@@ -250,3 +250,8 @@ npx eas-cli submit -p ios --profile production       # TestFlight
 
 Build numbers (`ios.buildNumber`, `android.versionCode` in `app.config.ts`) must increase for every store upload; the
 marketing version stays 2.0.0.
+
+Each profile builds into its own EAS Update channel (`development`, `preview`, `production`; README.md "Over-the-air
+updates"). The 3.0 binary is the first with `expo-updates`: its runtime version is the native fingerprint, and it
+accepts only updates signed with the private key that matches the committed `certs/certificate.pem`. The binary itself
+always ships through this store process; over-the-air updates carry JavaScript and asset fixes only.

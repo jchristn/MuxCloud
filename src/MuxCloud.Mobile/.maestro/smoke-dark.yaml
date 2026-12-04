@@ -1,0 +1,14 @@
+# The smoke flow in the dark theme: sign in, switch App settings > Appearance to Dark, then tour the app.
+appId: ai.usemux.app
+# MUX_SERVER_URL below is the default; `maestro test -e MUX_SERVER_URL=...` overrides it. MUX_EMAIL and MUX_PASSWORD
+# must be passed with -e (or exported) every time.
+env:
+  MUX_SERVER_URL: https://app.usemux.ai
+---
+- runFlow: flows/sign-in.yaml
+- tapOn: "Account"
+- tapOn: "App settings"
+- tapOn: "Dark"
+- back
+- tapOn: "Machines"
+- runFlow: flows/tour.yaml

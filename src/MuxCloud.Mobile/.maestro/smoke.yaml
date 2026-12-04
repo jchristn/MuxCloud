@@ -1,0 +1,10 @@
+# Mux mobile smoke flow (ENDPOINT_SYNC_PLAN.md P4.4, audit MOB-15). Needs a running build of the app on a simulator or
+# device and a Mux Cloud account with at least one online machine. See README.md in this folder.
+appId: ai.usemux.app
+# MUX_SERVER_URL below is the default; `maestro test -e MUX_SERVER_URL=...` overrides it. MUX_EMAIL and MUX_PASSWORD
+# must be passed with -e (or exported) every time.
+env:
+  MUX_SERVER_URL: https://app.usemux.ai
+---
+- runFlow: flows/sign-in.yaml
+- runFlow: flows/tour.yaml

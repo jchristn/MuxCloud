@@ -1,0 +1,23 @@
+# Sub-flow: point the app at MUX_SERVER_URL and sign in with MUX_EMAIL and MUX_PASSWORD. Ends on the machines list.
+appId: ai.usemux.app
+---
+- launchApp:
+    clearState: true
+- tapOn: "Change server"
+- tapOn:
+    id: "server-url"
+- eraseText
+- inputText: ${MUX_SERVER_URL}
+- tapOn: "Connect"
+- tapOn:
+    id: "email"
+- inputText: ${MUX_EMAIL}
+- tapOn:
+    id: "password"
+- inputText: ${MUX_PASSWORD}
+- hideKeyboard
+- tapOn:
+    id: "sign-in"
+- extendedWaitUntil:
+    visible: "Machines"
+    timeout: 20000

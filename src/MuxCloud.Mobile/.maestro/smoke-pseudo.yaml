@@ -1,0 +1,18 @@
+# The pseudo-locales (development builds only: App settings lists qps-ploc and qps-rtl when __DEV__ is set). Signs in,
+# opens App settings, and screenshots it in the expansion pseudo-locale and then in right-to-left. The locale rows keep
+# their English names as subtitles, so they can be found in any language.
+appId: ai.usemux.app
+env:
+  MUX_SERVER_URL: https://app.usemux.ai
+---
+- runFlow: flows/sign-in.yaml
+- tapOn: "Account"
+- tapOn: "App settings"
+- scrollUntilVisible:
+    element: "Pseudo \\(expansion\\)"
+- tapOn: "Pseudo \\(expansion\\)"
+- takeScreenshot: pseudo-ploc-settings
+- scrollUntilVisible:
+    element: "Pseudo \\(RTL\\)"
+- tapOn: "Pseudo \\(RTL\\)"
+- takeScreenshot: pseudo-rtl-settings
