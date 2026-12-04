@@ -1,4 +1,5 @@
 import { ApiError } from '../api/ApiError';
+import { relayError } from '../api/relay';
 import type { FieldErrorBody } from '../types';
 
 /** Error codes the catalog translates under `errors.<code>`. Anything else falls back to `errors.generic`. */
@@ -101,7 +102,9 @@ function argsOf(body: unknown): Record<string, string> {
   return args && typeof args === 'object' ? (args as Record<string, string>) : {};
 }
 
-export function errorText(error: unknown): ErrorText {
+/** The translation key, values, and details for an error: the relay's, the machine's (`@mux/sdk`), or any other. */
+export function errorText(failure: unknown): ErrorText {
+  const error = relayError(failure);
   if (error instanceof ApiError) {
     const code = (KNOWN_ERROR_CODES as readonly string[]).includes(error.code) ? error.code : 'generic';
     const values: Record<string, string | number> = { status: error.status, ...argsOf(error.body) };
@@ -128,8 +131,9 @@ export function errorText(error: unknown): ErrorText {
  * Per-field messages from a 400 (`errors[]`, or the top-level `field` and `detailCode`), keyed by field name, for
  * inline validation next to the matching input. Empty for any other error.
  */
-export function fieldErrors(error: unknown): Record<string, FieldMessage> {
+export function fieldErrors(failure: unknown): Record<string, FieldMessage> {
   const out: Record<string, FieldMessage> = {};
+  const error = relayError(failure);
   if (!(error instanceof ApiError) || error.status !== 400) return out;
   const body = error.body as { errors?: FieldErrorBody[] } | null;
   for (const item of body?.errors ?? []) {

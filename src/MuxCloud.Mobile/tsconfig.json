@@ -5,6 +5,7 @@
     "noFallthroughCasesInSwitch": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
+    "allowImportingTsExtensions": true,
     "forceConsistentCasingInFileNames": true,
     "types": [
       "jest",
@@ -16,6 +17,9 @@
       ],
       "@dashboard/*": [
         "../MuxCloud.Dashboard/src/*"
+      ],
+      "@mux/sdk/rest": [
+        "../vendor/mux-sdk/src/rest/index.ts"
       ]
     }
   },

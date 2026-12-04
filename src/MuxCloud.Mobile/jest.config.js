@@ -1,7 +1,7 @@
 // Jest (jest-expo preset, React Native environment). Shared dashboard modules are imported through the same aliases
 // Metro uses, and bare imports from them resolve from this project (jest.resolver.js).
 const path = require('path');
-const { sharedRoots } = require('./sharing.config');
+const { muxSdkRest, sharedRoots } = require('./sharing.config');
 
 const local = (name) => path.join(__dirname, 'node_modules', name);
 
@@ -14,6 +14,7 @@ module.exports = {
   moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/src/$1',
     '^@dashboard/(.*)$': path.join(sharedRoots.dashboardSrc, '$1'),
+    '^@mux/sdk/rest$': muxSdkRest,
     '^react$': local('react'),
     '^react/(.*)$': local('react') + '/$1',
   },

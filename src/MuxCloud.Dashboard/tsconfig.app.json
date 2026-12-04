@@ -13,10 +13,13 @@
     "noUncheckedSideEffectImports": true,
     "isolatedModules": true,
     "moduleDetection": "force",
-    "allowImportingTsExtensions": false,
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    // @mux/sdk is vendored at src/vendor/mux-sdk (scripts/vendor-mux-sdk.sh) and compiled from its TypeScript source,
+    // which imports with .ts extensions.
+    "paths": { "@mux/sdk/rest": ["../vendor/mux-sdk/src/rest/index.ts"] }
   },
   "include": ["src"]
 }

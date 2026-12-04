@@ -10,7 +10,7 @@ export { ticketsApi } from './tickets';
 export { healthApi } from './health';
 export { adminApi } from './admin';
 export { requestHistoryApi } from './requestHistory';
-export { relayApi, relayPath } from './relay';
+export { machineClient, MUX_PAGE_SIZE, relayApi, relayError, relayFetch, relayPath } from './relay';
 export { tenancyApi } from './tenancy';
 export { credentialsApi, mfaApi } from './security';
 export { auditApi } from './audit';
