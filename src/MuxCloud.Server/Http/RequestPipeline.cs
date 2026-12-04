@@ -30,7 +30,7 @@ namespace MuxCloud.Server.Http
         /// <summary>
         /// Message in the 426 answer to <c>/v1.0</c> requests.
         /// </summary>
-        public const string LegacyMessage = "This version of Mux Cloud needs a newer client. Update the Mux Cloud app, reload the dashboard, or update mux to 3.0.";
+        public const string LegacyMessage = "This version of Mux Cloud needs a newer client. Update the Mux Cloud app, reload the dashboard, or update mux to 3.0. Scripts: see docs/MIGRATING_TO_3.0.md at https://github.com/jchristn/MuxCloud.";
 
         #endregion
 

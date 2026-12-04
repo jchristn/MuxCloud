@@ -97,7 +97,7 @@ export function ConversationsPage() {
       mobile: 'title',
       sortValue: (r) => (r.session.title ?? '').toLowerCase(),
       render: (r) => (
-        <div className="cell-stack">
+        <div className="cell-stack cell-fluid">
           <div className="cell-title truncate">{r.session.title || t('conversations.untitled')}</div>
           {r.session.workingDirectory ? (
             <div className="cell-sub mono truncate" title={r.session.workingDirectory}>

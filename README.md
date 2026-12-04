@@ -57,7 +57,14 @@ The machine side lives in the mux repository. The wire contract is the `MuxCloud
 
 `build-server.sh` / `build-server.bat <tag>` (or `build-all`) builds `jchristn77/muxcloud-server` for `linux/amd64` and
 `linux/arm64/v8` on the `cloud-jchristn77-jchristn77` buildx builder, pushes `:<tag>` and `:latest` to Docker Hub, and
-pulls both locally. The dashboard is built into the server image, so it is the only image.
+pulls both locally. Version tags are immutable: both scripts refuse a tag that is already on Docker Hub. The dashboard
+is built into the server image, so it is the only image.
+
+Releases are cut by pushing a `v<version>` tag (`.github/workflows/release.yml`): the tag must equal `<Version>` in
+`src/Directory.Build.props` and `CHANGELOG.md` must have a `## [<version>]` section. The workflow tests, builds and
+smoke-tests the image on both architectures, packs `MuxCloud.Protocol` with symbols and its license file, then pushes
+the multi-arch image and the package and creates the GitHub Release. Running it by hand is a dry run that publishes
+nothing.
 
 ## Getting started with Docker
 
@@ -176,6 +183,9 @@ sessions, Events and push, Database and maintenance, Integrations). The header o
 | [REST_API.md](REST_API.md) | Every REST route |
 | [WEBSOCKETS_API.md](WEBSOCKETS_API.md) | Tunnel protocol, account events, relayed sockets |
 | [EMAIL.md](EMAIL.md) | Email providers, layout, templates |
+| [CHANGELOG.md](CHANGELOG.md) | Changes by release |
+| [docs/MIGRATING_TO_3.0.md](docs/MIGRATING_TO_3.0.md) | Upgrading API clients and self-hosted servers from 2.x |
+| [assets/postman](assets/postman) | Postman collection for every route |
 
 ## Testing
 

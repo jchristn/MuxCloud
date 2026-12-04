@@ -88,7 +88,14 @@ services:
       MSSQL_SA_PASSWORD: ${MUXCLOUD_DB_PASSWORD:?set MUXCLOUD_DB_PASSWORD}
     volumes:
       - muxcloud-sqlserver:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S 127.0.0.1 -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
+  # A one-shot job, so it has no healthcheck: the server waits for it with service_completed_successfully.
   # Creates the bind-mounted folders and gives them to the server's non-root user (uid 1654 in the .NET image), and
   # lets that user's group write muxcloud.json while the file stays yours on the host.
   muxcloud-init:
@@ -104,9 +111,17 @@ services:
   muxcloud-server:
     image: ${MUXCLOUD_SERVER_IMAGE:-jchristn77/muxcloud-server:v3.0.0}
     restart: unless-stopped
+    # Every database this file can start is a healthy dependency; the ones whose profile is off are skipped
+    # (required: false, Docker Compose 2.20 or later).
     depends_on:
       postgres:
         condition: service_healthy
+      mysql:
+        condition: service_healthy
+        required: false
+      sqlserver:
+        condition: service_healthy
+        required: false
       muxcloud-init:
         condition: service_completed_successfully
     ports:
@@ -150,6 +165,9 @@ services:
     profiles: ["observability"]
     restart: unless-stopped
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=15d"]
+    depends_on:
+      muxcloud-server:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${MUXCLOUD_PROMETHEUS_UI_PORT:-9090}:9090"
     volumes:

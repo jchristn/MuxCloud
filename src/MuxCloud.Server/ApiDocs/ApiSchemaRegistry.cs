@@ -12,7 +12,7 @@ namespace MuxCloud.Server.ApiDocs
     /// <summary>
     /// Builds OpenAPI component schemas from the request and response types by reflection, following the server's
     /// JSON rules (<see cref="Http.ServerJson"/>): camelCase or <see cref="JsonPropertyNameAttribute"/> names, enums
-    /// as camelCase strings, <see cref="JsonIgnoreAttribute"/> members left out. Object types become named components
+    /// as camelCase strings, members marked <see cref="JsonIgnoreCondition.Always"/> left out. Object types become named components
     /// referenced with <c>$ref</c>; a page of T becomes the component <c>TPage</c>.
     /// Thread safety: not thread safe; build the document once at startup.
     /// </summary>
@@ -119,7 +119,7 @@ namespace MuxCloud.Server.ApiDocs
                 List<string> required = new List<string>();
                 foreach (PropertyInfo property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
                 {
-                    if (property.GetIndexParameters().Length > 0 || property.GetCustomAttribute<JsonIgnoreAttribute>() != null) continue;
+                    if (property.GetIndexParameters().Length > 0 || property.GetCustomAttribute<JsonIgnoreAttribute>()?.Condition == JsonIgnoreCondition.Always) continue;
                     JsonPropertyNameAttribute? named = property.GetCustomAttribute<JsonPropertyNameAttribute>();
                     string json = named?.Name ?? JsonNamingPolicy.CamelCase.ConvertName(property.Name);
                     OpenApiSchemaMetadata propertySchema = For(property.PropertyType);
