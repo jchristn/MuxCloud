@@ -113,6 +113,35 @@ namespace MuxCloud.Server
         }
 
         /// <summary>
+        /// Tenant lifecycle and member service (available after <see cref="StartAsync"/>).
+        /// </summary>
+        public TenantService Tenants
+        {
+            get { return _Tenants ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// Tenant invitation service (available after <see cref="StartAsync"/>).
+        /// </summary>
+        public InvitationService Invitations
+        {
+            get { return _Invitations ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// API key credential service (available after <see cref="StartAsync"/>).
+        /// </summary>
+        public CredentialService Credentials
+        {
+            get { return _Credentials ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// Authenticates requests that carry an API key credential.
+        /// </summary>
+        public CredentialAuthenticator CredentialAuth { get; }
+
+        /// <summary>
         /// Billing provider.
         /// </summary>
         public IBillingProvider Billing { get; set; } = new NullBillingProvider();
@@ -224,6 +253,9 @@ namespace MuxCloud.Server
         private DenialAuditor? _Denials = null;
         private AuthRateLimiter? _AuthLimiter = null;
         private DeviceService? _Devices = null;
+        private TenantService? _Tenants = null;
+        private InvitationService? _Invitations = null;
+        private CredentialService? _Credentials = null;
         private MachineEventFanout? _Fanout = null;
         private ExpoPushSender? _ExpoSender = null;
         private Webserver? _Webserver = null;
@@ -244,6 +276,7 @@ namespace MuxCloud.Server
             ArgumentNullException.ThrowIfNull(settings);
             Settings = settings;
             Origins = new OriginPolicy(settings.Server);
+            CredentialAuth = new CredentialAuthenticator(this);
             RuntimeSettings = new RuntimeSettingsService(settings);
             Dashboard = new DashboardFiles(settings.Server.DashboardDirectory);
             Email = new EmailService(settings) { Log = (string line) => Log(line) };
@@ -278,9 +311,12 @@ namespace MuxCloud.Server
             _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter);
             _Accounts = new AccountService(_Database, Email, _Audit);
             _Machines = new MachineService(_Database, Settings, protector, _Sessions, _Entitlements, Email, _Audit);
+            _Tenants = new TenantService(_Database, _Sessions, _Machines, _Audit);
+            _Invitations = new InvitationService(_Database, Settings, Email, _Sessions, _Audit);
+            _Credentials = new CredentialService(_Database, protector, _Sessions, _Audit);
             _RequestHistory = new RequestHistoryService(_Database, Settings.RequestHistory, (string line) => LogError(line));
             _ExpoSender = new ExpoPushSender(Settings.Push);
-            _Devices = new DeviceService(_Database, Settings.Push, _Entitlements, _ExpoSender) { Log = (string line) => LogError(line) };
+            _Devices = new DeviceService(_Database, Settings.Push, _Entitlements, _ExpoSender, _Sessions.Authorization) { Log = (string line) => LogError(line) };
             _Fanout = new MachineEventFanout(this);
             MuxCloudTelemetry.RegisterGauges(() => Registry.Count, () => Events.Count);
 
@@ -416,6 +452,8 @@ namespace MuxCloud.Server
             new AdminRoutes(this).Register(app);
             new RequestHistoryRoutes(this).Register(app);
             new AuditRoutes(this).Register(app);
+            new TenantRoutes(this).Register(app);
+            new SecurityRoutes(this).Register(app);
 
             TunnelEndpoint tunnel = new TunnelEndpoint(this);
             app.WebSocket(TunnelProtocol.TunnelPath, tunnel.HandleAsync);
@@ -443,6 +481,7 @@ namespace MuxCloud.Server
                 IncludeContentRoutes = false
             };
             openApi.SecuritySchemes["bearerAuth"] = new OpenApiSecurityScheme { Type = "http", Scheme = "bearer", BearerFormat = "opaque", Description = "Access token from POST /v3.0/api/auth/login with client mobile." };
+            openApi.SecuritySchemes["accessKey"] = new OpenApiSecurityScheme { Type = "apiKey", In = "header", Name = "x-access-key", Description = "API key credential: x-access-key with x-secret-key, or with x-date, x-nonce, and x-signature (see REST_API.md)." };
             openApi.SecuritySchemes["cookieAuth"] = new OpenApiSecurityScheme { Type = "apiKey", In = "cookie", Name = MuxCloud.Core.Constants.SessionCookieName, Description = "Session cookie set by POST /v3.0/api/auth/login with client web." };
             app.UseOpenApi(openApi);
         }

@@ -34,6 +34,12 @@ namespace MuxCloud.Core.Requests
         [JsonPropertyName("deviceName")]
         public string? DeviceName { get; set; } = null;
 
+        /// <summary>
+        /// Tenant to sign in to, or null: one tenant signs in there, several answer tenant_selection_required.
+        /// </summary>
+        [JsonPropertyName("tenantId")]
+        public string? TenantId { get; set; } = null;
+
         #endregion
     }
 }

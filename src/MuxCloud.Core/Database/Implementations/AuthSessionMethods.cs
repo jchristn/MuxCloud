@@ -79,18 +79,25 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<int> RevokeAllForUserAsync(string tenantId, string userId, string? exceptSessionId, string reason, DateTime revokedUtc, CancellationToken token = default)
+        public Task<int> RevokeAllForUserAsync(string? tenantId, string userId, string? exceptSessionId, string reason, DateTime revokedUtc, CancellationToken token = default)
         {
-            SqlParameters p = new SqlParameters().Add("tenant_id", tenantId).Add("user_id", userId).Add("reason", reason ?? String.Empty).Add("t", revokedUtc).Add("except", exceptSessionId ?? String.Empty).Add("inactive", false);
-            return _Db.ExecuteAsync("UPDATE auth_sessions SET revoked_utc = @t, revocation_reason = @reason, active = @inactive, last_update_utc = @t WHERE tenant_id = @tenant_id AND user_id = @user_id AND revoked_utc IS NULL AND id <> @except", p, token);
+            SqlParameters p = new SqlParameters().Add("user_id", userId).Add("reason", reason ?? String.Empty).Add("t", revokedUtc).Add("except", exceptSessionId ?? String.Empty).Add("inactive", false);
+            string sql = "UPDATE auth_sessions SET revoked_utc = @t, revocation_reason = @reason, active = @inactive, last_update_utc = @t WHERE user_id = @user_id AND revoked_utc IS NULL AND id <> @except";
+            if (tenantId != null)
+            {
+                sql += " AND tenant_id = @tenant_id";
+                p.Add("tenant_id", tenantId);
+            }
+
+            return _Db.ExecuteAsync(sql, p, token);
         }
 
         /// <inheritdoc />
-        public Task<PagedResult<AuthSession>> EnumerateActiveAsync(string tenantId, string userId, DateTime nowUtc, ListQuery query, CancellationToken token = default)
+        public Task<PagedResult<AuthSession>> EnumerateActiveAsync(string? tenantId, string userId, DateTime nowUtc, ListQuery query, CancellationToken token = default)
         {
-            WhereBuilder where = new WhereBuilder()
-                .Add("tenant_id = @tenant_id", "tenant_id", tenantId)
-                .Add("user_id = @user_id", "user_id", userId)
+            WhereBuilder where = new WhereBuilder();
+            if (tenantId != null) where.Add("tenant_id = @tenant_id", "tenant_id", tenantId);
+            where.Add("user_id = @user_id", "user_id", userId)
                 .Add("revoked_utc IS NULL")
                 .Add("refresh_expires_utc > @now", "now", nowUtc);
             ArgumentNullException.ThrowIfNull(query);

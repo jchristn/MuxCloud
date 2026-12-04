@@ -1,6 +1,7 @@
 namespace MuxCloud.Server.Routes
 {
     using System;
+    using MuxCloud.Core.Authorization;
     using WatsonWebserver.Core;
 
     /// <summary>
@@ -25,6 +26,11 @@ namespace MuxCloud.Server.Routes
         /// </summary>
         public bool Authenticated { get; }
 
+        /// <summary>
+        /// Operation the route performs; <see cref="OperationScopeMap"/> holds its access and permission.
+        /// </summary>
+        public RequestTypeEnum RequestType { get; }
+
         #endregion
 
         #region Constructors-and-Factories
@@ -35,13 +41,15 @@ namespace MuxCloud.Server.Routes
         /// <param name="method">HTTP method.</param>
         /// <param name="path">Path template.</param>
         /// <param name="authenticated">Whether the route needs a signed-in caller.</param>
+        /// <param name="requestType">Operation the route performs.</param>
         /// <exception cref="ArgumentNullException">path is null.</exception>
-        public RouteEntry(HttpMethod method, string path, bool authenticated)
+        public RouteEntry(HttpMethod method, string path, bool authenticated, RequestTypeEnum requestType)
         {
             ArgumentNullException.ThrowIfNull(path);
             Method = method;
             Path = path;
             Authenticated = authenticated;
+            RequestType = requestType;
         }
 
         #endregion

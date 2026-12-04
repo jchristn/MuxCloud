@@ -24,6 +24,11 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public bool Reenrolled { get; set; } = false;
 
+        /// <summary>
+        /// Name of the tenant the machine belongs to.
+        /// </summary>
+        public string TenantName { get; set; } = String.Empty;
+
         #endregion
     }
 }

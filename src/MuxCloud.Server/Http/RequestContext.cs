@@ -1,6 +1,7 @@
 namespace MuxCloud.Server.Http
 {
     using System;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Helpers;
     using MuxCloud.Core.Models;
 
@@ -86,6 +87,11 @@ namespace MuxCloud.Server.Http
         public bool SkipBodyCapture { get; set; } = false;
 
         /// <summary>
+        /// Operation of the matched route, or null before routing and for the relay and WebSockets.
+        /// </summary>
+        public RequestTypeEnum? RequestType { get; set; } = null;
+
+        /// <summary>
         /// Request body read by the handler, for capture.
         /// </summary>
         public string CapturedRequestBody { get; set; } = String.Empty;
@@ -121,7 +127,7 @@ namespace MuxCloud.Server.Http
         /// </summary>
         public string? TenantId
         {
-            get { return Principal?.User.TenantId; }
+            get { return Principal?.TenantId; }
         }
 
         /// <summary>
@@ -138,15 +144,6 @@ namespace MuxCloud.Server.Http
         public bool IsAdmin
         {
             get { return Principal != null && Principal.User.IsAdmin; }
-        }
-
-        /// <summary>
-        /// Whether the caller administers <see cref="TenantId"/>. Until tenant memberships exist (P3.8) every user is the
-        /// sole owner of a personal tenant, so this equals <see cref="IsAuthenticated"/>.
-        /// </summary>
-        public bool IsTenantAdmin
-        {
-            get { return Principal != null; }
         }
 
         #endregion

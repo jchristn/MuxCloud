@@ -106,13 +106,13 @@ namespace MuxCloud.Server.Services
                 EventType = status == 429 ? RateLimitedEvent : DeniedEvent,
                 Result = "denied",
                 Reason = e.ErrorCode,
-                TenantId = principal?.User.TenantId ?? String.Empty,
+                TenantId = principal?.TenantId ?? String.Empty,
                 UserId = principal?.User.Id ?? String.Empty,
                 SessionId = principal?.Session.Id ?? String.Empty,
                 PrincipalType = principal == null ? "Anonymous" : (principal.User.IsAdmin ? "Administrator" : "User"),
                 AuthScheme = rc.AuthScheme.ToString(),
                 AuthnResult = principal != null ? "Success" : (CredentialPresented(ctx) ? "Invalid" : "NotFound"),
-                AuthzResult = status == 403 ? "DeniedImplicit" : (status == 404 ? "NotFound" : String.Empty),
+                AuthzResult = status == 403 ? ((e as AccessDeniedException)?.AuthzResult ?? "DeniedImplicit") : (status == 404 ? "NotFound" : String.Empty),
                 RequiredPermission = RequiredPermission(rc, e),
                 SourceIp = ip,
                 UserAgent = rc.UserAgent,
@@ -121,7 +121,7 @@ namespace MuxCloud.Server.Services
                 TraceId = rc.TraceId,
                 Method = ctx.Request.Method.ToString(),
                 Path = path,
-                RequestType = String.IsNullOrEmpty(rc.PathTemplate) ? path : rc.PathTemplate,
+                RequestType = rc.RequestType?.ToString() ?? (String.IsNullOrEmpty(rc.PathTemplate) ? path : rc.PathTemplate),
                 StatusCode = status,
                 Message = message
             };
@@ -135,6 +135,7 @@ namespace MuxCloud.Server.Services
         private static bool CredentialPresented(HttpContextBase ctx)
         {
             if (RequestContextFactory.Bearer(ctx) != null) return true;
+            if (!String.IsNullOrEmpty(ctx.Request.RetrieveHeaderValue(CredentialAuthenticator.AccessKeyHeader))) return true;
             return Cookies.Read(ctx.Request.RetrieveHeaderValue("Cookie"), Constants.SessionCookieName) != null;
         }
 

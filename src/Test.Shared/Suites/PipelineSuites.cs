@@ -145,7 +145,7 @@ namespace Test.Shared.Suites
                             TestAssert.Equal(HttpStatusCode.Forbidden, denied.StatusCode, "non-admin");
                             JsonElement body = await BodyAsync(denied, token).ConfigureAwait(false);
                             TestAssert.Equal("Forbidden", Text(body, "code"), "denial code");
-                            TestAssert.Equal("admin", Text(body, "requiredPermission"), "requiredPermission");
+                            TestAssert.Equal("system.admin", Text(body, "requiredPermission"), "requiredPermission");
                             TestAssert.True(!String.IsNullOrEmpty(Text(body, "reason")), "reason");
                             TestAssert.Equal(eve.User!.TenantId, Text(body, "tenantId"), "tenantId echoed");
 

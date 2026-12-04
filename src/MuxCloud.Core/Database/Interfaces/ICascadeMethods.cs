@@ -21,11 +21,12 @@ namespace MuxCloud.Core.Database.Interfaces
         Task DeleteMachineAsync(string tenantId, string machineId, CancellationToken token = default);
 
         /// <summary>
-        /// Delete a user with their machines (and connection history), sessions, one-time tokens, and push devices. When
+        /// Delete a user, in every tenant, with the machines they enrolled (and connection history), sessions, one-time
+        /// tokens, push devices, memberships, API key credentials, and MFA factors and recovery codes. When
         /// <paramref name="ownedAccountId"/> is set, the account is deleted in the same transaction (see
         /// <see cref="DeleteAccountAsync"/>).
         /// </summary>
-        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="tenantId">The user's personal tenant. Required; rows go in every tenant.</param>
         /// <param name="userId">User identifier.</param>
         /// <param name="ownedAccountId">Account the user owns and that goes with them, or null to keep the account.</param>
         /// <param name="token">Cancellation token.</param>
@@ -33,8 +34,9 @@ namespace MuxCloud.Core.Database.Interfaces
         Task DeleteUserAsync(string tenantId, string userId, string? ownedAccountId, CancellationToken token = default);
 
         /// <summary>
-        /// Delete a tenant with its users, machines (and connection history), sessions, one-time tokens, push devices, and
-        /// subscriptions.
+        /// Delete a tenant with its machines (and connection history), sessions, one-time tokens, push devices,
+        /// subscriptions, memberships, invitations, and credentials. Users whose personal tenant it is go too, with their
+        /// rows in every tenant.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>
         /// <param name="token">Cancellation token.</param>

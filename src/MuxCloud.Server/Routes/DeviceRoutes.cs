@@ -1,5 +1,6 @@
 namespace MuxCloud.Server.Routes
 {
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Handlers;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -27,9 +28,9 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             DeviceHandler h = new DeviceHandler(Server);
-            Add(app, HttpMethod.POST, "/v3.0/api/devices", true, "Devices", "Register a push device", h.RegisterAsync, true);
-            Add(app, HttpMethod.GET, "/v3.0/api/devices", true, "Devices", "List push devices", h.ListAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/devices/{id}", true, "Devices", "Remove a push device", h.DeleteAsync);
+            Add(app, RequestTypeEnum.DeviceRegister, "Devices", "Register a push device", h.RegisterAsync, true);
+            Add(app, RequestTypeEnum.DeviceList, "Devices", "List push devices", h.ListAsync);
+            Add(app, RequestTypeEnum.DeviceDelete, "Devices", "Remove a push device", h.DeleteAsync);
         }
 
         #endregion

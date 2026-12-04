@@ -60,7 +60,7 @@ namespace MuxCloud.Server.Handlers
         public async Task SubscriptionAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            List<Subscription> subscriptions = await _Server.Database.Subscriptions.EnumerateForAccountAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false);
+            List<Subscription> subscriptions = await _Server.Database.Subscriptions.EnumerateForAccountAsync(principal.AccountId, ctx.Token).ConfigureAwait(false);
             Subscription? current = subscriptions.FirstOrDefault(s => s.Status == SubscriptionStatusEnum.Active || s.Status == SubscriptionStatusEnum.Trialing || s.Status == SubscriptionStatusEnum.PastDue) ?? subscriptions.FirstOrDefault();
             if (current == null)
             {
@@ -81,7 +81,7 @@ namespace MuxCloud.Server.Handlers
         public async Task EntitlementsAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            EffectiveEntitlements entitlements = await _Server.Entitlements.GetAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false);
+            EffectiveEntitlements entitlements = await _Server.Entitlements.GetAsync(principal.AccountId, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, entitlements).ConfigureAwait(false);
         }
 
@@ -97,7 +97,7 @@ namespace MuxCloud.Server.Handlers
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             CheckoutRequest request = Api.ReadJson<CheckoutRequest>(ctx, rc);
             Plan plan = await _Server.Database.Plans.ReadByCodeAsync(request.PlanCode ?? String.Empty, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Plan");
-            Account account = await _Server.Database.Accounts.ReadAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Account");
+            Account account = await _Server.Database.Accounts.ReadAsync(principal.AccountId, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Account");
             string url = await _Server.Billing.CreateCheckoutAsync(account, principal.User, plan, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new UrlResponse { Url = url }).ConfigureAwait(false);
         }
@@ -112,7 +112,7 @@ namespace MuxCloud.Server.Handlers
         public async Task PortalAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Account account = await _Server.Database.Accounts.ReadAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Account");
+            Account account = await _Server.Database.Accounts.ReadAsync(principal.AccountId, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Account");
             string url = await _Server.Billing.CreatePortalSessionAsync(account, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new UrlResponse { Url = url }).ConfigureAwait(false);
         }

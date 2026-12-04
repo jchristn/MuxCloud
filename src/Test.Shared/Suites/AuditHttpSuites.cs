@@ -57,12 +57,12 @@ namespace Test.Shared.Suites
                             TestAssert.True(unauth.Result == "denied" && unauth.Method == "GET" && unauth.Path == "/v3.0/api/account" && unauth.PrincipalType == "Anonymous" && unauth.AuthnResult == "NotFound" && unauth.RequiredPermission == "authenticated", "401 detail");
                             TestAssert.True(unauth.CorrelationId == "corr-123" && unauth.TraceId == "0af7651916cd43dd8448eb211c80319c", "correlation and trace identifiers");
                             AuditRecordDto forbidden = denied.Single(r => r.StatusCode == 403);
-                            TestAssert.True(forbidden.TenantId.Length > 0 && forbidden.SessionId.Length > 0 && forbidden.AuthnResult == "Success" && forbidden.AuthzResult == "DeniedImplicit" && forbidden.RequiredPermission == "admin" && forbidden.AuthScheme == "Bearer", "403 detail");
+                            TestAssert.True(forbidden.TenantId.Length > 0 && forbidden.SessionId.Length > 0 && forbidden.AuthnResult == "Success" && forbidden.AuthzResult == "DeniedImplicit" && forbidden.RequiredPermission == "system.admin" && forbidden.AuthScheme == "Bearer", "403 detail");
                             List<AuditRecordDto> adminRecords = await ListAsync(a, "/v3.0/api/audit?userId=" + denied.Select(r => r.UserId).First(u => u.Length > 0) + "&pageSize=5", token).ConfigureAwait(false);
                             TestAssert.True(adminRecords.Count > 0, "user filter");
                             TestAssert.Equal(HttpStatusCode.NotFound, (await b.GetAsync("/v3.0/api/audit/" + unauth.Id, token).ConfigureAwait(false)).StatusCode, "another tenant's record is not found");
                             List<AuditRecordDto> notFound = await ListAsync(a, "/v3.0/api/audit?eventType=authorization.denied&pageSize=100", token).ConfigureAwait(false);
-                            TestAssert.True(notFound.Any(r => r.StatusCode == 404 && r.RequestType == "/v3.0/api/audit/{id}" && r.AuthzResult == "NotFound"), "cross-tenant 404 audited");
+                            TestAssert.True(notFound.Any(r => r.StatusCode == 404 && r.RequestType == "AuditRead" && r.AuthzResult == "NotFound"), "cross-tenant 404 audited");
                         }
                     }
                 }),
@@ -79,7 +79,7 @@ namespace Test.Shared.Suites
                         TestAssert.Equal(3L, rows.TotalCount, "three recorded, five suppressed");
                     }
                 }),
-                Cases.Async(suite, "AuditRoutesScoped", "Users see only their tenant's audit records; only administrators delete; /admin/audit is gone", async (CancellationToken token) =>
+                Cases.Async(suite, "AuditRoutesScoped", "Members see only their tenant's audit records; owners and administrators delete; /admin/audit is gone", async (CancellationToken token) =>
                 {
                     await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
                     {
@@ -99,14 +99,14 @@ namespace Test.Shared.Suites
                             string other = all.First(r => r.TenantId != bobTenant && r.TenantId.Length > 0).TenantId;
                             TestAssert.Equal(HttpStatusCode.Forbidden, (await b.GetAsync("/v3.0/api/audit?tenantId=" + other, token).ConfigureAwait(false)).StatusCode, "another tenant refused");
                             TestAssert.Equal(HttpStatusCode.OK, (await b.GetAsync("/v3.0/api/audit/" + mine[0].Id, token).ConfigureAwait(false)).StatusCode, "own record readable");
-                            TestAssert.Equal(HttpStatusCode.Forbidden, (await b.DeleteAsync("/v3.0/api/audit/" + mine[0].Id, token).ConfigureAwait(false)).StatusCode, "users cannot delete");
+                            TestAssert.Equal(HttpStatusCode.NoContent, (await b.DeleteAsync("/v3.0/api/audit/" + mine[0].Id, token).ConfigureAwait(false)).StatusCode, "an owner deletes their tenant's record");
                             TestAssert.Equal(HttpStatusCode.NotFound, (await a.GetAsync("/v3.0/api/admin/audit", token).ConfigureAwait(false)).StatusCode, "/admin/audit removed");
                             TestAssert.Equal(HttpStatusCode.BadRequest, (await a.DeleteAsync("/v3.0/api/audit", token).ConfigureAwait(false)).StatusCode, "unfiltered delete refused");
-                            TestAssert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v3.0/api/audit/" + mine[0].Id, token).ConfigureAwait(false)).StatusCode, "administrator deletes one");
-                            TestAssert.Equal(HttpStatusCode.NotFound, (await a.DeleteAsync("/v3.0/api/audit/" + mine[0].Id, token).ConfigureAwait(false)).StatusCode, "already gone");
+                            TestAssert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v3.0/api/audit/" + mine[1].Id, token).ConfigureAwait(false)).StatusCode, "administrator deletes one");
+                            TestAssert.Equal(HttpStatusCode.NotFound, (await a.DeleteAsync("/v3.0/api/audit/" + mine[1].Id, token).ConfigureAwait(false)).StatusCode, "already gone");
                             HttpResponseMessage bulk = await a.DeleteAsync("/v3.0/api/audit?tenantId=" + bobTenant, token).ConfigureAwait(false);
                             TestAssert.Equal(HttpStatusCode.OK, bulk.StatusCode, "delete by filter");
-                            TestAssert.Equal(mine.Count + 1, (await ServerFixture.ReadAsync<DeletedCountResponse>(bulk, token).ConfigureAwait(false)).DeletedCount, "deleted count: the remaining records plus the two denials since");
+                            TestAssert.Equal(mine.Count + 1, (await ServerFixture.ReadAsync<DeletedCountResponse>(bulk, token).ConfigureAwait(false)).DeletedCount, "deleted count: the remaining records, the denial since, and the two authz.bypass records of the administrator's reads of this tenant");
                         }
                     }
                 }),

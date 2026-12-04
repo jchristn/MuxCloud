@@ -52,11 +52,25 @@ namespace MuxCloud.Core.Services
         /// <exception cref="ArgumentNullException">user is null.</exception>
         public async Task<string> CreateAsync(User user, OneTimeTokenPurposeEnum purpose, CancellationToken token = default)
         {
+            return await CreateAsync(user, purpose, null, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Create a token that carries a tenant, for the sign-in steps (the tenant asked for at login, or empty).
+        /// </summary>
+        /// <param name="user">User.</param>
+        /// <param name="purpose">Purpose.</param>
+        /// <param name="tenantId">Tenant to record, or null for the user's personal tenant.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Raw token value (only returned once).</returns>
+        /// <exception cref="ArgumentNullException">user is null.</exception>
+        public async Task<string> CreateAsync(User user, OneTimeTokenPurposeEnum purpose, string? tenantId, CancellationToken token = default)
+        {
             ArgumentNullException.ThrowIfNull(user);
             string value = SecretHash.CreateToken(Prefix(purpose));
             OneTimeToken record = new OneTimeToken
             {
-                TenantId = user.TenantId,
+                TenantId = tenantId ?? user.TenantId,
                 UserId = user.Id,
                 Purpose = purpose,
                 TokenHash = SecretHash.Sha256Hex(value),

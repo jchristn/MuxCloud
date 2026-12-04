@@ -101,6 +101,15 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
+        public Task<List<UserTenant>> ListTenantsAsync(string userId, CancellationToken token = default)
+        {
+            SqlParameters p = new SqlParameters().Add("user_id", userId).Add("active", true);
+            string sql = "SELECT " + _TenantColumns + " FROM tenant_memberships m JOIN tenants t ON t.id = m.tenant_id"
+                + " WHERE m.user_id = @user_id AND m.active = @active AND t.active = @active ORDER BY t.is_personal DESC, m.created_utc, m.id";
+            return _Db.QueryAsync(sql, p, MapTenant, token);
+        }
+
+        /// <inheritdoc />
         public Task<long> CountOwnersAsync(string tenantId, CancellationToken token = default)
         {
             return _Db.ScalarAsync("SELECT COUNT(*) FROM tenant_memberships WHERE tenant_id = @tenant_id AND role = @role AND active = @active", new SqlParameters().Add("tenant_id", tenantId).Add("role", "owner").Add("active", true), token);

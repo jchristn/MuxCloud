@@ -44,7 +44,7 @@ namespace MuxCloud.Server.Services
             Prune();
             string ticket = SecretHash.CreateToken(Constants.WsTicketPrefix);
             expiresUtc = DateTime.UtcNow + Lifetime;
-            _Tickets[ticket] = new TicketEntry { TenantId = principal.User.TenantId, UserId = principal.User.Id, SessionId = principal.Session.Id, ExpiresUtc = expiresUtc };
+            _Tickets[ticket] = new TicketEntry { TenantId = principal.TenantId, UserId = principal.User.Id, SessionId = principal.Session.Id, ExpiresUtc = expiresUtc };
             return ticket;
         }
 

@@ -2,8 +2,10 @@ namespace MuxCloud.Core.Services
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
@@ -93,8 +95,16 @@ namespace MuxCloud.Core.Services
             string os = Optional(request.Os, 200, "os");
             string muxVersion = Optional(request.MuxVersion, 64, "muxVersion");
             User user = await _Sessions.AuthenticateCredentialsAsync(request.Email, request.Password, sourceIp, "machine.enroll", token).ConfigureAwait(false);
+            if (user.MfaEnabled && !await _Sessions.Mfa.VerifyAsync(user, request.MfaCode, token).ConfigureAwait(false))
+            {
+                await _Audit.WriteAsync("machine.enroll", "failure", user.TenantId, user.Id, "user", user.Id, sourceIp, "MFA code missing or wrong", token).ConfigureAwait(false);
+                throw new AuthenticationRequiredException(ErrorCodes.MfaRequired, "This account uses MFA. Enter a current authenticator code or a recovery code.");
+            }
+
+            EffectivePermissions access = await ResolveEnrollTenantAsync(user, request.TenantId, sourceIp, token).ConfigureAwait(false);
+            string tenantId = access.TenantId;
             string secret = TunnelProof.CreateMachineSecret();
-            Machine? existing = await _Db.Machines.ReadByFingerprintAsync(user.TenantId, user.Id, fingerprint, token).ConfigureAwait(false);
+            Machine? existing = await _Db.Machines.ReadByFingerprintAsync(tenantId, user.Id, fingerprint, token).ConfigureAwait(false);
             if (existing != null)
             {
                 existing.Name = name;
@@ -106,22 +116,23 @@ namespace MuxCloud.Core.Services
                 existing.RevokedUtc = null;
                 existing.Active = true;
                 await _Db.Machines.UpdateAsync(existing, token).ConfigureAwait(false);
-                await _Audit.WriteAsync("machine.enroll", "success", user.TenantId, user.Id, "machine", existing.Id, sourceIp, "re-enrolled; secret rotated", token).ConfigureAwait(false);
-                return new EnrollResult { Machine = existing, Secret = secret, Reenrolled = true };
+                await _Audit.WriteAsync("machine.enroll", "success", tenantId, user.Id, "machine", existing.Id, sourceIp, "re-enrolled; secret rotated", token).ConfigureAwait(false);
+                return new EnrollResult { Machine = existing, Secret = secret, Reenrolled = true, TenantName = access.TenantName };
             }
 
-            EffectiveEntitlements entitlements = await _Entitlements.GetAsync(user.AccountId, token).ConfigureAwait(false);
+            EffectiveEntitlements entitlements = await _Entitlements.GetAsync(access.TenantAccountId, token).ConfigureAwait(false);
             long? limit = EntitlementService.Limit(entitlements, Constants.FeatureMachinesMax);
             if (limit.HasValue)
             {
-                long count = await _Db.Machines.CountActiveAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
+                long count = await _Db.Machines.CountActiveAsync(tenantId, null, token).ConfigureAwait(false);
                 if (count >= limit.Value) throw new EntitlementExceededException(Constants.FeatureMachinesMax, "Your plan allows " + limit.Value + " machines. Remove one or upgrade to add another.");
             }
 
             Machine machine = new Machine
             {
-                TenantId = user.TenantId,
+                TenantId = tenantId,
                 UserId = user.Id,
+                EnrolledByUserId = user.Id,
                 Name = name,
                 Hostname = hostname,
                 Os = os,
@@ -131,40 +142,88 @@ namespace MuxCloud.Core.Services
                 SecretLast4 = TunnelProof.Last4(secret)
             };
             await _Db.Machines.CreateAsync(machine, token).ConfigureAwait(false);
-            await _Audit.WriteAsync("machine.enroll", "success", user.TenantId, user.Id, "machine", machine.Id, sourceIp, "new machine " + name, token).ConfigureAwait(false);
+            await _Audit.WriteAsync("machine.enroll", "success", tenantId, user.Id, "machine", machine.Id, sourceIp, "new machine " + name, token).ConfigureAwait(false);
             await _Notifier.SendMachineEnrolledAsync(user, machine, sourceIp, _Settings.Server.PublicUrl + "/machines/" + Uri.EscapeDataString(machine.Id), token).ConfigureAwait(false);
-            return new EnrollResult { Machine = machine, Secret = secret, Reenrolled = false };
+            return new EnrollResult { Machine = machine, Secret = secret, Reenrolled = false, TenantName = access.TenantName };
         }
 
         /// <summary>
-        /// Read one of a user's machines.
+        /// Read a machine of the caller's tenant (machines.read is checked by the route).
         /// </summary>
-        /// <param name="user">Owner.</param>
-        /// <param name="machineId">Machine.</param>
+        /// <param name="principal">Caller.</param>
+        /// <param name="machineId">Machine identifier.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Machine.</returns>
-        /// <exception cref="MuxCloudException">404 when missing or owned by someone else.</exception>
-        public async Task<Machine> ReadForUserAsync(User user, string? machineId, CancellationToken token = default)
+        /// <exception cref="MuxCloudException">404 when the machine is missing or in another tenant.</exception>
+        public async Task<Machine> ReadForTenantAsync(AuthenticatedPrincipal principal, string? machineId, CancellationToken token = default)
         {
-            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(principal);
             if (String.IsNullOrWhiteSpace(machineId)) throw new ResourceNotFoundException("Machine");
-            Machine? machine = await _Db.Machines.ReadAsync(user.TenantId, machineId, token).ConfigureAwait(false);
-            if (machine == null || machine.UserId != user.Id) throw new ResourceNotFoundException("Machine");
+            Machine? machine = await _Db.Machines.ReadAsync(principal.TenantId, machineId, token).ConfigureAwait(false);
+            if (machine == null) throw new ResourceNotFoundException("Machine");
             return machine;
+        }
+
+        /// <summary>
+        /// Read a machine the caller may manage: machines.manage for any machine of the tenant, machines.manage.own for
+        /// the ones they enrolled.
+        /// </summary>
+        /// <param name="principal">Caller.</param>
+        /// <param name="machineId">Machine identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Machine.</returns>
+        /// <exception cref="MuxCloudException">404 when the machine is missing or in another tenant, 403 without the permission.</exception>
+        public async Task<Machine> ReadForManageAsync(AuthenticatedPrincipal principal, string? machineId, CancellationToken token = default)
+        {
+            Machine machine = await ReadForTenantAsync(principal, machineId, token).ConfigureAwait(false);
+            if (principal.Has(Permissions.MachinesManage)) return machine;
+            if (principal.Has(Permissions.MachinesManageOwn) && machine.EnrolledByUserId == principal.User.Id) return machine;
+            throw AuthorizationService.Denied(principal, Permissions.MachinesManage, machine.Id);
+        }
+
+        /// <summary>
+        /// Read a machine the caller may relay to (see <see cref="CanRelay"/>).
+        /// </summary>
+        /// <param name="principal">Caller.</param>
+        /// <param name="machineId">Machine identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Machine.</returns>
+        /// <exception cref="MuxCloudException">404 when the machine is missing or in another tenant, 403 without the permission.</exception>
+        public async Task<Machine> ReadForRelayAsync(AuthenticatedPrincipal principal, string? machineId, CancellationToken token = default)
+        {
+            Machine machine = await ReadForTenantAsync(principal, machineId, token).ConfigureAwait(false);
+            if (CanRelay(principal, machine)) return machine;
+            throw AuthorizationService.Denied(principal, principal.Has(Permissions.MachinesRelayOwn) ? Permissions.MachinesRelayAny : Permissions.MachinesRelayOwn, machine.Id);
+        }
+
+        /// <summary>
+        /// Whether a caller may relay to a machine: machines.relay.any, or machines.relay.own for one they enrolled.
+        /// </summary>
+        /// <param name="principal">Caller.</param>
+        /// <param name="machine">Machine.</param>
+        /// <returns>True when the machine is in the caller's tenant and the role allows it.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public static bool CanRelay(AuthenticatedPrincipal principal, Machine machine)
+        {
+            ArgumentNullException.ThrowIfNull(principal);
+            ArgumentNullException.ThrowIfNull(machine);
+            if (machine.TenantId != principal.TenantId) return false;
+            if (principal.Has(Permissions.MachinesRelayAny)) return true;
+            return principal.Has(Permissions.MachinesRelayOwn) && machine.EnrolledByUserId == principal.User.Id;
         }
 
         /// <summary>
         /// Rename a machine.
         /// </summary>
-        /// <param name="user">Owner.</param>
-        /// <param name="machineId">Machine.</param>
-        /// <param name="name">New name.</param>
+        /// <param name="principal">Caller.</param>
+        /// <param name="machineId">Machine identifier.</param>
+        /// <param name="name">New name, 1 to 100 characters.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Updated machine.</returns>
-        /// <exception cref="MuxCloudException">400, 404.</exception>
-        public async Task<Machine> RenameAsync(User user, string? machineId, string? name, CancellationToken token = default)
+        /// <exception cref="MuxCloudException">400, 403, 404.</exception>
+        public async Task<Machine> RenameAsync(AuthenticatedPrincipal principal, string? machineId, string? name, CancellationToken token = default)
         {
-            Machine machine = await ReadForUserAsync(user, machineId, token).ConfigureAwait(false);
+            Machine machine = await ReadForManageAsync(principal, machineId, token).ConfigureAwait(false);
             machine.Name = Required(name, 1, 100, "name");
             return await _Db.Machines.UpdateAsync(machine, token).ConfigureAwait(false);
         }
@@ -172,15 +231,15 @@ namespace MuxCloud.Core.Services
         /// <summary>
         /// Revoke a machine: its secret stops working and its tunnel closes with 4403.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller.</param>
         /// <param name="machineId">Machine.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Revoked machine.</returns>
-        /// <exception cref="MuxCloudException">404.</exception>
-        public async Task<Machine> RevokeAsync(User user, string? machineId, CancellationToken token = default)
+        /// <exception cref="MuxCloudException">403, 404.</exception>
+        public async Task<Machine> RevokeAsync(AuthenticatedPrincipal principal, string? machineId, CancellationToken token = default)
         {
-            Machine machine = await ReadForUserAsync(user, machineId, token).ConfigureAwait(false);
-            await RevokeInternalAsync(user, machine, true, token).ConfigureAwait(false);
+            Machine machine = await ReadForManageAsync(principal, machineId, token).ConfigureAwait(false);
+            await RevokeInternalAsync(principal.User, machine, true, token).ConfigureAwait(false);
             return machine;
         }
 
@@ -211,7 +270,7 @@ namespace MuxCloud.Core.Services
                 throw rejected;
             }
 
-            User user = await _Db.Users.ReadAsync(machine.TenantId, machine.UserId, token).ConfigureAwait(false)
+            User user = await _Db.Users.ReadAsync(machine.UserId, token).ConfigureAwait(false)
                 ?? throw rejected;
             await RevokeInternalAsync(user, machine, false, token).ConfigureAwait(false);
             await _Audit.WriteAsync("machine.signout", "success", machine.TenantId, machine.UserId, "machine", machine.Id, sourceIp, "signed out from the machine", token).ConfigureAwait(false);
@@ -221,19 +280,19 @@ namespace MuxCloud.Core.Services
         /// <summary>
         /// Revoke and delete a machine with its history.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller.</param>
         /// <param name="machineId">Machine.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="MuxCloudException">404.</exception>
-        public async Task DeleteAsync(User user, string? machineId, CancellationToken token = default)
+        /// <exception cref="MuxCloudException">403, 404.</exception>
+        public async Task DeleteAsync(AuthenticatedPrincipal principal, string? machineId, CancellationToken token = default)
         {
-            Machine machine = await ReadForUserAsync(user, machineId, token).ConfigureAwait(false);
-            await DeleteInternalAsync(user, machine, token).ConfigureAwait(false);
+            Machine machine = await ReadForManageAsync(principal, machineId, token).ConfigureAwait(false);
+            await DeleteInternalAsync(principal.User, machine, token).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// Revoke every machine of a user ahead of account deletion, closing their tunnels. The rows are deleted by the
+        /// Revoke every machine a user enrolled, in every tenant, ahead of account deletion, closing their tunnels. The rows are deleted by the
         /// caller's cascade; <see cref="CompleteDeletionAsync"/> then announces each deletion.
         /// </summary>
         /// <param name="user">Owner.</param>
@@ -242,8 +301,31 @@ namespace MuxCloud.Core.Services
         public async Task<List<Machine>> RevokeAllForUserAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            List<Machine> machines = await _Db.Machines.ListForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
+            List<Machine> machines = await _Db.Machines.ListForUserAsync(null, user.Id, token).ConfigureAwait(false);
             foreach (Machine machine in machines) await RevokeInternalAsync(user, machine, false, token).ConfigureAwait(false);
+            return machines;
+        }
+
+        /// <summary>
+        /// Revoke every machine of a tenant ahead of the tenant's deletion, closing their tunnels.
+        /// </summary>
+        /// <param name="tenantId">Tenant.</param>
+        /// <param name="actor">Who deletes the tenant.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>The machines revoked, including ones already revoked.</returns>
+        /// <exception cref="ArgumentNullException">actor is null.</exception>
+        public async Task<List<Machine>> RevokeAllForTenantAsync(string tenantId, User actor, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(actor);
+            List<Machine> machines = new List<Machine>();
+            for (int page = 1; ; page++)
+            {
+                PagedResult<Machine> batch = await _Db.Machines.EnumerateAsync(new MachineFilter { TenantId = tenantId, IncludeRevoked = true }, new ListQuery { PageNumber = page, PageSize = 1000 }, token).ConfigureAwait(false);
+                machines.AddRange(batch.Items);
+                if (batch.Items.Count < 1000) break;
+            }
+
+            foreach (Machine machine in machines) await RevokeInternalAsync(actor, machine, false, token).ConfigureAwait(false);
             return machines;
         }
 
@@ -262,35 +344,34 @@ namespace MuxCloud.Core.Services
         }
 
         /// <summary>
-        /// A page of a user's machines. The filter's tenant and user are replaced with the user's.
+        /// A page of the machines of the caller's tenant. The filter's tenant is replaced with the caller's.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller.</param>
         /// <param name="filter">Filter, with the live connection set for the online filter and sort.</param>
         /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of machines.</returns>
-        /// <exception cref="ArgumentNullException">user, filter, or query is null.</exception>
-        public Task<PagedResult<Machine>> EnumerateForUserAsync(User user, MachineFilter filter, ListQuery query, CancellationToken token = default)
+        /// <exception cref="ArgumentNullException">principal, filter, or query is null.</exception>
+        public Task<PagedResult<Machine>> EnumerateForTenantAsync(AuthenticatedPrincipal principal, MachineFilter filter, ListQuery query, CancellationToken token = default)
         {
-            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(principal);
             ArgumentNullException.ThrowIfNull(filter);
-            filter.TenantId = user.TenantId;
-            filter.UserId = user.Id;
+            filter.TenantId = principal.TenantId;
             return _Db.Machines.EnumerateAsync(filter, query, token);
         }
 
         /// <summary>
-        /// Counts over all of a user's machines.
+        /// Counts over all of the machines of the caller's tenant.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller.</param>
         /// <param name="onlineIds">Identifiers of the machines with a live tunnel.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Summary.</returns>
-        /// <exception cref="ArgumentNullException">user is null.</exception>
-        public Task<MachineSummary> SummaryForUserAsync(User user, IReadOnlyCollection<string> onlineIds, CancellationToken token = default)
+        /// <exception cref="ArgumentNullException">principal is null.</exception>
+        public Task<MachineSummary> SummaryForTenantAsync(AuthenticatedPrincipal principal, IReadOnlyCollection<string> onlineIds, CancellationToken token = default)
         {
-            ArgumentNullException.ThrowIfNull(user);
-            return _Db.Machines.SummaryAsync(new MachineFilter { TenantId = user.TenantId, UserId = user.Id, OnlineIds = onlineIds }, token);
+            ArgumentNullException.ThrowIfNull(principal);
+            return _Db.Machines.SummaryAsync(new MachineFilter { TenantId = principal.TenantId, OnlineIds = onlineIds }, token);
         }
 
         /// <summary>
@@ -309,6 +390,47 @@ namespace MuxCloud.Core.Services
 
         #region Private-Methods
 
+        private async Task<EffectivePermissions> ResolveEnrollTenantAsync(User user, string? requested, string sourceIp, CancellationToken token)
+        {
+            List<UserTenant> tenants = await _Db.Memberships.ListTenantsAsync(user.Id, token).ConfigureAwait(false);
+            UserTenant? chosen = null;
+            string wanted = (requested ?? String.Empty).Trim();
+            if (wanted.Length > 0)
+            {
+                chosen = tenants.FirstOrDefault(t => t.Membership.TenantId == wanted);
+                if (chosen == null)
+                {
+                    List<UserTenant> named = tenants.Where(t => String.Equals(t.TenantName, wanted, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (named.Count > 1) throw new ConflictException(ErrorCodes.TenantSelectionRequired, "Several of your tenants are named " + wanted + ". Use the tenant id.");
+                    chosen = named.FirstOrDefault();
+                }
+
+                if (chosen == null) throw InvalidInputException.ForField("tenantId", "NotAMember", "You are not a member of a tenant " + wanted + ".");
+            }
+            else if (tenants.Count == 1)
+            {
+                chosen = tenants[0];
+            }
+            else if (tenants.Count == 0)
+            {
+                throw new AccessDeniedException(ErrorCodes.AccountDisabled, "This account is disabled.");
+            }
+            else
+            {
+                throw new ConflictException(ErrorCodes.TenantSelectionRequired, "You belong to several tenants. Choose one with tenantId: " + String.Join(", ", tenants.Select(t => t.TenantName + " (" + t.Membership.TenantId + ")")) + ".");
+            }
+
+            EffectivePermissions? access = await _Sessions.Authorization.GetAsync(chosen.Membership.TenantId, user.Id, token).ConfigureAwait(false);
+            if (access == null || !await _Sessions.Status.IsActiveAsync(access.TenantId, access.TenantAccountId, token).ConfigureAwait(false)) throw new AccessDeniedException(ErrorCodes.AccountDisabled, "This account is disabled.");
+            if (!access.Has(Permissions.MachinesEnroll))
+            {
+                await _Audit.WriteAsync("machine.enroll", "denied", access.TenantId, user.Id, "tenant", access.TenantId, sourceIp, "role " + access.Role + " cannot enroll machines", token).ConfigureAwait(false);
+                throw new AccessDeniedException("Your role in this tenant does not allow enrolling machines.") { RequiredPermission = Permissions.MachinesEnroll, TenantId = access.TenantId, Reason = "The " + Permissions.MachinesEnroll + " permission is required." };
+            }
+
+            return access;
+        }
+
         private async Task RevokeInternalAsync(User user, Machine machine, bool notify, CancellationToken token)
         {
             if (machine.RevokedUtc == null)
@@ -321,7 +443,7 @@ namespace MuxCloud.Core.Services
                 if (notify) await _Notifier.SendMachineRevokedAsync(user, machine, token).ConfigureAwait(false);
             }
 
-            MachineRevoked?.Invoke(this, new MachineRevokedEventArgs(machine.Id, machine.UserId, false));
+            MachineRevoked?.Invoke(this, new MachineRevokedEventArgs(machine.Id, machine.TenantId, machine.UserId, false));
         }
 
         private async Task DeleteInternalAsync(User user, Machine machine, CancellationToken token)
@@ -334,7 +456,7 @@ namespace MuxCloud.Core.Services
         private async Task AnnounceDeletedAsync(User user, Machine machine, CancellationToken token)
         {
             await _Audit.WriteAsync("machine.delete", "success", machine.TenantId, user.Id, "machine", machine.Id, null, null, token).ConfigureAwait(false);
-            MachineRevoked?.Invoke(this, new MachineRevokedEventArgs(machine.Id, machine.UserId, true));
+            MachineRevoked?.Invoke(this, new MachineRevokedEventArgs(machine.Id, machine.TenantId, machine.UserId, true));
         }
 
         private static string Required(string? value, int min, int max, string field)

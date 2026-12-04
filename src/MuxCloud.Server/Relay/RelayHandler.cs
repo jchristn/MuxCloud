@@ -81,9 +81,9 @@ namespace MuxCloud.Server.Relay
             rc.SkipBodyCapture = true;
             rc.PathTemplate = "/m/{machineId}/*";
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Machine machine = await _Server.Machines.ReadForUserAsync(principal.User, machineId, ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.ReadForRelayAsync(principal, machineId, ctx.Token).ConfigureAwait(false);
             string feature = rc.AuthScheme == AuthSchemeEnum.Cookie ? Constants.FeatureWebAccess : Constants.FeatureMobileAccess;
-            await _Server.Entitlements.RequireAsync(principal.User.AccountId, feature, ctx.Token).ConfigureAwait(false);
+            await _Server.Entitlements.RequireAsync(principal.AccountId, feature, ctx.Token).ConfigureAwait(false);
             MachineTunnel? tunnel = _Server.Registry.Get(machine.Id);
             if (tunnel == null || machine.RevokedUtc != null) throw new ServiceUnavailableException(ErrorCodes.MachineOffline, machine.Name + " is offline.");
             long max = _Server.Settings.Tunnel.MaxRequestBodyBytes;

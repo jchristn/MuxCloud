@@ -3,6 +3,7 @@ namespace MuxCloud.Server.Routes
     using System;
     using System.Collections.Generic;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Http;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -53,32 +54,39 @@ namespace MuxCloud.Server.Routes
         #region Private-Methods
 
         /// <summary>
-        /// Add a route.
+        /// Register a route from its operation scope (<see cref="OperationScopeMap"/>), recording it in the route table and
+        /// the OpenAPI document. The wrapper sets the path template, then enforces the scope before the handler runs:
+        /// signed-in callers for every access but Anonymous; sessions only (no API key credential) where the scope says
+        /// so; a system administrator for System; and for Tenant the permission, in the session's tenant, with a
+        /// /tenants/{id} route answering 404 for any tenant but the session's.
         /// </summary>
         /// <param name="app">Webserver.</param>
-        /// <param name="method">Method.</param>
-        /// <param name="path">Path template; {name} segments are parameters.</param>
-        /// <param name="authenticated">Whether the route needs a signed-in caller. Such routes go in the post-authentication
-        /// table, where the AuthenticateRequest hook answers anonymous callers with 401; handlers still call
-        /// <see cref="Api.RequireUser"/> as defense in depth.</param>
+        /// <param name="requestType">Operation; its scope gives the method, path, and access.</param>
         /// <param name="tag">OpenAPI tag.</param>
         /// <param name="summary">OpenAPI summary.</param>
         /// <param name="handler">Handler.</param>
-        /// <param name="skipBodyCapture">Never capture bodies (credentials and tokens).</param>
-        protected void Add(Webserver app, HttpMethod method, string path, bool authenticated, string tag, string summary, Func<HttpContextBase, RequestContext, Task> handler, bool skipBodyCapture = false)
+        /// <param name="skipBodyCapture">Whether request history keeps no bodies for this route (credentials).</param>
+        /// <exception cref="ArgumentNullException">app or handler is null.</exception>
+        protected void Add(Webserver app, RequestTypeEnum requestType, string tag, string summary, Func<HttpContextBase, RequestContext, Task> handler, bool skipBodyCapture = false)
         {
             ArgumentNullException.ThrowIfNull(app);
             ArgumentNullException.ThrowIfNull(handler);
+            OperationScope scope = OperationScopeMap.Get(requestType);
+            HttpMethod method = Enum.Parse<HttpMethod>(scope.Method);
+            string path = scope.Path;
+            bool authenticated = scope.Access != OperationAccessEnum.Anonymous;
             Func<HttpContextBase, Task> wrapped = (HttpContextBase ctx) => Api.RunAsync(ctx, Server, (RequestContext rc) =>
             {
                 rc.PathTemplate = path;
+                rc.RequestType = requestType;
                 if (skipBodyCapture) rc.SkipBodyCapture = true;
+                RouteAuthorizer.Authorize(ctx, rc, scope);
                 return handler(ctx, rc);
             });
-            OpenApiRouteMetadata meta = OpenApiRouteMetadata.Create(summary, tag);
-            if (authenticated) meta.Security = new List<string> { "bearerAuth", "cookieAuth" };
+            OpenApiRouteMetadata meta = OpenApiRouteMetadata.Create(summary + (scope.Permission != null ? " (" + scope.Permission + ")" : String.Empty), tag);
+            if (authenticated) meta.Security = new List<string> { "bearerAuth", "cookieAuth", "accessKey" };
             RoutingGroup group = authenticated ? app.Routes.PostAuthentication : app.Routes.PreAuthentication;
-            Server.Routes.Add(new RouteEntry(method, path, authenticated));
+            Server.Routes.Add(new RouteEntry(method, path, authenticated, requestType));
             if (path.Contains('{', StringComparison.Ordinal)) group.Parameter.Add(method, path, wrapped, null, Guid.NewGuid(), null, meta);
             else group.Static.Add(method, path, wrapped, null, Guid.NewGuid(), null, meta);
         }

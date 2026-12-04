@@ -1,5 +1,6 @@
 namespace MuxCloud.Server.Routes
 {
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Handlers;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -27,10 +28,10 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             AuditHandler h = new AuditHandler(Server);
-            Add(app, HttpMethod.GET, "/v3.0/api/audit", true, "Audit", "Audit records (own tenant; administrators: every tenant or tenantId)", h.ListAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/audit/{id}", true, "Audit", "Read an audit record", h.GetAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/audit/{id}", true, "Audit", "Delete an audit record (administrators)", h.DeleteAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/audit", true, "Audit", "Delete audit records by filter (administrators)", h.DeleteByFilterAsync);
+            Add(app, RequestTypeEnum.AuditList, "Audit", "Audit records of the session's tenant (system administrators: every tenant, or tenantId)", h.ListAsync);
+            Add(app, RequestTypeEnum.AuditRead, "Audit", "Read an audit record", h.GetAsync);
+            Add(app, RequestTypeEnum.AuditDelete, "Audit", "Delete an audit record", h.DeleteAsync);
+            Add(app, RequestTypeEnum.AuditDeleteByFilter, "Audit", "Delete audit records by filter", h.DeleteByFilterAsync);
         }
 
         #endregion

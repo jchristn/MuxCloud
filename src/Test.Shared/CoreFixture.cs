@@ -4,6 +4,7 @@ namespace Test.Shared
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
+    using MuxCloud.Core.Models;
     using MuxCloud.Core.Security;
     using MuxCloud.Core.Services;
     using MuxCloud.Core.Settings;
@@ -96,6 +97,20 @@ namespace Test.Shared
         #endregion
 
         #region Public-Methods
+
+        /// <summary>
+        /// A principal for a user acting in a tenant (default their personal tenant), as session validation builds it.
+        /// </summary>
+        /// <param name="user">User.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <param name="tenantId">Tenant, or null for the user's personal tenant.</param>
+        /// <returns>Principal.</returns>
+        /// <exception cref="InvalidOperationException">The user is not an active member of the tenant.</exception>
+        public async Task<AuthenticatedPrincipal> PrincipalAsync(User user, CancellationToken token, string? tenantId = null)
+        {
+            AuthSession session = new AuthSession { TenantId = tenantId ?? user.TenantId, UserId = user.Id };
+            return await Sessions.PrincipalForAsync(session, token).ConfigureAwait(false) ?? throw new InvalidOperationException("Not an active member.");
+        }
 
         /// <summary>
         /// Release the database.

@@ -15,6 +15,7 @@ namespace MuxCloud.Core.Database.Implementations
         #region Private-Members
 
         private readonly DatabaseExecutor _Db;
+        private static readonly string[] _UserTables = new[] { "auth_sessions", "one_time_tokens", "devices", "tenant_memberships", "credentials", "mfa_recovery_codes", "mfa_factors" };
 
         #endregion
 
@@ -50,7 +51,7 @@ namespace MuxCloud.Core.Database.Implementations
         /// <inheritdoc />
         public async Task DeleteUserAsync(string tenantId, string userId, string? ownedAccountId, CancellationToken token = default)
         {
-            List<SqlStatement> statements = UserStatements(tenantId, userId);
+            List<SqlStatement> statements = UserStatements(userId);
             if (!String.IsNullOrEmpty(ownedAccountId)) statements.AddRange(await AccountStatementsAsync(ownedAccountId, token).ConfigureAwait(false));
             await _Db.ExecuteTransactionAsync(statements, token).ConfigureAwait(false);
         }
@@ -88,25 +89,30 @@ namespace MuxCloud.Core.Database.Implementations
 
         #region Private-Methods
 
-        private static List<SqlStatement> UserStatements(string tenantId, string userId)
+        private static List<SqlStatement> UserStatements(string userId)
         {
-            SqlParameters p = new SqlParameters().Add("tenant_id", tenantId).Add("user_id", userId);
-            return new List<SqlStatement>
+            SqlParameters p = new SqlParameters().Add("user_id", userId);
+            List<SqlStatement> statements = new List<SqlStatement>
             {
-                new SqlStatement("DELETE FROM machine_connections WHERE tenant_id = @tenant_id AND machine_id IN (SELECT m.id FROM machines m WHERE m.tenant_id = @tenant_id AND m.user_id = @user_id)", p),
-                new SqlStatement("DELETE FROM machines WHERE tenant_id = @tenant_id AND user_id = @user_id", p),
-                new SqlStatement("DELETE FROM auth_sessions WHERE tenant_id = @tenant_id AND user_id = @user_id", p),
-                new SqlStatement("DELETE FROM one_time_tokens WHERE tenant_id = @tenant_id AND user_id = @user_id", p),
-                new SqlStatement("DELETE FROM devices WHERE tenant_id = @tenant_id AND user_id = @user_id", p),
-                new SqlStatement("DELETE FROM users WHERE tenant_id = @tenant_id AND id = @user_id", p)
+                new SqlStatement("DELETE FROM machine_connections WHERE machine_id IN (SELECT m.id FROM machines m WHERE m.user_id = @user_id)", p),
+                new SqlStatement("DELETE FROM machines WHERE user_id = @user_id", p)
             };
+            foreach (string table in _UserTables) statements.Add(new SqlStatement("DELETE FROM " + table + " WHERE user_id = @user_id", p));
+            statements.Add(new SqlStatement("DELETE FROM users WHERE id = @user_id", p));
+            return statements;
         }
 
         private static List<SqlStatement> TenantStatements(string tenantId)
         {
             SqlParameters p = new SqlParameters().Add("tenant_id", tenantId);
-            List<SqlStatement> statements = new List<SqlStatement>();
-            foreach (string table in new[] { "machine_connections", "machines", "auth_sessions", "one_time_tokens", "devices", "users", "subscriptions" })
+            const string homed = "(SELECT u.id FROM users u WHERE u.tenant_id = @tenant_id)";
+            List<SqlStatement> statements = new List<SqlStatement>
+            {
+                new SqlStatement("DELETE FROM machine_connections WHERE machine_id IN (SELECT m.id FROM machines m WHERE m.user_id IN " + homed + ")", p),
+                new SqlStatement("DELETE FROM machines WHERE user_id IN " + homed, p)
+            };
+            foreach (string table in _UserTables) statements.Add(new SqlStatement("DELETE FROM " + table + " WHERE user_id IN " + homed, p));
+            foreach (string table in new[] { "machine_connections", "machines", "auth_sessions", "one_time_tokens", "devices", "users", "subscriptions", "tenant_memberships", "invitations", "credentials" })
             {
                 statements.Add(new SqlStatement("DELETE FROM " + table + " WHERE tenant_id = @tenant_id", p));
             }

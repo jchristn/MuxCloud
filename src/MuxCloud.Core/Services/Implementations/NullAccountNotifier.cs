@@ -49,6 +49,12 @@ namespace MuxCloud.Core.Services.Implementations
         }
 
         /// <inheritdoc />
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        {
+            return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
         public Task SendAccountDeletedAsync(User user, CancellationToken token = default)
         {
             return Task.CompletedTask;

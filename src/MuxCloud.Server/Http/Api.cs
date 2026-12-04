@@ -175,8 +175,8 @@ namespace MuxCloud.Server.Http
                 throw new AccessDeniedException("Administrator access is required.")
                 {
                     Reason = "The route is for system administrators.",
-                    RequiredPermission = "admin",
-                    TenantId = principal.User.TenantId
+                    RequiredPermission = MuxCloud.Core.Authorization.Permissions.SystemAdmin,
+                    TenantId = principal.TenantId
                 };
             }
 

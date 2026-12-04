@@ -13,8 +13,9 @@ namespace MuxCloud.Server.Handlers
     using WatsonWebserver.Core;
 
     /// <summary>
-    /// The audit store over REST, tenant-scoped (<see cref="TenantScope"/>): users read their own tenant's records; system
-    /// administrators read every tenant (or one, with tenantId) and are the only ones who may delete.
+    /// The audit store over REST, tenant-scoped (<see cref="TenantScope"/>): members with audit.read read the session's
+    /// tenant's records and members with audit.delete (owners) delete them; system administrators reach every tenant (or
+    /// one, with tenantId), audited as authz.bypass.
     /// </summary>
     public class AuditHandler
     {
@@ -49,7 +50,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
             ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Audit);
-            AuditFilter filter = Filter(ctx, rc);
+            AuditFilter filter = await FilterAsync(ctx, rc).ConfigureAwait(false);
             PagedResult<AuditRecord> page = await _Server.Audit.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
             Dictionary<string, string> principals = await PrincipalsAsync(rc, page.Items, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map((AuditRecord r) => DtoMapper.ToDto(r, Principal(r, principals)))).ConfigureAwait(false);
@@ -63,28 +64,27 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
-            string? tenantId = TenantScope.Resolve(rc, null);
+            string? tenantId = await TenantScope.ResolveAsync(_Server, rc, null, ctx.Token).ConfigureAwait(false);
             AuditRecord record = await _Server.Audit.ReadAsync(tenantId, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Audit record");
             Dictionary<string, string> principals = await PrincipalsAsync(rc, new List<AuditRecord> { record }, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(record, Principal(record, principals))).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v3.0/api/audit/{id}: administrators only.
+        /// DELETE /v3.0/api/audit/{id}: audit.delete.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
-            string? tenantId = TenantScope.Resolve(rc, Api.Query(ctx, "tenantId"));
+            string? tenantId = await TenantScope.ResolveAsync(_Server, rc, Api.Query(ctx, "tenantId"), ctx.Token).ConfigureAwait(false);
             if (!await _Server.Audit.DeleteAsync(tenantId, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false)) throw new ResourceNotFoundException("Audit record");
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// DELETE /v3.0/api/audit: delete every record matching the filter; administrators only, and at least one filter is
+        /// DELETE /v3.0/api/audit: delete every record matching the filter; audit.delete, and at least one filter is
         /// required.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
@@ -92,9 +92,8 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task DeleteByFilterAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
-            AuditFilter filter = Filter(ctx, rc);
-            bool any = filter.TenantId != null || filter.EventType != null || filter.Result != null || filter.UserId != null || filter.SourceIp != null || filter.FromUtc.HasValue || filter.ToUtc.HasValue;
+            AuditFilter filter = await FilterAsync(ctx, rc).ConfigureAwait(false);
+            bool any = Api.Query(ctx, "tenantId") != null || filter.EventType != null || filter.Result != null || filter.UserId != null || filter.SourceIp != null || filter.FromUtc.HasValue || filter.ToUtc.HasValue;
             if (!any) throw new InvalidInputException("Give at least one filter: tenantId, eventType, result, userId, sourceIp, fromUtc, or toUtc.");
             int deleted = await _Server.Audit.DeleteByFilterAsync(filter, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new DeletedCountResponse { DeletedCount = deleted }).ConfigureAwait(false);
@@ -104,11 +103,11 @@ namespace MuxCloud.Server.Handlers
 
         #region Private-Methods
 
-        private static AuditFilter Filter(HttpContextBase ctx, RequestContext rc)
+        private async Task<AuditFilter> FilterAsync(HttpContextBase ctx, RequestContext rc)
         {
             return new AuditFilter
             {
-                TenantId = TenantScope.Resolve(rc, Api.Query(ctx, "tenantId")),
+                TenantId = await TenantScope.ResolveAsync(_Server, rc, Api.Query(ctx, "tenantId"), ctx.Token).ConfigureAwait(false),
                 EventType = Api.Query(ctx, "eventType"),
                 Result = Api.Query(ctx, "result"),
                 UserId = Api.Query(ctx, "userId"),
@@ -118,17 +117,17 @@ namespace MuxCloud.Server.Handlers
             };
         }
 
-        // Email addresses of the users named in the records. A user sees addresses only for users of their own tenant; an
+        // Email addresses of the users named in the records. A user sees addresses only for members of their tenant; an
         // administrator acting on their tenant shows as "administrator".
         private async Task<Dictionary<string, string>> PrincipalsAsync(RequestContext rc, List<AuditRecord> records, CancellationToken token)
         {
-            User caller = Api.RequireUser(rc).User;
+            AuthenticatedPrincipal caller = Api.RequireUser(rc);
             Dictionary<string, string> principals = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string userId in records.Select(r => r.UserId).Where(u => !String.IsNullOrEmpty(u)).Distinct())
             {
                 User? user = await _Server.Database.Users.ReadAsync(userId, token).ConfigureAwait(false);
                 if (user == null) principals[userId] = userId;
-                else if (caller.IsAdmin || String.Equals(user.TenantId, caller.TenantId, StringComparison.Ordinal)) principals[userId] = user.Email;
+                else if (caller.User.IsAdmin || await _Server.Database.Memberships.ReadAsync(caller.TenantId, userId, token).ConfigureAwait(false) != null) principals[userId] = user.Email;
                 else principals[userId] = "administrator";
             }
 

@@ -80,6 +80,14 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<PagedResult<UserTenant>> EnumerateTenantsAsync(string userId, ListQuery query, CancellationToken token = default);
 
         /// <summary>
+        /// Every active membership of a user in an active tenant, personal tenant first, then oldest first.
+        /// </summary>
+        /// <param name="userId">User.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Tenants.</returns>
+        Task<List<UserTenant>> ListTenantsAsync(string userId, CancellationToken token = default);
+
+        /// <summary>
         /// Count a tenant's active owners.
         /// </summary>
         /// <param name="tenantId">Tenant.</param>

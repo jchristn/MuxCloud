@@ -84,20 +84,20 @@ namespace MuxCloud.Core.Database.Interfaces
         /// <summary>
         /// Every machine of a user, including revoked ones.
         /// </summary>
-        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="tenantId">Tenant identifier, or null for every tenant.</param>
         /// <param name="userId">User identifier.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Machines.</returns>
-        Task<List<Machine>> ListForUserAsync(string tenantId, string userId, CancellationToken token = default);
+        Task<List<Machine>> ListForUserAsync(string? tenantId, string userId, CancellationToken token = default);
 
         /// <summary>
         /// Count a user's machines that are not revoked.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>
-        /// <param name="userId">User identifier.</param>
+        /// <param name="userId">User identifier, or null for every user in the tenant.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Count.</returns>
-        Task<long> CountActiveAsync(string tenantId, string userId, CancellationToken token = default);
+        Task<long> CountActiveAsync(string tenantId, string? userId, CancellationToken token = default);
 
         /// <summary>
         /// Count machines.

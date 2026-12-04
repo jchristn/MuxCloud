@@ -77,6 +77,13 @@ namespace Test.Shared
         }
 
         /// <inheritdoc />
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        {
+            Sent.Enqueue("invitation|" + invitation.Email + "|" + invitation.Id + "|" + tenantName);
+            return Task.CompletedTask;
+        }
+
+        /// <inheritdoc />
         public Task SendAccountDeletedAsync(User user, CancellationToken token = default)
         {
             Sent.Enqueue("account-deleted|" + user.Email + "|");

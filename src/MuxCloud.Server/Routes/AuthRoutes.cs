@@ -1,5 +1,6 @@
 namespace MuxCloud.Server.Routes
 {
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Handlers;
     using MuxCloud.Server.Http;
     using WatsonWebserver;
@@ -28,15 +29,19 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             AuthHandler h = new AuthHandler(Server);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/signup", false, "Auth", "Sign up", IpRateLimit.Wrap(Server, "signup", h.SignupAsync), true);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/verify", false, "Auth", "Verify email", h.VerifyAsync, true);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/verify/resend", false, "Auth", "Resend verification email", h.ResendAsync);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/login", false, "Auth", "Sign in", IpRateLimit.Wrap(Server, "login", h.LoginAsync), true);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/refresh", false, "Auth", "Rotate the refresh token", IpRateLimit.Wrap(Server, "refresh", h.RefreshAsync), true);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/logout", true, "Auth", "Sign out", IpRateLimit.Wrap(Server, "logout", h.LogoutAsync));
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/password/forgot", false, "Auth", "Email a password reset link", h.ForgotAsync);
-            Add(app, HttpMethod.POST, "/v3.0/api/auth/password/reset", false, "Auth", "Reset a password", h.ResetAsync, true);
-            Add(app, HttpMethod.GET, "/v3.0/api/auth/me", true, "Auth", "Current user and entitlements", h.MeAsync);
+            Add(app, RequestTypeEnum.AuthSignup, "Auth", "Sign up", IpRateLimit.Wrap(Server, "signup", h.SignupAsync), true);
+            Add(app, RequestTypeEnum.AuthVerify, "Auth", "Verify email", h.VerifyAsync, true);
+            Add(app, RequestTypeEnum.AuthVerifyResend, "Auth", "Resend verification email", h.ResendAsync);
+            Add(app, RequestTypeEnum.AuthLogin, "Auth", "Sign in", IpRateLimit.Wrap(Server, "login", h.LoginAsync), true);
+            Add(app, RequestTypeEnum.AuthLoginMfa, "Auth", "Finish an MFA sign-in", IpRateLimit.Wrap(Server, "login", h.LoginMfaAsync), true);
+            Add(app, RequestTypeEnum.AuthTenant, "Auth", "Select a tenant after sign-in, or switch tenant", IpRateLimit.Wrap(Server, "login", h.TenantAsync), true);
+            Add(app, RequestTypeEnum.AuthRefresh, "Auth", "Rotate the refresh token", IpRateLimit.Wrap(Server, "refresh", h.RefreshAsync), true);
+            Add(app, RequestTypeEnum.AuthLogout, "Auth", "Sign out", IpRateLimit.Wrap(Server, "logout", h.LogoutAsync));
+            Add(app, RequestTypeEnum.AuthPasswordForgot, "Auth", "Email a password reset link", h.ForgotAsync);
+            Add(app, RequestTypeEnum.AuthPasswordReset, "Auth", "Reset a password", h.ResetAsync, true);
+            Add(app, RequestTypeEnum.AuthMe, "Auth", "Current user, tenant, permissions, and entitlements", h.MeAsync);
+            Add(app, RequestTypeEnum.AuthPermissions, "Auth", "Your role and effective permissions in the session's tenant", h.PermissionsAsync);
+            Add(app, RequestTypeEnum.RoleList, "Roles", "Built-in roles and their permissions", h.RolesAsync);
         }
 
         #endregion

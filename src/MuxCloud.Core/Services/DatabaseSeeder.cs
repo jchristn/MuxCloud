@@ -4,6 +4,7 @@ namespace MuxCloud.Core.Services
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Database.Implementations.Rows;
     using MuxCloud.Core.Helpers;
@@ -43,6 +44,7 @@ namespace MuxCloud.Core.Services
             }
 
             await SeedFeatureKeysAsync(db, Constants.FeatureKeyIntroductions, log, token).ConfigureAwait(false);
+            await RbacSeeder.SeedAsync(db, log, token).ConfigureAwait(false);
 
             Tenant? tenant = await db.Tenants.ReadProtectedAsync(token).ConfigureAwait(false);
             if (tenant == null)
@@ -82,6 +84,7 @@ namespace MuxCloud.Core.Services
                     IsProtected = true
                 };
                 await db.Users.CreateAsync(admin, token).ConfigureAwait(false);
+                await db.Memberships.CreateAsync(new TenantMembership { TenantId = tenant.Id, UserId = admin.Id, Role = RoleNames.Owner, IsProtected = true }, token).ConfigureAwait(false);
                 log?.Invoke("seeded administrator " + admin.Email + (generated ? " with generated password " + password + " (shown once; change it)" : String.Empty));
             }
         }

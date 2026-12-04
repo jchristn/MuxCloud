@@ -23,6 +23,11 @@ namespace MuxCloud.Server.Http
         /// <summary>
         /// Single-use WebSocket ticket.
         /// </summary>
-        Ticket = 3
+        Ticket = 3,
+
+        /// <summary>
+        /// API key credential: x-access-key with x-secret-key, or a signed request.
+        /// </summary>
+        Credential = 4
     }
 }

@@ -10,7 +10,8 @@ namespace MuxCloud.Server.Handlers
     using WatsonWebserver.Core;
 
     /// <summary>
-    /// Request history (administrators). Relay requests never carry bodies.
+    /// Request history of the session's tenant (requests.read and requests.delete; system administrators every tenant).
+    /// Relay requests never carry bodies.
     /// </summary>
     public class RequestHistoryHandler
     {
@@ -43,7 +44,7 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
-            RequestHistoryFilter filter = Filter(ctx, rc);
+            RequestHistoryFilter filter = await FilterAsync(ctx, rc).ConfigureAwait(false);
             if (!_Server.Settings.RequestHistory.Enabled)
             {
                 await Api.SendJsonAsync(ctx, rc, 200, new PagedResult<RequestHistoryEntry>()).ConfigureAwait(false);
@@ -64,7 +65,7 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">400 when fromUtc, toUtc, or bucketMinutes is missing or invalid.</exception>
         public async Task SummaryAsync(HttpContextBase ctx, RequestContext rc)
         {
-            RequestHistoryFilter filter = Filter(ctx, rc);
+            RequestHistoryFilter filter = await FilterAsync(ctx, rc).ConfigureAwait(false);
             DateTime from = Api.QueryUtc(ctx, "fromUtc") ?? throw InvalidInputException.ForField("fromUtc", "Required", "fromUtc is required.");
             DateTime to = Api.QueryUtc(ctx, "toUtc") ?? throw InvalidInputException.ForField("toUtc", "Required", "toUtc is required.");
             if (!Int32.TryParse(Api.Query(ctx, "bucketMinutes"), out int bucket) || bucket < 1) throw InvalidInputException.ForField("bucketMinutes", "Invalid", "bucketMinutes must be a positive integer.");
@@ -82,7 +83,7 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">404.</exception>
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
-            string? tenantId = TenantScope.Resolve(rc, null);
+            string? tenantId = await TenantScope.ResolveAsync(_Server, rc, null, ctx.Token).ConfigureAwait(false);
             string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
             RequestHistoryEntry? found = tenantId == null ? await _Server.Database.RequestHistory.ReadAsync(id, ctx.Token).ConfigureAwait(false) : await _Server.Database.RequestHistory.ReadAsync(tenantId, id, ctx.Token).ConfigureAwait(false);
             RequestHistoryEntry entry = found ?? throw new ResourceNotFoundException("Request");
@@ -98,7 +99,7 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">404.</exception>
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
-            string? tenantId = TenantScope.Resolve(rc, null);
+            string? tenantId = await TenantScope.ResolveAsync(_Server, rc, null, ctx.Token).ConfigureAwait(false);
             string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
             bool deleted = tenantId == null ? await _Server.Database.RequestHistory.DeleteAsync(id, ctx.Token).ConfigureAwait(false) : await _Server.Database.RequestHistory.DeleteAsync(tenantId, id, ctx.Token).ConfigureAwait(false);
             if (!deleted) throw new ResourceNotFoundException("Request");
@@ -113,7 +114,7 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task DeleteByFilterAsync(HttpContextBase ctx, RequestContext rc)
         {
-            int deleted = await _Server.Database.RequestHistory.DeleteByFilterAsync(Filter(ctx, rc), ctx.Token).ConfigureAwait(false);
+            int deleted = await _Server.Database.RequestHistory.DeleteByFilterAsync(await FilterAsync(ctx, rc).ConfigureAwait(false), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new DeletedCountResponse { DeletedCount = deleted }).ConfigureAwait(false);
         }
 
@@ -121,8 +122,8 @@ namespace MuxCloud.Server.Handlers
 
         #region Private-Methods
 
-        // Users see their own tenant's requests; administrators see every tenant, or one with tenantId.
-        private static RequestHistoryFilter Filter(HttpContextBase ctx, RequestContext rc)
+        // Members see the session's tenant's requests; system administrators see every tenant, or one with tenantId.
+        private async Task<RequestHistoryFilter> FilterAsync(HttpContextBase ctx, RequestContext rc)
         {
             return new RequestHistoryFilter
             {
@@ -136,7 +137,7 @@ namespace MuxCloud.Server.Handlers
                 RequestId = Api.Query(ctx, "requestId"),
                 PathContains = Api.Query(ctx, "pathContains"),
                 UserId = Api.Query(ctx, "userId"),
-                TenantId = TenantScope.Resolve(rc, Api.Query(ctx, "tenantId")),
+                TenantId = await TenantScope.ResolveAsync(_Server, rc, Api.Query(ctx, "tenantId"), ctx.Token).ConfigureAwait(false),
                 FromUtc = Api.QueryUtc(ctx, "fromUtc"),
                 ToUtc = Api.QueryUtc(ctx, "toUtc")
             };

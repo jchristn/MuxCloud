@@ -1,8 +1,11 @@
 namespace MuxCloud.Server.Handlers
 {
     using System;
+    using System.Collections.Generic;
+    using System.Linq;
     using System.Threading.Tasks;
     using MuxCloud.Core;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
@@ -85,7 +88,75 @@ namespace MuxCloud.Server.Handlers
         {
             LoginRequest request = Api.ReadJson<LoginRequest>(ctx, rc);
             LoginResult result = await _Server.Sessions.LoginAsync(request, rc.SourceIp, rc.UserAgent, ctx.Token).ConfigureAwait(false);
-            await SendLoginAsync(ctx, rc, result, String.Equals(result.Session.Client, "mobile", StringComparison.Ordinal)).ConfigureAwait(false);
+            await SendOutcomeAsync(ctx, rc, result, request.Client).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// POST /v3.0/api/auth/login/mfa: finish an MFA sign-in with an authenticator or recovery code.
+        /// </summary>
+        /// <param name="ctx">HTTP context.</param>
+        /// <param name="rc">Request context.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="MuxCloudException">400 InvalidToken or InvalidMfaCode, 403, 429.</exception>
+        public async Task LoginMfaAsync(HttpContextBase ctx, RequestContext rc)
+        {
+            LoginMfaRequest request = Api.ReadJson<LoginMfaRequest>(ctx, rc);
+            LoginResult result = await _Server.Sessions.LoginMfaAsync(request, rc.SourceIp, rc.UserAgent, ctx.Token).ConfigureAwait(false);
+            await SendOutcomeAsync(ctx, rc, result, request.Client).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// POST /v3.0/api/auth/tenant: with tenantSelectionToken, pick the tenant after sign-in; signed in, switch to
+        /// another tenant (a new session there; the current one is revoked).
+        /// </summary>
+        /// <param name="ctx">HTTP context.</param>
+        /// <param name="rc">Request context.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="MuxCloudException">400 Required or InvalidToken, 401 without a token or session, 403 when not a member or for an API key credential.</exception>
+        public async Task TenantAsync(HttpContextBase ctx, RequestContext rc)
+        {
+            TenantSelectRequest request = Api.ReadJson<TenantSelectRequest>(ctx, rc);
+            LoginResult result;
+            if (!String.IsNullOrWhiteSpace(request.TenantSelectionToken))
+            {
+                result = await _Server.Sessions.SelectTenantAsync(request.TenantSelectionToken, request.TenantId, request.Client, request.DeviceName, rc.SourceIp, rc.UserAgent, ctx.Token).ConfigureAwait(false);
+            }
+            else
+            {
+                AuthenticatedPrincipal principal = Api.RequireUser(rc);
+                if (principal.Credential != null) throw new AccessDeniedException("API key credentials are bound to one tenant.") { RequiredPermission = "session", TenantId = principal.TenantId };
+                result = await _Server.Sessions.SwitchTenantAsync(principal, request.TenantId, rc.SourceIp, rc.UserAgent, ctx.Token).ConfigureAwait(false);
+            }
+
+            await SendOutcomeAsync(ctx, rc, result, result.Session.Client).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// GET /v3.0/api/auth/permissions: the caller's role and effective permissions in the session's tenant.
+        /// </summary>
+        /// <param name="ctx">HTTP context.</param>
+        /// <param name="rc">Request context.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="MuxCloudException">401.</exception>
+        public async Task PermissionsAsync(HttpContextBase ctx, RequestContext rc)
+        {
+            AuthenticatedPrincipal principal = Api.RequireUser(rc);
+            await Api.SendJsonAsync(ctx, rc, 200, TenancyDtoMapper.ToDto(principal.Access)).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// GET /v3.0/api/roles: the built-in roles and what each allows.
+        /// </summary>
+        /// <param name="ctx">HTTP context.</param>
+        /// <param name="rc">Request context.</param>
+        /// <returns>Task.</returns>
+        public async Task RolesAsync(HttpContextBase ctx, RequestContext rc)
+        {
+            Api.RequireUser(rc);
+            PagedResult<Role> roles = await _Server.Database.Roles.EnumerateRolesAsync(ListQueryParser.Parse(ctx, ListSorts.Roles), ctx.Token).ConfigureAwait(false);
+            IReadOnlyList<PermissionGrant> grants = await _Server.Sessions.Authorization.GrantsAsync(ctx.Token).ConfigureAwait(false);
+            List<RoleDto> items = TenancyDtoMapper.ToDtos(roles.Items, grants);
+            await Api.SendJsonAsync(ctx, rc, 200, new PagedResult<RoleDto> { Items = items, PageNumber = roles.PageNumber, PageSize = roles.PageSize, TotalCount = roles.TotalCount }).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -154,18 +225,54 @@ namespace MuxCloud.Server.Handlers
         public async Task MeAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            EffectiveEntitlements entitlements = await _Server.Entitlements.GetAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, new MeResponse { User = DtoMapper.ToDto(principal.User), SessionId = principal.Session.Id, Entitlements = entitlements }).ConfigureAwait(false);
+            EffectiveEntitlements entitlements = await _Server.Entitlements.GetAsync(principal.AccountId, ctx.Token).ConfigureAwait(false);
+            TenantMembership? membership = await _Server.Database.Memberships.ReadAsync(principal.TenantId, principal.User.Id, ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, new MeResponse
+            {
+                User = DtoMapper.ToDto(principal.User),
+                SessionId = principal.Session.Id,
+                Entitlements = entitlements,
+                Tenant = TenancyDtoMapper.ToDto(principal.Access, membership?.CreatedUtc ?? principal.User.CreatedUtc),
+                Permissions = TenancyDtoMapper.ToDto(principal.Access).Permissions
+            }).ConfigureAwait(false);
         }
 
         #endregion
 
         #region Private-Methods
 
+        private async Task SendOutcomeAsync(HttpContextBase ctx, RequestContext rc, LoginResult result, string? client)
+        {
+            if (result.Status == LoginStatus.MfaRequired)
+            {
+                await Api.SendJsonAsync(ctx, rc, 202, new MfaRequiredResponse { MfaToken = result.StepToken ?? String.Empty, ExpiresUtc = result.StepTokenExpiresUtc ?? DateTime.UtcNow }).ConfigureAwait(false);
+                return;
+            }
+
+            if (result.Status == LoginStatus.TenantSelectionRequired)
+            {
+                await Api.SendJsonAsync(ctx, rc, 200, new LoginResponse
+                {
+                    Status = result.Status,
+                    SessionId = String.Empty,
+                    User = DtoMapper.ToDto(result.User),
+                    Tenants = result.Tenants.Select(TenancyDtoMapper.ToDto).ToList(),
+                    TenantSelectionToken = result.StepToken,
+                    TenantSelectionExpiresUtc = result.StepTokenExpiresUtc
+                }).ConfigureAwait(false);
+                return;
+            }
+
+            await SendLoginAsync(ctx, rc, result, String.Equals(client, "mobile", StringComparison.OrdinalIgnoreCase)).ConfigureAwait(false);
+        }
+
         private async Task SendLoginAsync(HttpContextBase ctx, RequestContext rc, LoginResult result, bool tokensInBody)
         {
             LoginResponse response = new LoginResponse
             {
+                Status = LoginStatus.Authenticated,
+                Tenant = result.Tenant == null ? null : TenancyDtoMapper.ToDto(result.Tenant),
+                Tenants = result.Tenants.Select(TenancyDtoMapper.ToDto).ToList(),
                 SessionId = result.Session.Id,
                 User = DtoMapper.ToDto(result.User),
                 AccessTokenExpiresUtc = result.AccessTokenExpiresUtc,

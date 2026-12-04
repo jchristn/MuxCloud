@@ -28,6 +28,18 @@ namespace MuxCloud.Core.Responses
         [JsonPropertyName("machineName")]
         public string MachineName { get; set; } = String.Empty;
 
+        /// <summary>
+        /// Tenant the machine belongs to.
+        /// </summary>
+        [JsonPropertyName("tenantId")]
+        public string TenantId { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Tenant name, for display on the machine.
+        /// </summary>
+        [JsonPropertyName("tenantName")]
+        public string TenantName { get; set; } = String.Empty;
+
         #endregion
     }
 }

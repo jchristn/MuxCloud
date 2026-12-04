@@ -59,7 +59,8 @@ namespace MuxCloud.Server.Http
 
         /// <summary>
         /// Get or build the request context and resolve the caller once (from the AuthenticateRequest hook or the first
-        /// route that asks).
+        /// route that asks): an API key credential when x-access-key is present, else a bearer token, else the session
+        /// cookie.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="server">Server.</param>
@@ -70,6 +71,18 @@ namespace MuxCloud.Server.Http
             RequestContext rc = Create(ctx, server);
             if (rc.AuthenticationResolved) return rc;
             rc.AuthenticationResolved = true;
+            if (!String.IsNullOrEmpty(ctx.Request.RetrieveHeaderValue(CredentialAuthenticator.AccessKeyHeader)))
+            {
+                AuthenticatedPrincipal? principal = await server.CredentialAuth.AuthenticateAsync(ctx).ConfigureAwait(false);
+                if (principal != null)
+                {
+                    rc.Principal = principal;
+                    rc.AuthScheme = AuthSchemeEnum.Credential;
+                }
+
+                return rc;
+            }
+
             string? bearer = Bearer(ctx);
             if (bearer != null)
             {

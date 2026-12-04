@@ -135,11 +135,11 @@ namespace Test.Shared.Suites
                         TestAssert.Equal(401, Status(await Catch(() => f.Machines.EnrollAsync(new EnrollRequest { Email = TestSettings.AdminEmail, Password = "wrong", MachineName = "x", Fingerprint = "fedcba9876543210fedc" }, "ip", token)).ConfigureAwait(false)), "bad password");
                         List<string> revokedIds = new List<string>();
                         f.Machines.MachineRevoked += (object? sender, MachineRevokedEventArgs e) => revokedIds.Add(e.MachineId);
-                        Machine revoked = await f.Machines.RevokeAsync(admin, first.Machine.Id, token).ConfigureAwait(false);
+                        Machine revoked = await f.Machines.RevokeAsync(await f.PrincipalAsync(admin, token).ConfigureAwait(false), first.Machine.Id, token).ConfigureAwait(false);
                         TestAssert.True(revoked.RevokedUtc != null && f.Machines.GetSecret(revoked) == null, "revoked");
                         TestAssert.Equal(first.Machine.Id, revokedIds.SingleOrDefault(), "revoked event");
-                        MuxCloudException? other = await Catch(() => f.Machines.ReadForUserAsync(new User { Id = "usr_x", TenantId = admin.TenantId }, first.Machine.Id, token)).ConfigureAwait(false);
-                        TestAssert.Equal(404, Status(other), "other user sees 404");
+                        MuxCloudException? other = await Catch(() => f.Machines.ReadForTenantAsync(new AuthenticatedPrincipal { User = new User { Id = "usr_x" }, Session = new AuthSession { TenantId = "ten_other" } }, first.Machine.Id, token)).ConfigureAwait(false);
+                        TestAssert.Equal(404, Status(other), "another tenant sees 404");
                     }
                 })
             });

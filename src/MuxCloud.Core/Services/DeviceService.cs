@@ -5,6 +5,7 @@ namespace MuxCloud.Core.Services
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
@@ -43,6 +44,7 @@ namespace MuxCloud.Core.Services
         #region Private-Members
 
         private readonly DatabaseDriverBase _Db;
+        private readonly AuthorizationService _Authorization;
         private readonly PushSettings _Settings;
         private readonly EntitlementService _Entitlements;
         private IPushSender _Sender;
@@ -58,9 +60,12 @@ namespace MuxCloud.Core.Services
         /// <param name="settings">Push settings.</param>
         /// <param name="entitlements">Entitlement service.</param>
         /// <param name="sender">Push sender.</param>
+        /// <param name="authorization">Authorization, to find the members who can use a machine.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public DeviceService(DatabaseDriverBase db, PushSettings settings, EntitlementService entitlements, IPushSender sender)
+        public DeviceService(DatabaseDriverBase db, PushSettings settings, EntitlementService entitlements, IPushSender sender, AuthorizationService authorization)
         {
+            ArgumentNullException.ThrowIfNull(authorization);
+            _Authorization = authorization;
             ArgumentNullException.ThrowIfNull(db);
             ArgumentNullException.ThrowIfNull(settings);
             ArgumentNullException.ThrowIfNull(entitlements);
@@ -78,22 +83,24 @@ namespace MuxCloud.Core.Services
         /// <summary>
         /// Register a device for push. Registering a token the user already registered returns that device.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller; the device belongs to them in their session's tenant.</param>
         /// <param name="request">Registration.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The device and whether it was created.</returns>
         /// <exception cref="MuxCloudException">400 for invalid input, 409 when the user has too many devices.</exception>
-        public async Task<DeviceRegistration> RegisterAsync(User user, DeviceRegisterRequest request, CancellationToken token = default)
+        public async Task<DeviceRegistration> RegisterAsync(AuthenticatedPrincipal principal, DeviceRegisterRequest request, CancellationToken token = default)
         {
-            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(principal);
             ArgumentNullException.ThrowIfNull(request);
+            User user = principal.User;
+            string tenantId = principal.TenantId;
             string pushToken = (request.ExpoPushToken ?? String.Empty).Trim();
             if (!IsExpoToken(pushToken)) throw InvalidInputException.ForField("expoPushToken", "Invalid", "expoPushToken must be an Expo push token such as ExponentPushToken[xxxx].");
             string platform = (request.Platform ?? String.Empty).Trim().ToLowerInvariant();
             if (platform != "ios" && platform != "android") throw InvalidInputException.ForField("platform", "Invalid", "platform must be ios or android.");
             string name = (request.Name ?? String.Empty).Trim();
             if (name.Length > 100) throw InvalidInputException.ForField("name", "TooLong", "name must be at most 100 characters.", new Dictionary<string, string> { { "max", "100" } });
-            Device? existing = await _Db.Devices.ReadByTokenAsync(user.TenantId, user.Id, pushToken, token).ConfigureAwait(false);
+            Device? existing = await _Db.Devices.ReadByTokenAsync(tenantId, user.Id, pushToken, token).ConfigureAwait(false);
             if (existing != null)
             {
                 if (existing.Platform != platform || (name.Length > 0 && existing.Name != name))
@@ -106,9 +113,9 @@ namespace MuxCloud.Core.Services
                 return new DeviceRegistration { Device = existing, Created = false };
             }
 
-            List<Device> current = await _Db.Devices.ListForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
+            List<Device> current = await _Db.Devices.ListForUserAsync(tenantId, user.Id, token).ConfigureAwait(false);
             if (current.Count >= _Settings.MaxDevicesPerUser) throw new ConflictException("You have registered the maximum of " + _Settings.MaxDevicesPerUser + " devices. Remove one first.");
-            Device device = new Device { TenantId = user.TenantId, UserId = user.Id, ExpoPushToken = pushToken, Platform = platform, Name = name };
+            Device device = new Device { TenantId = tenantId, UserId = user.Id, ExpoPushToken = pushToken, Platform = platform, Name = name };
             await _Db.Devices.CreateAsync(device, token).ConfigureAwait(false);
             return new DeviceRegistration { Device = device, Created = true };
         }
@@ -116,31 +123,31 @@ namespace MuxCloud.Core.Services
         /// <summary>
         /// A page of a user's devices.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller; the device belongs to them in their session's tenant.</param>
         /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of devices.</returns>
         /// <exception cref="ArgumentNullException">user is null.</exception>
-        public Task<PagedResult<Device>> ListAsync(User user, ListQuery query, CancellationToken token = default)
+        public Task<PagedResult<Device>> ListAsync(AuthenticatedPrincipal principal, ListQuery query, CancellationToken token = default)
         {
-            ArgumentNullException.ThrowIfNull(user);
-            return _Db.Devices.EnumerateAsync(user.TenantId, user.Id, query, token);
+            ArgumentNullException.ThrowIfNull(principal);
+            return _Db.Devices.EnumerateAsync(principal.TenantId, principal.User.Id, query, token);
         }
 
         /// <summary>
         /// Remove one of a user's devices.
         /// </summary>
-        /// <param name="user">Owner.</param>
+        /// <param name="principal">Caller; the device belongs to them in their session's tenant.</param>
         /// <param name="deviceId">Device.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
         /// <exception cref="MuxCloudException">404 when the device is missing or belongs to someone else.</exception>
-        public async Task DeleteAsync(User user, string? deviceId, CancellationToken token = default)
+        public async Task DeleteAsync(AuthenticatedPrincipal principal, string? deviceId, CancellationToken token = default)
         {
-            ArgumentNullException.ThrowIfNull(user);
-            Device? device = String.IsNullOrWhiteSpace(deviceId) ? null : await _Db.Devices.ReadAsync(user.TenantId, deviceId, token).ConfigureAwait(false);
-            if (device == null || device.UserId != user.Id) throw new ResourceNotFoundException("Device");
-            await _Db.Devices.DeleteAsync(user.TenantId, device.Id, token).ConfigureAwait(false);
+            ArgumentNullException.ThrowIfNull(principal);
+            Device? device = String.IsNullOrWhiteSpace(deviceId) ? null : await _Db.Devices.ReadAsync(principal.TenantId, deviceId, token).ConfigureAwait(false);
+            if (device == null || device.UserId != principal.User.Id) throw new ResourceNotFoundException("Device");
+            await _Db.Devices.DeleteAsync(principal.TenantId, device.Id, token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -154,7 +161,7 @@ namespace MuxCloud.Core.Services
         }
 
         /// <summary>
-        /// Send a push notification to the machine owner's devices for a notifiable status push.
+        /// Send a push notification to the devices, in the machine's tenant, of every member who can use the machine (machines.relay.any, or machines.relay.own for the member who enrolled it).
         /// </summary>
         /// <param name="machine">Machine.</param>
         /// <param name="status">Status push.</param>
@@ -165,11 +172,17 @@ namespace MuxCloud.Core.Services
             ArgumentNullException.ThrowIfNull(machine);
             ArgumentNullException.ThrowIfNull(status);
             if (!_Settings.Enabled || !IsNotifiable(status.Kind)) return 0;
-            User? user = await _Db.Users.ReadAsync(machine.TenantId, machine.UserId, token).ConfigureAwait(false);
-            if (user == null || !user.Active) return 0;
-            EffectiveEntitlements entitlements = await _Entitlements.GetAsync(user.AccountId, token).ConfigureAwait(false);
+            Tenant? tenant = await _Db.Tenants.ReadAsync(machine.TenantId, token).ConfigureAwait(false);
+            if (tenant == null || !tenant.Active) return 0;
+            EffectiveEntitlements entitlements = await _Entitlements.GetAsync(tenant.AccountId, token).ConfigureAwait(false);
             if (!EntitlementService.IsEnabled(entitlements, Constants.FeatureMobileAccess)) return 0;
-            List<Device> devices = (await _Db.Devices.ListForUserAsync(machine.TenantId, machine.UserId, token).ConfigureAwait(false)).Where(d => d.Active).ToList();
+            List<Device> devices = new List<Device>();
+            foreach (TenantMembership membership in await _Db.Memberships.ListForTenantAsync(machine.TenantId, token).ConfigureAwait(false))
+            {
+                if (!membership.Active || !await CanRelayAsync(machine, membership.UserId, token).ConfigureAwait(false)) continue;
+                devices.AddRange((await _Db.Devices.ListForUserAsync(machine.TenantId, membership.UserId, token).ConfigureAwait(false)).Where(d => d.Active));
+            }
+
             if (devices.Count == 0) return 0;
             string title = String.IsNullOrWhiteSpace(machine.Name) ? "Mux" : machine.Name;
             string body = status.Kind == MachineStatusKinds.ApprovalRequested ? "A tool is waiting for your approval." : "A run finished.";
@@ -216,6 +229,15 @@ namespace MuxCloud.Core.Services
         #endregion
 
         #region Private-Methods
+
+        private async Task<bool> CanRelayAsync(Machine machine, string userId, CancellationToken token)
+        {
+            User? user = await _Db.Users.ReadAsync(userId, token).ConfigureAwait(false);
+            if (user == null || !user.Active) return false;
+            EffectivePermissions? access = await _Authorization.GetAsync(machine.TenantId, userId, token).ConfigureAwait(false);
+            if (access == null) return false;
+            return access.Has(Permissions.MachinesRelayAny) || (access.Has(Permissions.MachinesRelayOwn) && machine.EnrolledByUserId == userId);
+        }
 
         private static bool IsExpoToken(string value)
         {
