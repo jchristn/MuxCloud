@@ -58,7 +58,7 @@ The machine dials out, so it needs no inbound port, no port forwarding, and no d
 
 ## 2. Tunnel protocol (MuxCloud.Protocol)
 
-The protocol is defined in `src/MuxCloud.Protocol`, a dependency-free library (System.Text.Json only) targeting `net8.0;net10.0`, published to NuGet so Mux consumes exactly the same contracts. It is documented in full in this repo's `WEBSOCKETS_API.md`.
+The protocol is defined in `src/MuxCloud.Protocol`, a dependency-free library (System.Text.Json only) targeting `net10.0`, published to NuGet so Mux consumes exactly the same contracts. It is documented in full in this repo's `WEBSOCKETS_API.md`.
 
 ### 2.1 Lessons from Armada.Proxy
 

@@ -83,7 +83,7 @@ Open `http://127.0.0.1:8800`, sign in as `admin@muxcloud.local` with the admin p
 
 ## Running from source
 
-Requires the .NET 8 and .NET 10 SDKs.
+Requires the .NET 10 SDK.
 
 ```
 dotnet build src/MuxCloud.sln
