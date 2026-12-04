@@ -26,6 +26,8 @@ namespace Test.Shared
                     DatabaseSuites.Database(),
                     SchemaSuites.Schema(),
                     CascadeSuites.Cascade(),
+                    SessionSecuritySuites.SessionSecurity(),
+                    AuditHttpSuites.AuditHttp(),
                     AccountSuites.Accounts(),
                     EmailSuites.Email(),
                     HttpSuites.Http(),

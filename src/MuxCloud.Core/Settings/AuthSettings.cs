@@ -21,12 +21,72 @@ namespace MuxCloud.Core.Settings
         }
 
         /// <summary>
-        /// Access token lifetime in minutes. Default 60, minimum 5, maximum 1440.
+        /// Access token lifetime in minutes for users who are not system administrators. Default 60, minimum 15, maximum 60.
         /// </summary>
         public int AccessTokenMinutes
         {
             get { return _AccessTokenMinutes; }
-            set { _AccessTokenMinutes = Math.Clamp(value, 5, 1440); }
+            set { _AccessTokenMinutes = Math.Clamp(value, 15, 60); }
+        }
+
+        /// <summary>
+        /// Access token lifetime in minutes for system administrators. Default 15, minimum 5, maximum 60.
+        /// </summary>
+        public int AdminAccessTokenMinutes
+        {
+            get { return _AdminAccessTokenMinutes; }
+            set { _AdminAccessTokenMinutes = Math.Clamp(value, 5, 60); }
+        }
+
+        /// <summary>
+        /// Lifetime in hours of a system administrator's session (its refresh token), renewed on each refresh. Default 12,
+        /// minimum 1, maximum 720. Other users' sessions last <see cref="RefreshTokenDays"/>.
+        /// </summary>
+        public int AdminSessionHours
+        {
+            get { return _AdminSessionHours; }
+            set { _AdminSessionHours = Math.Clamp(value, 1, 720); }
+        }
+
+        /// <summary>
+        /// Requests one IP address may make to each of sign in, sign up, refresh, sign out, machine enrollment, and machine
+        /// sign-out within <see cref="IpAuthWindowSeconds"/>, before 429 TooManyAttempts. Default 60, minimum 1, maximum
+        /// 100000. Counted per route, per server node.
+        /// </summary>
+        public int IpAuthRequestsPerWindow
+        {
+            get { return _IpAuthRequestsPerWindow; }
+            set { _IpAuthRequestsPerWindow = Math.Clamp(value, 1, 100000); }
+        }
+
+        /// <summary>
+        /// Window, and lockout once exceeded, for <see cref="IpAuthRequestsPerWindow"/>, in seconds. Default 300, minimum 10,
+        /// maximum 86400.
+        /// </summary>
+        public int IpAuthWindowSeconds
+        {
+            get { return _IpAuthWindowSeconds; }
+            set { _IpAuthWindowSeconds = Math.Clamp(value, 10, 86400); }
+        }
+
+        /// <summary>
+        /// Denial audit records (401, 403, 404 on a resource, 429) written per source IP per minute. Further denials in the
+        /// minute are counted and reported in the next record instead of written. Default 30, minimum 1, maximum 10000.
+        /// </summary>
+        public int DenialAuditsPerIpPerMinute
+        {
+            get { return _DenialAuditsPerIpPerMinute; }
+            set { _DenialAuditsPerIpPerMinute = Math.Clamp(value, 1, 10000); }
+        }
+
+        /// <summary>
+        /// How long, in seconds, a tenant's or account's active flag is cached by session validation. Default 30, minimum 0
+        /// (no cache), maximum 3600. Disabling a tenant or account through the service invalidates the cache at once.
+        /// </summary>
+        public int StatusCacheSeconds
+        {
+            get { return _StatusCacheSeconds; }
+            set { _StatusCacheSeconds = Math.Clamp(value, 0, 3600); }
         }
 
         /// <summary>
@@ -113,6 +173,12 @@ namespace MuxCloud.Core.Settings
         private string _SigningKey = String.Empty;
         private int _AccessTokenMinutes = 60;
         private int _RefreshTokenDays = 30;
+        private int _AdminAccessTokenMinutes = 15;
+        private int _AdminSessionHours = 12;
+        private int _IpAuthRequestsPerWindow = 60;
+        private int _IpAuthWindowSeconds = 300;
+        private int _DenialAuditsPerIpPerMinute = 30;
+        private int _StatusCacheSeconds = 30;
         private int _PasswordIterations = 600000;
         private int _MinimumPasswordLength = 10;
         private int _MaxLoginFailures = 10;

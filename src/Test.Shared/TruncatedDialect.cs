@@ -73,6 +73,12 @@ namespace Test.Shared
         }
 
         /// <inheritdoc />
+        public override string TimeBucket(string column, string fromParameter, string secondsParameter)
+        {
+            return _Inner.TimeBucket(column, fromParameter, secondsParameter);
+        }
+
+        /// <inheritdoc />
         public override string CreateMigrationsTable()
         {
             return _Inner.CreateMigrationsTable();

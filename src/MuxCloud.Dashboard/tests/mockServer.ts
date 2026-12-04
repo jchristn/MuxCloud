@@ -305,7 +305,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           features: [{ key: 'machines.max', limit: null }],
         },
       ]);
-    if (path === '/v3.0/api/admin/audit')
+    if (path === '/v3.0/api/audit')
       return json(
         route,
         200,

@@ -4,7 +4,7 @@ namespace MuxCloud.Core.Responses
     using System.Text.Json.Serialization;
 
     /// <summary>
-    /// An audit record as returned by GET /v3.0/api/admin/audit.
+    /// An audit record as returned by GET /v3.0/api/audit.
     /// </summary>
     public class AuditRecordDto
     {
@@ -81,6 +81,78 @@ namespace MuxCloud.Core.Responses
         /// </summary>
         [JsonPropertyName("message")]
         public string Message { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Correlation identifier, or empty.
+        /// </summary>
+        [JsonPropertyName("correlationId")]
+        public string CorrelationId { get; set; } = String.Empty;
+
+        /// <summary>
+        /// W3C trace identifier, or empty.
+        /// </summary>
+        [JsonPropertyName("traceId")]
+        public string TraceId { get; set; } = String.Empty;
+
+        /// <summary>
+        /// How the caller authenticated, or empty.
+        /// </summary>
+        [JsonPropertyName("authScheme")]
+        public string AuthScheme { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Principal type (User, Administrator, Anonymous), or empty.
+        /// </summary>
+        [JsonPropertyName("principalType")]
+        public string PrincipalType { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Session identifier, or empty.
+        /// </summary>
+        [JsonPropertyName("sessionId")]
+        public string SessionId { get; set; } = String.Empty;
+
+        /// <summary>
+        /// HTTP method, or empty.
+        /// </summary>
+        [JsonPropertyName("method")]
+        public string Method { get; set; } = String.Empty;
+
+        /// <summary>
+        /// URL path, or empty.
+        /// </summary>
+        [JsonPropertyName("path")]
+        public string Path { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Request type (route template), or empty.
+        /// </summary>
+        [JsonPropertyName("requestType")]
+        public string RequestType { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Authentication result, or empty.
+        /// </summary>
+        [JsonPropertyName("authnResult")]
+        public string AuthnResult { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Authorization result, or empty.
+        /// </summary>
+        [JsonPropertyName("authzResult")]
+        public string AuthzResult { get; set; } = String.Empty;
+
+        /// <summary>
+        /// Permission the request needed, or empty.
+        /// </summary>
+        [JsonPropertyName("requiredPermission")]
+        public string RequiredPermission { get; set; } = String.Empty;
+
+        /// <summary>
+        /// HTTP status code, or 0.
+        /// </summary>
+        [JsonPropertyName("statusCode")]
+        public int StatusCode { get; set; } = 0;
 
         /// <summary>
         /// When it happened.

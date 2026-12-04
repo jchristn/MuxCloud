@@ -76,6 +76,12 @@ namespace MuxCloud.Core.Database.SqlServer.Implementations
         }
 
         /// <inheritdoc />
+        public override string TimeBucket(string column, string fromParameter, string secondsParameter)
+        {
+            return "DATEDIFF_BIG(MILLISECOND, @" + fromParameter + ", " + column + ") / (CAST(@" + secondsParameter + " AS BIGINT) * 1000)";
+        }
+
+        /// <inheritdoc />
         public override string CreateMigrationsTable()
         {
             return SqlServerSchemaQueries.CreateMigrationsTable();

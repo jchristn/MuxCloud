@@ -15,6 +15,16 @@ namespace MuxCloud.Core.Models
         public string? EventType { get; set; } = null;
 
         /// <summary>
+        /// Result (success, failure, or denied), or null.
+        /// </summary>
+        public string? Result { get; set; } = null;
+
+        /// <summary>
+        /// Source IP, or null.
+        /// </summary>
+        public string? SourceIp { get; set; } = null;
+
+        /// <summary>
         /// User, or null.
         /// </summary>
         public string? UserId { get; set; } = null;

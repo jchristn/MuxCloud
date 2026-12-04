@@ -77,6 +77,13 @@ namespace MuxCloud.Core.Database.Sqlite.Implementations
         }
 
         /// <inheritdoc />
+        public override string TimeBucket(string column, string fromParameter, string secondsParameter)
+        {
+            // julianday is a double; the millisecond nudge keeps a row exactly on a bucket boundary out of the earlier bucket.
+            return "CAST(((julianday(" + column + ") - julianday(@" + fromParameter + ")) * 86400.0 + 0.001) / @" + secondsParameter + " AS INTEGER)";
+        }
+
+        /// <inheritdoc />
         public override string CreateMigrationsTable()
         {
             return SqliteSchemaQueries.CreateMigrationsTable();
