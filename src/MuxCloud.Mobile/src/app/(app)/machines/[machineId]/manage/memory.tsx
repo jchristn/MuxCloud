@@ -26,19 +26,19 @@ export default function MemoryScreen() {
   const [adding, setAdding] = useState<{ text: string; scope: 'project' | 'global' } | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const memories = list.data?.Memories ?? [];
-  const project = memories.filter((m) => m.Scope !== 'global');
-  const global = memories.filter((m) => m.Scope === 'global');
+  const memories = list.data?.memories ?? [];
+  const project = memories.filter((m) => m.scope !== 'global');
+  const global = memories.filter((m) => m.scope === 'global');
 
   const remove = (m: MuxMemory) =>
-    Alert.alert(t('mobile.form.deleteTitle', { name: m.Name }), t('mobile.memory.deleteBody'), [
+    Alert.alert(t('mobile.form.deleteTitle', { name: m.name }), t('mobile.memory.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.deleteMemory(m.Name, m.Scope, folder || null);
+            await api.deleteMemory(m.name, m.scope, folder || null);
             setOpen(null);
             void list.reload();
           } catch (e) {
@@ -49,14 +49,14 @@ export default function MemoryScreen() {
     ]);
 
   const clear = (scope: 'project' | 'global') => {
-    const doomed = memories.filter((m) => (scope === 'global' ? m.Scope === 'global' : m.Scope !== 'global'));
+    const doomed = memories.filter((m) => (scope === 'global' ? m.scope === 'global' : m.scope !== 'global'));
     Alert.alert(t('mobile.memory.clearTitle', { count: doomed.length }), t('mobile.memory.clearBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
-          for (const m of doomed) await api.deleteMemory(m.Name, m.Scope, folder || null).catch(() => undefined);
+          for (const m of doomed) await api.deleteMemory(m.name, m.scope, folder || null).catch(() => undefined);
           void list.reload();
         },
       },
@@ -74,7 +74,7 @@ export default function MemoryScreen() {
     setBusy(true);
     setError(null);
     try {
-      await api.saveMemory({ Name: name, Description: text, Content: text, Scope: adding.scope, WorkingDirectory: folder || null });
+      await api.saveMemory({ name: name, description: text, content: text, scope: adding.scope, workingDirectory: folder || null });
       setAdding(null);
       void list.reload();
     } catch (e) {
@@ -86,9 +86,9 @@ export default function MemoryScreen() {
 
   const row = (m: MuxMemory) => (
     <ListRow
-      key={m.Scope + ':' + m.Name}
-      title={m.Name}
-      subtitle={[m.Description, m.UpdatedUtc ? formatRelativeTime(i18n.language, m.UpdatedUtc) : ''].filter(Boolean).join(' · ')}
+      key={m.scope + ':' + m.name}
+      title={m.name}
+      subtitle={[m.description, m.updatedUtc ? formatRelativeTime(i18n.language, m.updatedUtc) : ''].filter(Boolean).join(' · ')}
       onPress={() => setOpen(m)}
       onLongPress={() => remove(m)}
     />
@@ -114,8 +114,8 @@ export default function MemoryScreen() {
       {list.error ? <ErrorBox error={list.error} onRetry={() => void list.reload()} /> : null}
       {error ? <ErrorBox error={error} /> : null}
       {list.loading && !list.data ? <Loading /> : null}
-      {list.data && !list.data.Enabled ? <Notice tone="warning" text={t('mobile.memory.disabled')} /> : null}
-      {list.data ? <T variant="small">{list.data.WorkingDirectory}</T> : null}
+      {list.data && !list.data.enabled ? <Notice tone="warning" text={t('mobile.memory.disabled')} /> : null}
+      {list.data ? <T variant="small">{list.data.workingDirectory}</T> : null}
       {list.data && memories.length === 0 ? <Empty title={t('mobile.memory.none')} body={t('mobile.memory.noneBody')} /> : null}
       {project.length > 0 ? (
         <Section title={t('mobile.memory.project')} action={<Button compact kind="secondary" title={t('mobile.memory.clear')} onPress={() => clear('project')} />}>
@@ -129,14 +129,14 @@ export default function MemoryScreen() {
       ) : null}
       <Sheet
         visible={open !== null}
-        title={open?.Name ?? ''}
+        title={open?.name ?? ''}
         onClose={() => setOpen(null)}
         footer={open ? <Button kind="danger" title={t('common.delete')} onPress={() => remove(open)} /> : null}
       >
         {open ? (
           <>
-            <Badge label={open.Scope === 'global' ? t('mobile.memory.global') : t('mobile.memory.project')} tone="info" />
-            <T selectable>{open.Content || open.Description}</T>
+            <Badge label={open.scope === 'global' ? t('mobile.memory.global') : t('mobile.memory.project')} tone="info" />
+            <T selectable>{open.content || open.description}</T>
           </>
         ) : null}
       </Sheet>

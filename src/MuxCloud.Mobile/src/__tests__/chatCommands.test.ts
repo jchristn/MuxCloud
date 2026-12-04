@@ -60,9 +60,9 @@ describe('slash commands', () => {
     expect(parseLabels('bug, ui , bug')).toEqual(['bug', 'ui']);
     expect(parseLabels('bug ui')).toEqual(['bug', 'ui']);
     expect(parseTags('team=core, prio:high, =x, flag')).toEqual([
-      { Key: 'team', Value: 'core' },
-      { Key: 'prio', Value: 'high' },
-      { Key: 'flag', Value: '' },
+      { key: 'team', value: 'core' },
+      { key: 'prio', value: 'high' },
+      { key: 'flag', value: '' },
     ]);
   });
   it('tracks and completes @file mentions', () => {
@@ -96,8 +96,16 @@ describe('conversation stats and status', () => {
     expect(contextPercent(10, 0)).toBeNull();
   });
   it('derives status dots from runs and read times', () => {
-    const run = (id: string, status: string, terminal: boolean): MuxRunSummary => ({ RunId: 'r' + id + status, SessionId: id, EndpointName: '', Model: '', Status: status, IsTerminal: terminal, StartedUtc: '' });
-    const session = (id: string, updated: string): MuxSessionSummary => ({ Id: id, Title: id, UpdatedUtc: updated }) as MuxSessionSummary;
+    const run = (id: string, status: string, terminal: boolean): MuxRunSummary => ({
+      runId: 'r' + id + status,
+      sessionId: id,
+      endpointName: '',
+      model: '',
+      status: status,
+      isTerminal: terminal,
+      startedUtc: '',
+    });
+    const session = (id: string, updated: string): MuxSessionSummary => ({ id, title: id, updatedUtc: updated }) as MuxSessionSummary;
     const out = sessionStatuses(
       [run('a', 'running', false), run('b', 'awaiting_approval', false), run('c', 'failed', true), run('d', 'completed', true)],
       [session('a', '2026-01-02T00:00:00Z'), session('e', '2026-01-03T00:00:00Z'), session('f', '2026-01-01T00:00:00Z'), session('g', '2026-01-03T00:00:00Z')],
@@ -107,7 +115,14 @@ describe('conversation stats and status', () => {
     expect(out).toEqual({ a: 'running', b: 'approval', c: 'error', e: 'unread' });
   });
   it('lists tokens per assistant turn', () => {
-    expect(tokensPerTurn([{ role: 'user' }, { role: 'assistant', stats: { TotalTokens: 10 } }, { role: 'assistant', stats: { InputTokens: 3, OutputTokens: 4 } }, { role: 'assistant' }])).toEqual([10, 7]);
+    expect(
+      tokensPerTurn([
+        { role: 'user' },
+        { role: 'assistant', stats: { totalTokens: 10 } },
+        { role: 'assistant', stats: { inputTokens: 3, outputTokens: 4 } },
+        { role: 'assistant' },
+      ]),
+    ).toEqual([10, 7]);
   });
   it('splits <details> blocks out of markdown', () => {
     expect(splitDetails('Intro\n<details><summary>More</summary>\nHidden **text**\n</details>\nOutro')).toEqual([

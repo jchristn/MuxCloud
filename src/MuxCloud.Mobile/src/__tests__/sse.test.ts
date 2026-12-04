@@ -2,14 +2,17 @@ import { SseParser } from '@/lib/sse';
 
 describe('SseParser', () => {
   it('parses events split across arbitrary chunks', () => {
-    const text = 'event: run\ndata: {"RunId":"r1","SessionId":"s1"}\n\nevent: token\ndata: "Hel"\n\nevent: token\ndata: "lo"\n\n';
+    const text =
+      'event: run_accepted\ndata: {"eventType":"run_accepted","runId":"r1","sessionId":"s1"}\n\n' +
+      'event: assistant_text\ndata: {"contractVersion":2,"eventType":"assistant_text","text":"Hel"}\n\n' +
+      'event: assistant_text\ndata: {"contractVersion":2,"eventType":"assistant_text","text":"lo"}\n\n';
     for (let size = 1; size <= text.length; size++) {
       const parser = new SseParser();
       const events = [];
       for (let i = 0; i < text.length; i += size) events.push(...parser.feed(text.slice(i, i + size)));
       events.push(...parser.end());
-      expect(events.map((e) => e.event)).toEqual(['run', 'token', 'token']);
-      expect(events[1].data).toBe('"Hel"');
+      expect(events.map((e) => e.event)).toEqual(['run_accepted', 'assistant_text', 'assistant_text']);
+      expect(JSON.parse(events[1].data).text).toBe('Hel');
     }
   });
 

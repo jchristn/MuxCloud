@@ -41,7 +41,7 @@ import { usePrefs } from '@/state/PrefsContext';
 import { createMachineSocket } from '@/state/accountEvents';
 import { useAuth } from '@/state/AuthContext';
 import { useMachineApi } from '@/state/useMachineApi';
-import type { MuxCheckpointStatus, MuxEndpoint, MuxEndpointSummary, MuxQuestion, MuxRunTask, MuxSessionDetail, MuxTrustLevel } from '@/types/mux';
+import type { MuxCheckpointStatus, MuxEndpoint, MuxQuestion, MuxRunTask, MuxSessionDetail, MuxTrustLevel } from '@/types/mux';
 import { useTheme } from '@/theme/ThemeContext';
 import { font, radius, spacing } from '@/theme/palette';
 import { ApprovalCard } from './ApprovalCard';
@@ -96,7 +96,7 @@ export function ConversationView(props: ConversationViewProps) {
   const [questions, setQuestions] = useState<MuxQuestion[]>([]);
   const [questionHidden, setQuestionHidden] = useState(false);
   const [trustOpen, setTrustOpen] = useState(false);
-  const [endpoints, setEndpoints] = useState<MuxEndpointSummary[]>([]);
+  const [endpoints, setEndpoints] = useState<MuxEndpoint[]>([]);
   const [endpoint, setEndpoint] = useState<string>(initialEndpoint ?? '');
   const [planMode, setPlanMode] = useState(false);
   // Auto-approve applies to this conversation only, and is offered only when the machine lets this caller approve
@@ -110,8 +110,7 @@ export function ConversationView(props: ConversationViewProps) {
   const [pickEndpoint, setPickEndpoint] = useState(false);
   const [mirroring, setMirroring] = useState(false);
   const { prefs } = usePrefs();
-  // Endpoint details (context window), model readiness, and context use for the composer indicators.
-  const [endpointDetails, setEndpointDetails] = useState<MuxEndpoint[]>([]);
+  // Model readiness and context use for the composer indicators.
   const [modelState, setModelState] = useState<{
     state: 'loading' | 'ready' | 'unreachable';
     error?: string | null;
@@ -175,7 +174,7 @@ export function ConversationView(props: ConversationViewProps) {
       const d = await api.session(sessionId);
       setDetail(d);
       setTurns(turnsFromDetail(d));
-      setEndpoint((current) => current || d.EndpointName);
+      setEndpoint((current) => current || d.endpointName);
       setError(null);
     } catch (e) {
       // A conversation whose first turn is still running is not saved yet (mux writes it when the turn ends). The
@@ -195,48 +194,33 @@ export function ConversationView(props: ConversationViewProps) {
     if (!online) return;
     void api
       .endpoints()
-      .then((r) => {
-        setEndpoints(r.Items ?? []);
-        setEndpoint((current) => current || r.Items.find((e) => e.IsDefault)?.Name || r.Items[0]?.Name || '');
+      .then((list) => {
+        setEndpoints(list);
+        setEndpoint((current) => current || list.find((e) => e.isDefault)?.name || list[0]?.name || '');
       })
       .catch(() => undefined);
-  }, [api, online]);
-
-  // Context window per endpoint and skill names for autocomplete (both optional extras).
-  useEffect(() => {
-    if (!online) return;
-    void api
-      .endpointsDetail()
-      .then((r) => setEndpointDetails(r.Items ?? []))
-      .catch(() => undefined);
+    // Skill names for autocomplete (an optional extra).
     void api
       .skills()
-      .then((r) =>
-        setSkillNames(
-          (r.Items ?? [])
-            .filter((x) => x.Enabled && x.Valid)
-            .map((x) => x.Name)
-            .filter(Boolean),
-        ),
-      )
+      .then((list) => setSkillNames(list.filter((x) => x.enabled && x.valid && x.name).map((x) => x.name)))
       .catch(() => undefined);
   }, [api, online]);
 
-  // Model readiness for the chosen endpoint (POST /model/load), shown as a dot by the endpoint name.
+  // Model readiness for the chosen endpoint (POST /endpoints/{id}/load), shown as a dot by the endpoint name.
   useEffect(() => {
     if (!online || !endpoint) return;
     let alive = true;
     void Promise.resolve().then(() => alive && setModelState({ state: 'loading' }));
     void api
       .loadModel(endpoint)
-      .then((r) => alive && setModelState(r.Ok ? { state: 'ready' } : { state: 'unreachable', error: r.Error }))
+      .then((r) => alive && setModelState(r.ok ? { state: 'ready' } : { state: 'unreachable', error: r.error }))
       .catch((e: unknown) => alive && setModelState({ state: 'unreachable', error: e instanceof Error ? e.message : String(e) }));
     return () => {
       alive = false;
     };
   }, [api, online, endpoint]);
 
-  const folder = cwdOverride || detail?.WorkingDirectory || workingDirectory || null;
+  const folder = cwdOverride || detail?.workingDirectory || workingDirectory || null;
 
   // Undo / redo of a turn's file changes are available when the folder is a git repository.
   const refreshCheckpoint = useCallback(() => {
@@ -267,8 +251,8 @@ export function ConversationView(props: ConversationViewProps) {
         .run(runId)
         .then((r) => {
           if (!alive) return;
-          if (r.Tasks && r.Tasks.length > 0) setTasks({ tasks: r.Tasks, completed: r.CompletedTaskCount, total: r.TotalTaskCount });
-          if (r.FinalEstimatedTokens) setContextTokens(r.FinalEstimatedTokens);
+          if (r.tasks && r.tasks.length > 0) setTasks({ tasks: r.tasks, completed: r.completedTaskCount, total: r.totalTaskCount });
+          if (r.finalEstimatedTokens) setContextTokens(r.finalEstimatedTokens);
         })
         .catch(() => undefined);
     poll();
@@ -287,7 +271,7 @@ export function ConversationView(props: ConversationViewProps) {
     const timer = setTimeout(() => {
       void api
         .completeFiles(typedMention, folder, 12)
-        .then((r) => alive && setFileSuggestions((r.Mentions ?? r.Paths ?? []).map((m) => ({ label: m.replace(/^@/, ''), insert: m }))))
+        .then((r) => alive && setFileSuggestions((r.mentions ?? r.paths ?? []).map((m) => ({ label: m.replace(/^@/, ''), insert: m }))))
         .catch(() => alive && setFileSuggestions([]));
     }, 200);
     return () => {
@@ -300,7 +284,7 @@ export function ConversationView(props: ConversationViewProps) {
     if (!online) return;
     void api
       .chatCapabilities()
-      .then((c) => setCanAutoApprove(!!c?.AutoApproveTools))
+      .then((c) => setCanAutoApprove(!!c?.autoApproveTools))
       .catch(() => setCanAutoApprove(false));
   }, [api, online]);
 
@@ -328,8 +312,7 @@ export function ConversationView(props: ConversationViewProps) {
           return;
         }
         if (frame.eventType === 'ask_user_resolved') {
-          const id = (frame as unknown as { questionId?: string }).questionId;
-          setQuestions((list) => list.filter((q) => q.questionId !== id));
+          setQuestions((list) => list.filter((q) => q.questionId !== frame.questionId));
           return;
         }
         if (frame.eventType === 'approval_resolved') {
@@ -337,9 +320,8 @@ export function ConversationView(props: ConversationViewProps) {
           return;
         }
         if (frame.eventType === 'task_plan_updated') {
-          const f = frame as unknown as { tasks?: { id: string; title: string; status: string }[]; completedCount?: number; totalCount?: number };
-          const list = (f.tasks ?? []).map((x) => ({ Id: x.id, Title: x.title, Status: x.status }));
-          if (list.length > 0) setTasks({ tasks: list, completed: f.completedCount ?? 0, total: f.totalCount ?? list.length });
+          const list = frame.tasks ?? [];
+          if (list.length > 0) setTasks({ tasks: list, completed: frame.completedCount ?? 0, total: frame.totalCount ?? list.length });
           return;
         }
         if (frame.eventType === 'transcript_changed') {
@@ -348,7 +330,7 @@ export function ConversationView(props: ConversationViewProps) {
           else if (!stream.current && sessionId)
             void api
               .session(sessionId)
-              .then((d) => setDetail((current) => (current ? { ...current, Title: d.Title } : d)))
+              .then((d) => setDetail((current) => (current ? { ...current, title: d.title } : d)))
               .catch(() => undefined);
           return;
         }
@@ -427,10 +409,10 @@ export function ConversationView(props: ConversationViewProps) {
     let alive = true;
     void api
       .runs()
-      .then((r) => {
-        const active = (r.Items ?? []).find((run) => run.SessionId === sessionId && !run.IsTerminal);
+      .then((runs) => {
+        const active = runs.find((run) => run.sessionId === sessionId && !run.isTerminal);
         if (alive && active && !stream.current) {
-          setRunId(active.RunId);
+          setRunId(active.runId);
           setMirroring(true);
         }
       })
@@ -451,7 +433,7 @@ export function ConversationView(props: ConversationViewProps) {
   /** Sends an ask_user answer; 404 means it was already answered elsewhere or timed out, so it just goes away. */
   const answerQuestion = async (q: MuxQuestion, a: QuestionAnswer) => {
     try {
-      await api.answerQuestion({ RunId: q.runId, QuestionId: q.questionId, Answers: a.answers, Other: a.other || null, Skip: a.skip });
+      await api.answerQuestion({ runId: q.runId, questionId: q.questionId, answers: a.answers, other: a.other || null, skip: a.skip });
       setQuestions((list) => list.filter((x) => x.questionId !== q.questionId));
     } catch (e) {
       setQuestions((list) => list.filter((x) => x.questionId !== q.questionId));
@@ -483,7 +465,7 @@ export function ConversationView(props: ConversationViewProps) {
     setError(null);
     let ownRunId: string | null = null;
     const update = (event: ChatStreamEvent) => {
-      if (event.type === 'run') {
+      if (event.type === 'run_accepted') {
         ownRunId = event.runId;
         reply.runId = event.runId;
         setRunId(event.runId);
@@ -493,27 +475,13 @@ export function ConversationView(props: ConversationViewProps) {
         }
         return;
       }
-      if (event.type === 'approval') {
+      if (event.type === 'approval_requested') {
         Keyboard.dismiss();
         const a = event.approval;
-        setApprovals((list) =>
-          list.some((x) => x.toolCallId === a.ToolCallId)
-            ? list
-            : [
-                ...list,
-                {
-                  runId: a.RunId,
-                  toolCallId: a.ToolCallId,
-                  toolName: a.Name,
-                  arguments: a.Arguments,
-                  autoApproveSeconds: Math.max(0, a.ToolAutoApproveSeconds),
-                  receivedAt: Date.now(),
-                },
-              ],
-        );
+        setApprovals((list) => (list.some((x) => x.toolCallId === a.toolCallId) ? list : [...list, a]));
         return;
       }
-      if (event.type === 'plan') {
+      if (event.type === 'plan_proposed') {
         setPlan({ text: event.text, executionPrompt: event.executionPrompt });
         return;
       }
@@ -523,17 +491,22 @@ export function ConversationView(props: ConversationViewProps) {
         setQuestions((list) => addQuestion(list, event.question));
         return;
       }
-      if (event.type === 'attachments') {
+      if (event.type === 'attachments_resolved') {
         user.attachments = event.attachments;
         setTurns((list) => list.map((x) => (x.key === user.key ? { ...user } : x)));
         return;
       }
-      if (event.type === 'compacted') {
+      if (event.type === 'context_compacted') {
         const c = event.compaction;
         const notice: Turn = {
           key: nextKey(),
           role: 'system',
-          content: t('mobile.compact.auto', { before: c.MessagesBefore, after: c.MessagesAfter, tokensBefore: c.EstimatedTokensBefore, tokensAfter: c.EstimatedTokensAfter }),
+          content: t('mobile.compact.auto', {
+            before: c.messagesBefore,
+            after: c.messagesAfter,
+            tokensBefore: c.estimatedTokensBefore,
+            tokensAfter: c.estimatedTokensAfter,
+          }),
           tools: [],
           displayOnly: true,
         };
@@ -544,13 +517,13 @@ export function ConversationView(props: ConversationViewProps) {
         });
         return;
       }
-      if (event.type === 'done' && event.reply.Id && !sessionId) {
-        setSessionId(event.reply.Id);
-        onSessionCreated?.(event.reply.Id);
+      if (event.type === 'turn_completed' && event.reply.id && !sessionId) {
+        setSessionId(event.reply.id);
+        onSessionCreated?.(event.reply.id);
       }
       applyChatEvent(reply, event);
       setTurns((list) =>
-        event.type === 'canceled'
+        event.type === 'run_canceled'
           ? list.filter((x) => x.key !== reply.key && x.key !== user.key)
           : list.map((x) => (x.key === reply.key ? { ...reply, tools: [...reply.tools] } : x)),
       );
@@ -567,8 +540,8 @@ export function ConversationView(props: ConversationViewProps) {
         void api
           .run(ownRunId)
           .then((r) => {
-            if (r.FinalEstimatedTokens) setContextTokens(r.FinalEstimatedTokens);
-            if (r.Tasks && r.Tasks.length > 0) setTasks({ tasks: r.Tasks, completed: r.CompletedTaskCount, total: r.TotalTaskCount });
+            if (r.finalEstimatedTokens) setContextTokens(r.finalEstimatedTokens);
+            if (r.tasks && r.tasks.length > 0) setTasks({ tasks: r.tasks, completed: r.completedTaskCount, total: r.totalTaskCount });
           })
           .catch(() => undefined);
     };
@@ -576,13 +549,13 @@ export function ConversationView(props: ConversationViewProps) {
       client: auth.client,
       machineId,
       request: {
-        Endpoint: endpoint,
-        Id: sessionId ?? '',
-        WorkingDirectory: sessionId ? cwdOverride : cwdOverride || workingDirectory || null,
-        Messages: [...history, { Role: 'user', Content: text }],
-        PlanMode: options.planMode,
-        AutoApproveTools: (options.autoApprove ?? autoApprove) && canAutoApprove,
-        AskUser: true,
+        endpoint,
+        id: sessionId ?? '',
+        workingDirectory: sessionId ? cwdOverride : cwdOverride || workingDirectory || null,
+        messages: [...history, { role: 'user', content: text }],
+        planMode: options.planMode,
+        autoApproveTools: (options.autoApprove ?? autoApprove) && canAutoApprove,
+        askUser: true,
       },
       getAccessToken: () => auth.getAccessToken(),
       refresh: () => auth.refresh(),
@@ -590,6 +563,7 @@ export function ConversationView(props: ConversationViewProps) {
       onError: (status, code, message) => {
         applyChatEvent(reply, {
           type: 'error',
+          code,
           message: t('errors.' + code, {
             defaultValue: message,
             status,
@@ -649,11 +623,11 @@ export function ConversationView(props: ConversationViewProps) {
         try {
           const r = command === 'undo' ? await api.undo(folder) : await api.redo(folder);
           note(
-            r.Restored
-              ? t(command === 'undo' ? 'mobile.chat.undone' : 'mobile.chat.redone', { label: r.Label || '' })
+            r.restored
+              ? t(command === 'undo' ? 'mobile.chat.undone' : 'mobile.chat.redone', { label: r.label || '' })
               : t(command === 'undo' ? 'mobile.chat.nothingToUndo' : 'mobile.chat.nothingToRedo'),
           );
-          setCheckpoint((c) => (c ? { ...c, CanUndo: r.CanUndo, CanRedo: r.CanRedo } : c));
+          setCheckpoint((c) => (c ? { ...c, canUndo: r.canUndo, canRedo: r.canRedo } : c));
         } catch (e) {
           setError(e);
         }
@@ -665,28 +639,28 @@ export function ConversationView(props: ConversationViewProps) {
           const list = await api.memory(folder);
           if (m.action === 'list') {
             answer(
-              list.Memories.length === 0
+              list.memories.length === 0
                 ? t('mobile.memory.none')
-                : '**' + t('mobile.memory.title') + '**\n\n' + list.Memories.map((x) => '- `' + x.Name + '` (' + x.Scope + '): ' + x.Description).join('\n'),
+                : '**' + t('mobile.memory.title') + '**\n\n' + list.memories.map((x) => '- `' + x.name + '` (' + x.scope + '): ' + x.description).join('\n'),
             );
             return;
           }
           if (m.action === 'show') {
-            const found = list.Memories.find((x) => x.Name === m.name);
-            answer(found ? '**' + found.Name + '** (' + found.Scope + ')\n\n' + found.Content : t('mobile.memory.notFound', { name: m.name }));
+            const found = list.memories.find((x) => x.name === m.name);
+            answer(found ? '**' + found.name + '** (' + found.scope + ')\n\n' + found.content : t('mobile.memory.notFound', { name: m.name }));
             return;
           }
           if (m.action === 'delete') {
-            const found = list.Memories.find((x) => x.Name === m.name);
+            const found = list.memories.find((x) => x.name === m.name);
             if (!found) {
               note(t('mobile.memory.notFound', { name: m.name }));
               return;
             }
-            await api.deleteMemory(found.Name, found.Scope, folder);
-            note(t('mobile.memory.deleted', { name: found.Name }));
+            await api.deleteMemory(found.name, found.scope, folder);
+            note(t('mobile.memory.deleted', { name: found.name }));
             return;
           }
-          const doomed = list.Memories.filter((x) => x.Scope === m.scope);
+          const doomed = list.memories.filter((x) => x.scope === m.scope);
           if (doomed.length === 0) {
             note(t('mobile.memory.none'));
             return;
@@ -697,7 +671,7 @@ export function ConversationView(props: ConversationViewProps) {
               text: t('common.delete'),
               style: 'destructive',
               onPress: async () => {
-                for (const x of doomed) await api.deleteMemory(x.Name, x.Scope, folder).catch(() => undefined);
+                for (const x of doomed) await api.deleteMemory(x.name, x.scope, folder).catch(() => undefined);
                 note(t('mobile.memory.cleared', { count: doomed.length }));
               },
             },
@@ -716,13 +690,13 @@ export function ConversationView(props: ConversationViewProps) {
         if (!args) {
           note(
             command === 'label'
-              ? t('mobile.chat.labelsNow', { list: detail.Labels.join(', ') || t('common.none') })
-              : t('mobile.chat.tagsNow', { list: detail.Tags.map((x) => x.Key + '=' + x.Value).join(', ') || t('common.none') }),
+              ? t('mobile.chat.labelsNow', { list: detail.labels.join(', ') || t('common.none') })
+              : t('mobile.chat.tagsNow', { list: detail.tags.map((x) => x.key + '=' + x.value).join(', ') || t('common.none') }),
           );
           return;
         }
         try {
-          await api.patchMetadata(sessionId, command === 'label' ? { AddLabels: parseLabels(args) } : { SetTags: parseTags(args) });
+          await api.patchMetadata(sessionId, command === 'label' ? { addLabels: parseLabels(args) } : { setTags: parseTags(args) });
           note(t(command === 'label' ? 'mobile.chat.labelsAdded' : 'mobile.chat.tagsSet', { list: args }));
           await loadDetail();
         } catch (e) {
@@ -741,9 +715,9 @@ export function ConversationView(props: ConversationViewProps) {
           return;
         }
         try {
-          const all = (await api.endpointsDetail()).Items ?? [];
-          const saved = await api.saveEndpoints(all.map((e) => (e.Name === endpoint ? { ...e, ReasoningEffort: level === 'off' ? null : level } : e)));
-          setEndpointDetails(saved.Items ?? all);
+          const target = endpoints.find((e) => e.name === endpoint);
+          const saved = await api.patchEndpoint(target?.id || endpoint, { reasoningEffort: level === 'off' ? null : level });
+          setEndpoints((list) => list.map((e) => (e.name === endpoint ? saved : e)));
           note(t('mobile.chat.effortSet', { endpoint, level: t('mobile.effort.' + level) }));
         } catch (e) {
           setError(e);
@@ -755,7 +729,7 @@ export function ConversationView(props: ConversationViewProps) {
           setPickEndpoint(true);
           return;
         }
-        const match = endpoints.find((e) => e.Name.toLowerCase() === args.toLowerCase());
+        const match = endpoints.find((e) => e.name.toLowerCase() === args.toLowerCase());
         if (match) void switchEndpoint(match);
         else note(t('mobile.chat.unknownEndpoint', { name: args }));
         return;
@@ -769,11 +743,16 @@ export function ConversationView(props: ConversationViewProps) {
         try {
           const r = await api.compact(sessionId, endpoint || undefined);
           // Reload first (the transcript changed), then add the result, which a reload would otherwise clear.
-          if (r.Compacted) await loadDetail();
+          if (r.compacted) await loadDetail();
           note(
-            r.Compacted
-              ? t('mobile.compact.done', { before: r.MessagesBefore, after: r.MessagesAfter, tokensBefore: r.EstimatedTokensBefore, tokensAfter: r.EstimatedTokensAfter })
-              : r.Message || t('mobile.compact.nothing'),
+            r.compacted
+              ? t('mobile.compact.done', {
+                  before: r.messagesBefore,
+                  after: r.messagesAfter,
+                  tokensBefore: r.estimatedTokensBefore,
+                  tokensAfter: r.estimatedTokensAfter,
+                })
+              : r.message || t('mobile.compact.nothing'),
           );
         } catch (e) {
           if (e instanceof ApiError && e.status === 409) note(t('mobile.compact.busy'));
@@ -789,7 +768,7 @@ export function ConversationView(props: ConversationViewProps) {
         if (!folder) return note(t('mobile.chat.noFolder'));
         try {
           const r = await api.setTrust(folder, level as MuxTrustLevel | 'reset');
-          note(t('mobile.trust.set', { folder: r.ProjectRoot || r.WorkingDirectory, level: t('mobile.trust.' + r.Level) }));
+          note(t('mobile.trust.set', { folder: r.projectRoot || r.workingDirectory, level: t('mobile.trust.' + r.level) }));
         } catch (e) {
           if (isMissingRoute(e)) note(t('mobile.common.unsupported'));
           else setError(e);
@@ -802,12 +781,12 @@ export function ConversationView(props: ConversationViewProps) {
     if (SLASH_SCREENS[command]) return onOpenScreen?.(SLASH_SCREENS[command]);
     try {
       const expanded = (await api.expandSkill(text)) as {
-        Matched?: boolean;
-        Prompt?: string;
-        Skill?: string;
+        matched?: boolean;
+        prompt?: string;
+        skill?: string;
       };
-      if (expanded.Matched && expanded.Prompt) {
-        runTurn(expanded.Prompt, { planMode });
+      if (expanded.matched && expanded.prompt) {
+        runTurn(expanded.prompt, { planMode });
         return;
       }
     } catch {
@@ -826,7 +805,7 @@ export function ConversationView(props: ConversationViewProps) {
       setInput('');
       try {
         const name = memoryNameFromText(memo.text);
-        await api.saveMemory({ Name: name, Description: memo.text, Content: memo.text, Scope: memo.scope, WorkingDirectory: folder });
+        await api.saveMemory({ name, description: memo.text, content: memo.text, scope: memo.scope, workingDirectory: folder });
         note(t(memo.scope === 'global' ? 'mobile.memory.savedGlobal' : 'mobile.memory.saved', { name }));
       } catch (e) {
         setError(e);
@@ -853,15 +832,15 @@ export function ConversationView(props: ConversationViewProps) {
     if (runId) void api.cancelRun(runId).catch(() => undefined);
   };
 
-  const switchEndpoint = async (next: MuxEndpointSummary) => {
+  const switchEndpoint = async (next: MuxEndpoint) => {
     setPickEndpoint(false);
-    if (next.Name === endpoint) return;
-    setEndpoint(next.Name);
+    if (next.name === endpoint) return;
+    setEndpoint(next.name);
     if (!sessionId || !detail) return;
     // Same as the dashboard: note the switch in the transcript and persist the new endpoint on the conversation.
     const note = t('mobile.chat.switched', {
-      endpoint: next.Name,
-      model: next.Model,
+      endpoint: next.name,
+      model: next.model,
     });
     setTurns((list) => [
       ...list,
@@ -875,27 +854,27 @@ export function ConversationView(props: ConversationViewProps) {
     ]);
     try {
       await api.saveSession({
-        Id: sessionId,
-        Title: detail.Title,
-        EndpointName: next.Name,
-        Model: next.Model,
-        Labels: detail.Labels,
-        Tags: detail.Tags,
-        Messages: [...detail.Messages, { Role: 'system', Content: note, DisplayOnly: true }],
+        id: sessionId,
+        title: detail.title,
+        endpointName: next.name,
+        model: next.model,
+        labels: detail.labels,
+        tags: detail.tags,
+        messages: [...detail.messages, { role: 'system', content: note, displayOnly: true }],
       });
     } catch (e) {
       setError(e);
     }
   };
 
-  const contextWindow = endpointDetails.find((e) => e.Name === endpoint)?.ContextWindow ?? 0;
+  const contextWindow = endpoints.find((e) => e.name === endpoint)?.contextWindow ?? 0;
   const lastStats = [...turns].reverse().find((x) => x.role === 'assistant' && x.stats)?.stats;
-  const usedTokens = contextTokens ?? (lastStats ? (lastStats.InputTokens ?? 0) + (lastStats.OutputTokens ?? 0) : null);
+  const usedTokens = contextTokens ?? (lastStats ? (lastStats.inputTokens ?? 0) + (lastStats.outputTokens ?? 0) : null);
   const usedPercent = contextPercent(usedTokens, contextWindow);
   const suggestions: Suggestion[] =
     typedMention !== null && fileSuggestions.length > 0
       ? fileSuggestions
-      : slashSuggestions(input, { endpoints: endpoints.map((e) => e.Name), skills: skillNames });
+      : slashSuggestions(input, { endpoints: endpoints.map((e) => e.name), skills: skillNames });
   const pickSuggestion = (sg: Suggestion) => {
     setInput((current) =>
       mentionAtEnd(current) !== null && typedMention !== null && fileSuggestions.length > 0 ? applyMention(current, sg.insert) : sg.insert,
@@ -903,7 +882,7 @@ export function ConversationView(props: ConversationViewProps) {
     setFileSuggestions([]);
   };
   const modelColor = modelState?.state === 'ready' ? p.success : modelState?.state === 'unreachable' ? p.danger : p.warning;
-  const title = detail?.Title || (sessionId ? t('conversations.untitled') : t('conversations.newConversation'));
+  const title = detail?.title || (sessionId ? t('conversations.untitled') : t('conversations.newConversation'));
 
   return (
     // keyboard-controller lifts the composer above the keyboard on both platforms (edge-to-edge Android included).
@@ -924,21 +903,21 @@ export function ConversationView(props: ConversationViewProps) {
           <T variant="small" numberOfLines={1}>
             {[machineName, folderName(folder || undefined)].filter(Boolean).join(' · ')}
           </T>
-          {online && (sessionId || checkpoint?.IsRepository) ? (
+          {online && (sessionId || checkpoint?.isRepository) ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs }}>
-              {checkpoint?.IsRepository
+              {checkpoint?.isRepository
                 ? [
                     <HeaderAction
                       key="undo"
                       label={t('mobile.chat.undo')}
                       onPress={() => void runCommand('undo', '', '/undo')}
-                      enabled={checkpoint.CanUndo && !busy}
+                      enabled={checkpoint.canUndo && !busy}
                     />,
                     <HeaderAction
                       key="redo"
                       label={t('mobile.chat.redo')}
                       onPress={() => void runCommand('redo', '', '/redo')}
-                      enabled={checkpoint.CanRedo && !busy}
+                      enabled={checkpoint.canRedo && !busy}
                     />,
                   ]
                 : null}
@@ -1257,10 +1236,10 @@ export function ConversationView(props: ConversationViewProps) {
         <View style={{ marginHorizontal: -spacing.lg }}>
           {endpoints.map((e) => (
             <ListRow
-              key={e.Name}
-              title={e.Name}
-              subtitle={[e.AdapterType, e.Model].filter(Boolean).join(' · ')}
-              selected={e.Name === endpoint}
+              key={e.name}
+              title={e.name}
+              subtitle={[e.adapterType, e.model].filter(Boolean).join(' · ')}
+              selected={e.name === endpoint}
               onPress={() => void switchEndpoint(e)}
             />
           ))}
@@ -1270,7 +1249,7 @@ export function ConversationView(props: ConversationViewProps) {
           <View style={{ marginHorizontal: -spacing.lg }}>
             <ListRow
               title={t('mobile.effort.short')}
-              subtitle={t('mobile.effort.' + (endpointDetails.find((e) => e.Name === endpoint)?.ReasoningEffort || 'off').toLowerCase())}
+              subtitle={t('mobile.effort.' + (endpoints.find((e) => e.name === endpoint)?.reasoningEffort || 'off').toLowerCase())}
               onPress={() => {
                 setPickEndpoint(false);
                 setTimeout(() => setEffortOpen(true), 400);

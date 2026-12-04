@@ -37,8 +37,8 @@ const PAGE_SIZE = 25;
 const CHART_HEIGHT = 120;
 
 interface Heatmap {
-  Layout?: { Rows?: number; Columns?: number; RowLabels?: string[]; ColumnLabels?: string[]; CellStartsUnixMs?: number[]; BucketMs?: number };
-  TotalTokens?: number[];
+  layout?: { rows?: number; columns?: number; rowLabels?: string[]; columnLabels?: string[]; cellStartsUnixMs?: number[]; bucketMs?: number };
+  totalTokens?: number[];
 }
 
 /**
@@ -70,26 +70,23 @@ export default function Usage() {
   const callFilters = useMemo<MuxUsageQuery>(() => ({ ...filters, ...(callWindow ?? {}), page, pageSize: PAGE_SIZE }), [filters, callWindow, page]);
 
   const options = useAsync(() => api.usageFilters(), [api]);
-  const sessions = useAsync(() => (pickSession ? api.sessions().then((r) => r.Items ?? []) : Promise.resolve(null)), [api, pickSession]);
+  const sessions = useAsync(() => (pickSession ? api.sessions() : Promise.resolve(null)), [api, pickSession]);
   const summary = useAsync(() => api.usageSummary(range, filters), [api, range, filters]);
-  const series = useAsync(() => api.usageTimeseries(range, filters).then((r) => r.Items ?? []), [api, range, filters]);
-  const splitSeries = useAsync(
-    () => (split === 'none' ? Promise.resolve(null) : api.usageSplit(range, split, filters).then((r) => r.Items ?? [])),
-    [api, range, split, filters],
-  );
-  const breakdown = useAsync(() => api.usageBreakdown(range, dimension, filters).then((r) => r.Items ?? []), [api, range, dimension, filters]);
-  const errors = useAsync(() => api.usageErrors(range, filters).then((r) => r.Items ?? []), [api, range, filters]);
+  const series = useAsync(() => api.usageTimeseries(range, filters), [api, range, filters]);
+  const splitSeries = useAsync(() => (split === 'none' ? Promise.resolve(null) : api.usageSplit(range, split, filters)), [api, range, split, filters]);
+  const breakdown = useAsync(() => api.usageBreakdown(range, dimension, filters), [api, range, dimension, filters]);
+  const errors = useAsync(() => api.usageErrors(range, filters), [api, range, filters]);
   const heat = useAsync(() => api.usageHeatmap(range, new Date().getTimezoneOffset(), filters).then((r) => r as Heatmap), [api, range, filters]);
   const events = useAsync(() => api.usageEvents(range, callFilters), [api, range, callFilters]);
 
-  const m = (summary.data?.Metrics ?? {}) as Metrics & Record<string, number>;
+  const m = (summary.data?.metrics ?? {}) as Metrics & Record<string, number>;
   const fmt = (v: number) => (metric === 'cost' ? formatNumber(lang, v, { style: 'currency', currency: 'USD' }) : formatNumber(lang, v));
   const ms = (v?: number) => (v && v > 0 ? formatDuration(lang, v) : '–');
 
   const chart: StackedChart = useMemo(() => {
     if (split !== 'none' && splitSeries.data) return stackSeries(splitSeries.data, metric);
     const buckets = series.data ?? [];
-    return stackSeries([{ Key: t('mobile.usage.' + metric), IsOther: false, Buckets: buckets as SplitSeries['Buckets'] }], metric);
+    return stackSeries([{ key: t('mobile.usage.' + metric), isOther: false, buckets: buckets as SplitSeries['buckets'] }], metric);
   }, [split, splitSeries.data, series.data, metric, t]);
   const singleColor = split === 'none';
   const chartEmpty = chart.totals.every((v) => v === 0);
@@ -131,7 +128,7 @@ export default function Usage() {
   const exportCalls = async () => {
     try {
       const all = await api.usageEvents(range, { ...filters, ...(callWindow ?? {}), page: 1, pageSize: 1000 });
-      await share('mux-usage-calls-' + range + '.csv', eventsToCsv(all.Items ?? []));
+      await share('mux-usage-calls-' + range + '.csv', eventsToCsv(all.items ?? []));
     } catch (e) {
       setExportError(e);
     }
@@ -144,28 +141,28 @@ export default function Usage() {
   };
 
   const hm = heat.data;
-  const rows = hm?.Layout?.Rows ?? 0;
-  const cols = hm?.Layout?.Columns ?? 0;
-  const heatValues = hm?.TotalTokens ?? [];
+  const rows = hm?.layout?.rows ?? 0;
+  const cols = hm?.layout?.columns ?? 0;
+  const heatValues = hm?.totalTokens ?? [];
   const maxHeat = Math.max(0, ...heatValues);
   const heatColors = [p.panelAlt, p.accentSoft, '#6cc596', p.accent, p.accentStrong];
   const pickCell = (index: number) => {
-    const start = hm?.Layout?.CellStartsUnixMs?.[index];
-    const width = hm?.Layout?.BucketMs;
+    const start = hm?.layout?.cellStartsUnixMs?.[index];
+    const width = hm?.layout?.bucketMs;
     if (!start || !width) return;
     setCallWindow({ from: start, to: start + width });
     setPage(1);
   };
 
-  const total = events.data?.TotalCount ?? 0;
+  const total = events.data?.totalCount ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const calls = sortEvents(events.data?.Items ?? [], sort);
-  const endpoints = options.data?.Endpoints ?? [];
+  const calls = sortEvents(events.data?.items ?? [], sort);
+  const endpoints = options.data?.endpoints ?? [];
 
   return (
     <Screen wide refreshControl={<RefreshControl refreshing={summary.loading && !!summary.data} onRefresh={reload} />}>
       <Stack.Screen options={{ title: t('mobile.manage.usage') }} />
-      {options.data && !options.data.Enabled ? <Notice tone="warning" text={t('mobile.usage.disabled')} /> : null}
+      {options.data && !options.data.enabled ? <Notice tone="warning" text={t('mobile.usage.disabled')} /> : null}
       <Segmented
         label={t('mobile.usage.range')}
         value={range}
@@ -198,10 +195,10 @@ export default function Usage() {
       {summary.loading && !summary.data ? <Loading /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
         {[
-          [t('mobile.usage.calls'), formatNumber(lang, m.Calls ?? 0)],
-          [t('mobile.usage.tokens'), formatNumber(lang, m.TotalTokens ?? 0)],
-          [t('mobile.usage.cost'), formatNumber(lang, m.CostUsd ?? 0, { style: 'currency', currency: 'USD' })],
-          [t('mobile.usage.errorRate'), formatPercent(lang, m.ErrorRate ?? 0)],
+          [t('mobile.usage.calls'), formatNumber(lang, m.calls ?? 0)],
+          [t('mobile.usage.tokens'), formatNumber(lang, m.totalTokens ?? 0)],
+          [t('mobile.usage.cost'), formatNumber(lang, m.costUsd ?? 0, { style: 'currency', currency: 'USD' })],
+          [t('mobile.usage.errorRate'), formatPercent(lang, m.errorRate ?? 0)],
         ].map(([label, value]) => (
           <Card key={label} style={{ flexGrow: 1, minWidth: 140 }}>
             <T variant="title">{value}</T>
@@ -271,10 +268,10 @@ export default function Usage() {
       <Section title={t('mobile.usage.latency')}>
         <KeyValues
           rows={[
-            [t('mobile.usage.ttft'), [ms(m.AvgTtftMs), ms(m.P50TtftMs), ms(m.P95TtftMs), ms(m.P99TtftMs)].join(' · ')],
-            [t('mobile.usage.totalTime'), [ms(m.AvgTotalMs), ms(m.P50TotalMs), ms(m.P95TotalMs), ms(m.P99TotalMs)].join(' · ')],
-            [t('mobile.usage.streaming'), ms(m.AvgStreamMs)],
-            [t('mobile.usage.throughput'), m.AvgTokensPerSec ? formatNumber(lang, Math.round(m.AvgTokensPerSec)) : '–'],
+            [t('mobile.usage.ttft'), [ms(m.avgTtftMs), ms(m.p50TtftMs), ms(m.p95TtftMs), ms(m.p99TtftMs)].join(' · ')],
+            [t('mobile.usage.totalTime'), [ms(m.avgTotalMs), ms(m.p50TotalMs), ms(m.p95TotalMs), ms(m.p99TotalMs)].join(' · ')],
+            [t('mobile.usage.streaming'), ms(m.avgStreamMs)],
+            [t('mobile.usage.throughput'), m.avgTokensPerSec ? formatNumber(lang, Math.round(m.avgTokensPerSec)) : '–'],
           ]}
         />
         <T variant="small">{t('mobile.usage.percentiles')}</T>
@@ -283,14 +280,14 @@ export default function Usage() {
       <Section title={t('mobile.usage.breakdown')}>
         <Segmented scroll value={dimension} onChange={setDimension} options={DIMENSIONS.map((d) => ({ value: d, label: t('mobile.usage.dims.' + d) }))} />
         <KeyValues
-          rows={(breakdown.data ?? []).map((r) => [String(r.Value || t('common.unknown')), fmt(metricValue(r.Metrics as Metrics, metric))] as [string, string])}
+          rows={(breakdown.data ?? []).map((r) => [String(r.value || t('common.unknown')), fmt(metricValue(r.metrics as Metrics, metric))] as [string, string])}
         />
       </Section>
       <Section title={t('mobile.usage.failures')}>
         {(errors.data ?? []).length === 0 ? (
           <T variant="muted">{t('mobile.usage.noFailures')}</T>
         ) : (
-          <KeyValues rows={(errors.data ?? []).map((e) => [String(e.ErrorCode), formatNumber(lang, Number(e.Count))] as [string, string])} />
+          <KeyValues rows={(errors.data ?? []).map((e) => [String(e.errorCode), formatNumber(lang, Number(e.count))] as [string, string])} />
         )}
       </Section>
       {rows > 0 && cols > 0 ? (
@@ -300,12 +297,12 @@ export default function Usage() {
               {Array.from({ length: rows }).map((_, r) => (
                 <View key={r} style={{ flexDirection: 'row', gap: 2, alignItems: 'center' }}>
                   <T variant="small" style={{ width: 44 }} numberOfLines={1}>
-                    {hm?.Layout?.RowLabels?.[r] ?? ''}
+                    {hm?.layout?.rowLabels?.[r] ?? ''}
                   </T>
                   {Array.from({ length: cols }).map((__, c) => {
                     const index = r * cols + c;
                     const v = heatValues[index] ?? 0;
-                    const start = hm?.Layout?.CellStartsUnixMs?.[index];
+                    const start = hm?.layout?.cellStartsUnixMs?.[index];
                     return (
                       <Pressable
                         key={c}
@@ -359,23 +356,23 @@ export default function Usage() {
         {events.loading && !events.data ? <Loading /> : null}
         {calls.length === 0 && !events.loading ? <T variant="muted">{t('mobile.usage.noCalls')}</T> : null}
         {calls.map((e) => (
-          <Card key={String(e.Id)}>
+          <Card key={String(e.id)}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <T style={{ fontWeight: '600', flex: 1 }} numberOfLines={1}>
-                {[e.Model, e.EndpointName].filter(Boolean).join(' · ')}
+                {[e.model, e.endpointName].filter(Boolean).join(' · ')}
               </T>
-              {e.Success === false ? (
+              {e.success === false ? (
                 <T variant="small" style={{ color: p.danger }}>
-                  {String(e.ErrorCode || t('mobile.status.error'))}
+                  {String(e.errorCode || t('mobile.status.error'))}
                 </T>
               ) : null}
             </View>
             <T variant="small">
               {[
-                formatDateTime(lang, Number(e.TimestampUnixMs)),
-                String(e.CallKind ?? ''),
-                t('mobile.chat.tokens', { count: formatNumber(lang, Number(e.TotalTokens ?? 0) || Number(e.InputTokens ?? 0) + Number(e.OutputTokens ?? 0)) }),
-                e.TotalMs ? ms(Number(e.TotalMs)) : '',
+                formatDateTime(lang, Number(e.timestampUnixMs)),
+                String(e.callKind ?? ''),
+                t('mobile.chat.tokens', { count: formatNumber(lang, Number(e.totalTokens ?? 0) || Number(e.inputTokens ?? 0) + Number(e.outputTokens ?? 0)) }),
+                e.totalMs ? ms(Number(e.totalMs)) : '',
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -406,12 +403,12 @@ export default function Usage() {
           {sessions.loading ? <Loading /> : null}
           {(sessions.data ?? []).map((s) => (
             <ListRow
-              key={s.Id}
-              title={s.Title || t('conversations.untitled')}
-              subtitle={s.UpdatedUtc ? formatDateTime(lang, s.UpdatedUtc) : undefined}
-              selected={session?.id === s.Id}
+              key={s.id}
+              title={s.title || t('conversations.untitled')}
+              subtitle={s.updatedUtc ? formatDateTime(lang, s.updatedUtc) : undefined}
+              selected={session?.id === s.id}
               onPress={() => {
-                resetPage(setSession)({ id: s.Id, title: s.Title || t('conversations.untitled') });
+                resetPage(setSession)({ id: s.id, title: s.title || t('conversations.untitled') });
                 setPickSession(false);
               }}
             />

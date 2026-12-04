@@ -2,8 +2,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { filterConversations, formatRelativeTime, mapWithConcurrency, mergeConversations, type MachineLoadResult } from '@dashboard/lib';
-import { relayApi } from '@dashboard/api';
+import { formatRelativeTime, mapWithConcurrency } from '@dashboard/lib';
+import { filterConversations, mergeConversations, type MachineLoadResult } from '@/lib/sessions';
+import { muxApi } from '@/relay/muxApi';
 import { Empty, ErrorBox, Field, ListRow, Loading, Notice, Screen, Segmented } from '@/components/ui';
 import { useAccount } from '@/state/AccountContext';
 import { useAuth } from '@/state/AuthContext';
@@ -24,8 +25,7 @@ export default function AllConversations() {
     () =>
       mapWithConcurrency(online, 4, async (machine): Promise<MachineLoadResult> => {
         try {
-          const r = await relayApi.sessions(auth.client, machine.id);
-          return { machine, sessions: r.Items ?? [], errorCode: null };
+          return { machine, sessions: await muxApi(auth.client, machine.id).sessions(), errorCode: null };
         } catch (e) {
           return { machine, sessions: null, errorCode: (e as { code?: string }).code ?? 'generic' };
         }
@@ -55,9 +55,13 @@ export default function AllConversations() {
         {rows.map((row) => (
           <ListRow
             key={row.key}
-            title={row.session.Title || t('conversations.untitled')}
-            subtitle={[row.machineName, row.session.Model, row.session.UpdatedUtc ? formatRelativeTime(i18n.language, row.session.UpdatedUtc) : ''].filter(Boolean).join(' · ')}
-            onPress={() => router.push({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId: row.machineId, sessionId: row.session.Id } })}
+            title={row.session.title || t('conversations.untitled')}
+            subtitle={[row.machineName, row.session.model, row.session.updatedUtc ? formatRelativeTime(i18n.language, row.session.updatedUtc) : '']
+              .filter(Boolean)
+              .join(' · ')}
+            onPress={() =>
+              router.push({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId: row.machineId, sessionId: row.session.id } })
+            }
           />
         ))}
       </View>

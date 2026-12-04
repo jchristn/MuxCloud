@@ -2,34 +2,29 @@ import type { MuxQuestion } from '@/types/mux';
 
 type Obj = Record<string, unknown>;
 
-/** Reads a field by its PascalCase (REST, SSE) or camelCase (WebSocket frame) name. */
-function field(o: Obj, name: string): unknown {
-  return o[name] ?? o[name.charAt(0).toLowerCase() + name.slice(1)];
-}
-
 /**
- * Normalizes an `ask_user` question from the chat stream (PascalCase) or a run frame (camelCase). Returns null without
- * the ids an answer needs. mux always allows Other and Skip, so both default to true.
+ * Normalizes an `ask_user` frame (the chat stream event and the run's socket frame are the same camelCase shape).
+ * Returns null without the ids an answer needs. mux always allows Other and Skip, so both default to true.
  */
 export function questionFrom(data: unknown, now: number): MuxQuestion | null {
   if (!data || typeof data !== 'object') return null;
   const o = data as Obj;
-  const runId = String(field(o, 'RunId') ?? '');
-  const questionId = String(field(o, 'QuestionId') ?? '');
+  const runId = typeof o.runId === 'string' ? o.runId : '';
+  const questionId = typeof o.questionId === 'string' ? o.questionId : '';
   if (!runId || !questionId) return null;
-  const options = ((field(o, 'Options') as Obj[] | undefined) ?? [])
-    .map((x) => ({ label: String(field(x, 'Label') ?? ''), description: (field(x, 'Description') as string | undefined) || undefined }))
+  const options = (Array.isArray(o.options) ? (o.options as Obj[]) : [])
+    .map((x) => ({ label: String(x?.label ?? ''), description: (x?.description as string | undefined) || undefined }))
     .filter((x) => x.label);
   return {
     runId,
     questionId,
-    sessionId: (field(o, 'SessionId') as string | undefined) || undefined,
-    question: String(field(o, 'Question') ?? ''),
+    sessionId: (o.sessionId as string | undefined) || undefined,
+    question: String(o.question ?? ''),
     options,
-    multiSelect: field(o, 'MultiSelect') === true,
-    allowOther: field(o, 'AllowOther') !== false,
-    allowSkip: field(o, 'AllowSkip') !== false,
-    timeoutSeconds: Number(field(o, 'TimeoutSeconds') ?? 0) || 0,
+    multiSelect: o.multiSelect === true,
+    allowOther: o.allowOther !== false,
+    allowSkip: o.allowSkip !== false,
+    timeoutSeconds: Number(o.timeoutSeconds ?? 0) || 0,
     receivedAt: now,
   };
 }

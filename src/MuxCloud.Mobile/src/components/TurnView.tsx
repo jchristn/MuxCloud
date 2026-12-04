@@ -51,21 +51,23 @@ export function TurnView({
         <View style={{ backgroundColor: p.accentSoft, borderRadius: radius.lg, padding: spacing.md }}>
           <T selectable>{turn.content}</T>
         </View>
-        {a && (a.Attached.length > 0 || a.Skipped.length > 0 || a.Notes.length > 0) ? (
+        {a && (a.attached.length > 0 || a.skipped.length > 0 || a.notes.length > 0) ? (
           <View style={{ gap: 2, alignItems: 'flex-end' }} accessibilityLabel={t('mobile.attach.label')}>
-            {a.Attached.length > 0 ? (
+            {a.attached.length > 0 ? (
               <T variant="small" style={{ textAlign: 'right' }}>
                 {t('mobile.attach.attached', {
-                  list: a.Attached.map((x) => x.Path + (x.Kind === 'directory' ? '/' : '') + (x.Lines ? ' (' + t('mobile.attach.lines', { count: x.Lines }) + ')' : '')).join(', '),
+                  list: a.attached
+                    .map((x) => x.path + (x.kind === 'directory' ? '/' : '') + (x.lines ? ' (' + t('mobile.attach.lines', { count: x.lines }) + ')' : ''))
+                    .join(', '),
                 })}
               </T>
             ) : null}
-            {a.Skipped.map((x) => (
-              <T key={x.Path} variant="small" style={{ color: p.warning, textAlign: 'right' }}>
-                {t('mobile.attach.skipped', { path: x.Path, reason: x.Reason })}
+            {a.skipped.map((x) => (
+              <T key={x.path} variant="small" style={{ color: p.warning, textAlign: 'right' }}>
+                {t('mobile.attach.skipped', { path: x.path, reason: x.reason })}
               </T>
             ))}
-            {a.Notes.map((n) => (
+            {a.notes.map((n) => (
               <T key={n} variant="small" style={{ textAlign: 'right' }}>
                 {n}
               </T>
@@ -116,7 +118,11 @@ export function TurnView({
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' }}>
           {turn.stats ? (
             <T variant="small" style={{ flexShrink: 1 }}>
-              {[turn.model, turn.stats.TotalMs ? formatDuration(i18n.language, turn.stats.TotalMs) : '', turn.stats.TotalTokens ? t('mobile.chat.tokens', { count: turn.stats.TotalTokens }) : '']
+              {[
+                turn.model,
+                turn.stats.totalMs ? formatDuration(i18n.language, turn.stats.totalMs) : '',
+                turn.stats.totalTokens ? t('mobile.chat.tokens', { count: turn.stats.totalTokens }) : '',
+              ]
                 .filter(Boolean)
                 .join(' · ')}
             </T>

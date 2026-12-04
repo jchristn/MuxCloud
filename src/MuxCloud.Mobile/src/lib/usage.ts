@@ -3,25 +3,25 @@
 export type UsageMetric = 'tokens' | 'calls' | 'cost';
 
 export interface Metrics {
-  Calls?: number;
-  Errors?: number;
-  ErrorRate?: number;
-  InputTokens?: number;
-  CachedTokens?: number;
-  OutputTokens?: number;
-  TotalTokens?: number;
-  CostUsd?: number;
-  CacheHitRate?: number;
-  AvgTtftMs?: number;
-  AvgTotalMs?: number;
-  AvgTokensPerSec?: number;
+  calls?: number;
+  errors?: number;
+  errorRate?: number;
+  inputTokens?: number;
+  cachedTokens?: number;
+  outputTokens?: number;
+  totalTokens?: number;
+  costUsd?: number;
+  cacheHitRate?: number;
+  avgTtftMs?: number;
+  avgTotalMs?: number;
+  avgTokensPerSec?: number;
 }
 
 export function metricValue(m: Metrics | undefined, metric: UsageMetric): number {
   if (!m) return 0;
-  if (metric === 'calls') return m.Calls ?? 0;
-  if (metric === 'cost') return m.CostUsd ?? 0;
-  return m.TotalTokens ?? 0;
+  if (metric === 'calls') return m.calls ?? 0;
+  if (metric === 'cost') return m.costUsd ?? 0;
+  return m.totalTokens ?? 0;
 }
 
 /** Bar heights as fractions of the largest bucket (0 to 1). */
@@ -52,9 +52,9 @@ export const SPLIT_COLORS = ['#2563eb', '#16a34a', '#d97706', '#7c3aed', '#0891b
 export const OTHER_COLOR = '#9ca3af';
 
 export interface SplitSeries {
-  Key: string;
-  IsOther: boolean;
-  Buckets: { BucketStartUnixMs: number; Metrics?: Record<string, unknown> }[];
+  key: string;
+  isOther: boolean;
+  buckets: { bucketStartUnixMs: number; metrics?: Record<string, unknown> }[];
 }
 
 export interface StackedChart {
@@ -68,14 +68,14 @@ export interface StackedChart {
 
 /** Aligns split series on shared bucket starts and assigns colors, for a stacked bar or multi-line chart. */
 export function stackSeries(items: SplitSeries[], metric: UsageMetric): StackedChart {
-  const starts = [...new Set(items.flatMap((s) => s.Buckets.map((b) => Number(b.BucketStartUnixMs))))].sort((a, b) => a - b);
+  const starts = [...new Set(items.flatMap((s) => s.buckets.map((b) => Number(b.bucketStartUnixMs))))].sort((a, b) => a - b);
   const index = new Map(starts.map((s, i) => [s, i]));
   let rank = 0;
   const series = items.map((s) => {
     const values = starts.map(() => 0);
-    for (const b of s.Buckets) values[index.get(Number(b.BucketStartUnixMs)) ?? 0] += metricValue(b.Metrics as Metrics, metric);
-    const color = s.IsOther ? OTHER_COLOR : SPLIT_COLORS[rank++ % SPLIT_COLORS.length];
-    return { key: s.Key, isOther: s.IsOther, color, values };
+    for (const b of s.buckets) values[index.get(Number(b.bucketStartUnixMs)) ?? 0] += metricValue(b.metrics as Metrics, metric);
+    const color = s.isOther ? OTHER_COLOR : SPLIT_COLORS[rank++ % SPLIT_COLORS.length];
+    return { key: s.key, isOther: s.isOther, color, values };
   });
   const totals = starts.map((_, i) => series.reduce((sum, s) => sum + s.values[i], 0));
   return { starts, series, totals };
@@ -102,12 +102,12 @@ export type EventSort = 'newest' | 'oldest' | 'tokens' | 'slowest';
 /** Sorts a page of usage events for the call table (the hub pages newest first and does not sort). */
 export function sortEvents(rows: Record<string, unknown>[], sort: EventSort): Record<string, unknown>[] {
   const num = (r: Record<string, unknown>, k: string) => Number(r[k] ?? 0) || 0;
-  const tokens = (r: Record<string, unknown>) => num(r, 'TotalTokens') || num(r, 'InputTokens') + num(r, 'OutputTokens');
+  const tokens = (r: Record<string, unknown>) => num(r, 'totalTokens') || num(r, 'inputTokens') + num(r, 'outputTokens');
   const by: Record<EventSort, (a: Record<string, unknown>, b: Record<string, unknown>) => number> = {
-    newest: (a, b) => num(b, 'TimestampUnixMs') - num(a, 'TimestampUnixMs'),
-    oldest: (a, b) => num(a, 'TimestampUnixMs') - num(b, 'TimestampUnixMs'),
+    newest: (a, b) => num(b, 'timestampUnixMs') - num(a, 'timestampUnixMs'),
+    oldest: (a, b) => num(a, 'timestampUnixMs') - num(b, 'timestampUnixMs'),
     tokens: (a, b) => tokens(b) - tokens(a),
-    slowest: (a, b) => num(b, 'TotalMs') - num(a, 'TotalMs'),
+    slowest: (a, b) => num(b, 'totalMs') - num(a, 'totalMs'),
   };
   return [...rows].sort(by[sort]);
 }

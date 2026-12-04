@@ -17,24 +17,22 @@ export type SessionStatus = 'running' | 'approval' | 'error' | 'unread';
 export function sessionStatuses(runs: MuxRunSummary[], sessions: MuxSessionSummary[], seen: Record<string, number>, baseline: number): Record<string, SessionStatus> {
   const out: Record<string, SessionStatus> = {};
   for (const run of runs) {
-    if (!run.SessionId) continue;
-    const status = (run.Status || '').toLowerCase();
-    if (!run.IsTerminal) out[run.SessionId] = status === 'awaiting_approval' ? 'approval' : out[run.SessionId] === 'approval' ? 'approval' : 'running';
-    else if (status === 'failed' && !out[run.SessionId]) out[run.SessionId] = 'error';
+    if (!run.sessionId) continue;
+    const status = (run.status || '').toLowerCase();
+    if (!run.isTerminal) out[run.sessionId] = status === 'awaiting_approval' ? 'approval' : out[run.sessionId] === 'approval' ? 'approval' : 'running';
+    else if (status === 'failed' && !out[run.sessionId]) out[run.sessionId] = 'error';
   }
   for (const s of sessions) {
-    if (out[s.Id] || !s.UpdatedUtc) continue;
-    const updated = Date.parse(s.UpdatedUtc);
-    if (Number.isFinite(updated) && updated > (seen[s.Id] ?? baseline)) out[s.Id] = 'unread';
+    if (out[s.id] || !s.updatedUtc) continue;
+    const updated = Date.parse(s.updatedUtc);
+    if (Number.isFinite(updated) && updated > (seen[s.id] ?? baseline)) out[s.id] = 'unread';
   }
   return out;
 }
 
 /** Tokens per assistant turn, oldest first (the stats sheet's chart). */
-export function tokensPerTurn(turns: { role: string; stats?: { TotalTokens?: number; InputTokens?: number; OutputTokens?: number } }[]): number[] {
-  return turns
-    .filter((t) => t.role === 'assistant' && t.stats)
-    .map((t) => t.stats?.TotalTokens ?? (t.stats?.InputTokens ?? 0) + (t.stats?.OutputTokens ?? 0));
+export function tokensPerTurn(turns: { role: string; stats?: { totalTokens?: number; inputTokens?: number; outputTokens?: number } }[]): number[] {
+  return turns.filter((t) => t.role === 'assistant' && t.stats).map((t) => t.stats?.totalTokens ?? (t.stats?.inputTokens ?? 0) + (t.stats?.outputTokens ?? 0));
 }
 
 export type MarkdownSegment = { kind: 'markdown'; text: string } | { kind: 'details'; summary: string; body: string; open: boolean };

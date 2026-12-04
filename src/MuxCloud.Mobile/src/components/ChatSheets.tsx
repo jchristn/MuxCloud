@@ -43,28 +43,28 @@ export function TurnInfoSheet({ api, turn, contextWindow, onClose }: { api: MuxA
     };
   }, [api, runId]);
   const s = turn?.stats;
-  const pct = contextPercent(run?.FinalEstimatedTokens, contextWindow);
+  const pct = contextPercent(run?.finalEstimatedTokens, contextWindow);
   const rows: [string, string][] = [
-    [t('mobile.turn.model'), turn?.model || run?.Model || '–'],
-    [t('mobile.turn.ttft'), ms(lang, s?.TtftMs)],
-    [t('mobile.turn.streaming'), ms(lang, s?.StreamingMs)],
-    [t('mobile.turn.total'), ms(lang, s?.TotalMs)],
-    [t('mobile.turn.tokensIn'), num(lang, s?.InputTokens ?? run?.InputTokens)],
-    [t('mobile.turn.tokensOut'), num(lang, s?.OutputTokens ?? run?.OutputTokens)],
+    [t('mobile.turn.model'), turn?.model || run?.model || '–'],
+    [t('mobile.turn.ttft'), ms(lang, s?.ttftMs)],
+    [t('mobile.turn.streaming'), ms(lang, s?.streamingMs)],
+    [t('mobile.turn.total'), ms(lang, s?.totalMs)],
+    [t('mobile.turn.tokensIn'), num(lang, s?.inputTokens ?? run?.inputTokens)],
+    [t('mobile.turn.tokensOut'), num(lang, s?.outputTokens ?? run?.outputTokens)],
   ];
   if (run) {
     rows.push(
-      [t('mobile.turn.status'), run.Status],
-      [t('mobile.turn.modelCalls'), num(lang, run.IterationsCompleted)],
-      [t('mobile.turn.toolCalls'), num(lang, run.ToolCallCount)],
-      [t('mobile.turn.errors'), num(lang, run.ErrorCount)],
-      [t('mobile.turn.context'), run.FinalEstimatedTokens ? num(lang, run.FinalEstimatedTokens) + (pct !== null ? ' (' + pct + '%)' : '') : '–'],
+      [t('mobile.turn.status'), run.status],
+      [t('mobile.turn.modelCalls'), num(lang, run.iterationsCompleted)],
+      [t('mobile.turn.toolCalls'), num(lang, run.toolCallCount)],
+      [t('mobile.turn.errors'), num(lang, run.errorCount)],
+      [t('mobile.turn.context'), run.finalEstimatedTokens ? num(lang, run.finalEstimatedTokens) + (pct !== null ? ' (' + pct + '%)' : '') : '–'],
     );
   }
   return (
     <Sheet visible={turn !== null} title={t('mobile.chat.turnInfo')} onClose={onClose}>
       <KeyValues rows={rows} />
-      {run?.LastError ? <Notice tone="danger" text={run.LastError} /> : null}
+      {run?.lastError ? <Notice tone="danger" text={run.lastError} /> : null}
       {runId && !run && !gone ? <Loading /> : null}
       {gone || !runId ? <T variant="small">{t('mobile.turn.runGone')}</T> : null}
     </Sheet>
@@ -106,7 +106,7 @@ export function StatsSheet({
     void Promise.resolve().then(() => alive && setError(null));
     void api
       .usageSummary('all', { session: sessionId })
-      .then((r) => alive && setMetrics((r.Metrics ?? {}) as Record<string, unknown>))
+      .then((r) => alive && setMetrics((r.metrics ?? {}) as Record<string, unknown>))
       .catch((e) => alive && setError(e));
     return () => {
       alive = false;
@@ -141,12 +141,15 @@ export function StatsSheet({
       <KeyValues
         rows={[
           [t('mobile.stats.turns'), num(lang, replies)],
-          [t('mobile.stats.calls'), num(lang, m.Calls)],
-          [t('mobile.stats.tokens'), num(lang, m.TotalTokens)],
-          [t('mobile.turn.tokensIn'), num(lang, m.InputTokens)],
-          [t('mobile.turn.tokensOut'), num(lang, m.OutputTokens)],
-          [t('mobile.usage.cost'), typeof m.CostUsd === 'number' ? formatNumber(lang, m.CostUsd, { style: 'currency', currency: 'USD' }) : '–'],
-          [t('mobile.turn.context'), estimatedTokens ? num(lang, estimatedTokens) + (pct !== null ? ' / ' + num(lang, contextWindow) + ' (' + pct + '%)' : '') : '–'],
+          [t('mobile.stats.calls'), num(lang, m.calls)],
+          [t('mobile.stats.tokens'), num(lang, m.totalTokens)],
+          [t('mobile.turn.tokensIn'), num(lang, m.inputTokens)],
+          [t('mobile.turn.tokensOut'), num(lang, m.outputTokens)],
+          [t('mobile.usage.cost'), typeof m.costUsd === 'number' ? formatNumber(lang, m.costUsd, { style: 'currency', currency: 'USD' }) : '–'],
+          [
+            t('mobile.turn.context'),
+            estimatedTokens ? num(lang, estimatedTokens) + (pct !== null ? ' / ' + num(lang, contextWindow) + ' (' + pct + '%)' : '') : '–',
+          ],
         ]}
       />
       <T variant="small" style={{ fontWeight: '600' }}>
@@ -154,9 +157,9 @@ export function StatsSheet({
       </T>
       <KeyValues
         rows={[
-          [t('mobile.stats.ttft'), spread(lang, m.AvgTtftMs, m.P95TtftMs, m.P99TtftMs)],
-          [t('mobile.stats.totalTime'), spread(lang, m.AvgTotalMs, m.P95TotalMs, m.P99TotalMs)],
-          [t('mobile.stats.throughput'), typeof m.AvgTokensPerSec === 'number' ? formatNumber(lang, Math.round(m.AvgTokensPerSec)) + ' tok/s' : '–'],
+          [t('mobile.stats.ttft'), spread(lang, m.avgTtftMs, m.p95TtftMs, m.p99TtftMs)],
+          [t('mobile.stats.totalTime'), spread(lang, m.avgTotalMs, m.p95TotalMs, m.p99TotalMs)],
+          [t('mobile.stats.throughput'), typeof m.avgTokensPerSec === 'number' ? formatNumber(lang, Math.round(m.avgTokensPerSec)) + ' tok/s' : '–'],
         ]}
       />
       <T variant="small">{t('mobile.stats.percentiles')}</T>
@@ -186,20 +189,20 @@ export function EffortSheet({ api, endpoint, visible, onClose, onSaved }: { api:
     let alive = true;
     void Promise.resolve().then(() => alive && setError(null));
     void api
-      .endpointsDetail()
-      .then((r) => alive && setItems(r.Items ?? []))
+      .endpoints()
+      .then((list) => alive && setItems(list))
       .catch((e) => alive && setError(e));
     return () => {
       alive = false;
     };
   }, [api, visible]);
-  const current = (items ?? []).find((e) => e.Name === endpoint);
-  const level = (current?.ReasoningEffort || 'off').toLowerCase();
+  const current = (items ?? []).find((e) => e.name === endpoint);
+  const level = (current?.reasoningEffort || 'off').toLowerCase();
   const pick = async (next: string) => {
     if (!items || !current) return;
     try {
-      const saved = await api.saveEndpoints(items.map((e) => (e.Name === endpoint ? { ...e, ReasoningEffort: next === 'off' ? null : next } : e)));
-      setItems(saved.Items ?? items);
+      const saved = await api.patchEndpoint(current.id || current.name, { reasoningEffort: next === 'off' ? null : next });
+      setItems(items.map((e) => (e.name === endpoint ? saved : e)));
       onSaved(next);
     } catch (e) {
       setError(e);
@@ -274,19 +277,19 @@ export function InstructionsSheet({ api, workingDirectory, visible, onClose }: {
       {!data && !error ? <Loading /> : null}
       {data ? (
         <>
-          <T variant="small">{data.WorkingDirectory}</T>
-          {!data.Enabled ? <Notice tone="warning" text={t('mobile.instructions.disabled')} /> : null}
-          {data.Sources.length === 0 ? <Empty title={t('mobile.instructions.none')} body={t('mobile.instructions.noneBody')} /> : null}
-          {data.Sources.map((src) => (
+          <T variant="small">{data.workingDirectory}</T>
+          {!data.enabled ? <Notice tone="warning" text={t('mobile.instructions.disabled')} /> : null}
+          {data.sources.length === 0 ? <Empty title={t('mobile.instructions.none')} body={t('mobile.instructions.noneBody')} /> : null}
+          {data.sources.map((src) => (
             <T key={src} variant="mono" numberOfLines={2}>
               {src}
             </T>
           ))}
-          {data.DroppedSources.length > 0 ? <Notice tone="warning" text={t('mobile.instructions.dropped', { list: data.DroppedSources.join(', ') })} /> : null}
-          {data.Text ? (
+          {data.droppedSources.length > 0 ? <Notice tone="warning" text={t('mobile.instructions.dropped', { list: data.droppedSources.join(', ') })} /> : null}
+          {data.text ? (
             <View style={{ backgroundColor: p.codeBg, borderRadius: radius.sm, padding: spacing.md }}>
               <T variant="mono" selectable style={{ fontSize: font.mono - 1 }}>
-                {data.Text}
+                {data.text}
               </T>
             </View>
           ) : null}
@@ -320,11 +323,11 @@ export function TaskPlanCard({ tasks, completed, total }: { tasks: MuxRunTask[];
       {open ? (
         <View style={{ paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.xs }}>
           {tasks.map((task) => {
-            const m = mark(task.Status);
+            const m = mark(task.status);
             return (
-              <View key={task.Id} style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View key={task.id} style={{ flexDirection: 'row', gap: spacing.sm }}>
                 <T style={{ color: m.color, width: 16 }}>{m.glyph}</T>
-                <T style={{ flex: 1, color: task.Status.toLowerCase() === 'completed' ? p.muted : p.text }}>{task.Title}</T>
+                <T style={{ flex: 1, color: task.status.toLowerCase() === 'completed' ? p.muted : p.text }}>{task.title}</T>
               </View>
             );
           })}
@@ -373,12 +376,12 @@ export function TrustSheet({
   }, [api, workingDirectory, visible]);
 
   const pick = async (level: (typeof TRUST_LEVELS)[number]) => {
-    const dir = trust?.WorkingDirectory || workingDirectory;
+    const dir = trust?.workingDirectory || workingDirectory;
     if (!dir) return;
     setBusy(true);
     try {
       const r = await api.setTrust(dir, level);
-      onSaved(t('mobile.trust.set', { folder: r.ProjectRoot || r.WorkingDirectory, level: t('mobile.trust.' + r.Level) }));
+      onSaved(t('mobile.trust.set', { folder: r.projectRoot || r.workingDirectory, level: t('mobile.trust.' + r.level) }));
       onClose();
     } catch (e) {
       setError(e);
@@ -396,8 +399,8 @@ export function TrustSheet({
         <>
           <KeyValues
             rows={[
-              [t('mobile.trust.project'), trust.ProjectRoot || trust.WorkingDirectory],
-              [t('mobile.trust.current'), t('mobile.trust.' + trust.Level)],
+              [t('mobile.trust.project'), trust.projectRoot || trust.workingDirectory],
+              [t('mobile.trust.current'), t('mobile.trust.' + trust.level)],
             ]}
           />
           <View style={{ marginHorizontal: -spacing.lg }}>
@@ -406,7 +409,7 @@ export function TrustSheet({
                 key={level}
                 title={t('mobile.trust.' + level)}
                 subtitle={t('mobile.trust.' + level + 'Hint')}
-                selected={trust.Level === level}
+                selected={trust.level === level}
                 onPress={busy ? undefined : () => void pick(level)}
               />
             ))}

@@ -2,24 +2,44 @@ import { relayPath, type ApiClient } from '@dashboard/api';
 import type { SseEvent } from '@/lib/sse';
 import { streamSse, type SseHandle, type XhrLike } from '@/lib/sseTransport';
 import { questionFrom } from '@/lib/questions';
-import type { MuxApprovalRequest, MuxAttachments, MuxChatReply, MuxChatRequest, MuxCompaction, MuxQuestion, MuxToolEvent } from '@/types/mux';
+import { approvalFromFrame, type PendingApproval } from '@/lib/transcript';
+import type { MuxAttachments, MuxChatRequest, MuxCompaction, MuxErrorResponse, MuxQuestion, MuxTurnCompleted, MuxWsFrame } from '@/types/mux';
 
-/** Typed events of `POST /v3.0/api/chat/stream` (mux ChatRoutes.cs). */
+/**
+ * Typed events of `POST /v3.0/api/chat/stream` (mux WEBSOCKETS_API.md section 8a). Run envelopes the screen needs no
+ * special handling for (`assistant_text`, `tool_call_completed`, `run_completed`, a run's non-terminal `error`, ...)
+ * arrive as `run_frame`, the same frame a `/v3.0/ws` subscriber gets, so one function applies both.
+ */
 export type ChatStreamEvent =
-  | { type: 'run'; runId: string; sessionId: string }
-  | { type: 'token'; text: string }
-  | { type: 'thinking'; text: string }
-  | { type: 'tool'; tool: MuxToolEvent }
-  | { type: 'approval'; approval: MuxApprovalRequest }
-  | { type: 'plan'; plan: unknown; text: string; executionPrompt: string }
-  | { type: 'done'; reply: MuxChatReply }
+  | { type: 'run_accepted'; runId: string; sessionId: string }
+  | { type: 'attachments_resolved'; attachments: MuxAttachments }
+  | { type: 'approval_requested'; approval: PendingApproval }
   | { type: 'ask_user'; question: MuxQuestion }
-  | { type: 'attachments'; attachments: MuxAttachments }
-  | { type: 'compacted'; compaction: MuxCompaction }
-  | { type: 'canceled' }
-  | { type: 'error'; message: string };
+  | { type: 'plan_proposed'; plan: unknown; steps: string[]; text: string; executionPrompt: string }
+  | { type: 'context_compacted'; compaction: MuxCompaction }
+  | { type: 'run_frame'; frame: MuxWsFrame }
+  | { type: 'turn_completed'; reply: MuxTurnCompleted }
+  | { type: 'run_canceled'; runId: string; sessionId: string }
+  | { type: 'error'; code: string; message: string; requestId?: string };
 
-/** Map one server-sent event to a typed chat event. Unknown or malformed events return null. */
+type Obj = Record<string, unknown>;
+const str = (v: unknown) => (typeof v === 'string' ? v : '');
+const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+
+/** The attachments a prompt's `@path` mentions resolved to (`attachments_resolved`). */
+function attachmentsFrom(o: Obj): MuxAttachments {
+  return {
+    attached: Array.isArray(o.attached) ? (o.attached as MuxAttachments['attached']) : [],
+    skipped: Array.isArray(o.skipped) ? (o.skipped as MuxAttachments['skipped']) : [],
+    notes: Array.isArray(o.notes) ? (o.notes as string[]) : [],
+    totalBytes: num(o.totalBytes),
+  };
+}
+
+/**
+ * Map one server-sent event to a typed chat event. Every payload is a camelCase JSON object carrying its own
+ * `eventType`; anything else (not JSON, not an object, an unknown chat event without `contractVersion`) returns null.
+ */
 export function toChatEvent(event: SseEvent): ChatStreamEvent | null {
   let data: unknown;
   try {
@@ -27,40 +47,53 @@ export function toChatEvent(event: SseEvent): ChatStreamEvent | null {
   } catch {
     return null;
   }
-  const obj = (data ?? {}) as Record<string, unknown>;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const o = data as Obj;
   switch (event.event) {
-    case 'run':
-      return { type: 'run', runId: String(obj.RunId ?? ''), sessionId: String(obj.SessionId ?? '') };
-    case 'token':
-      return typeof data === 'string' ? { type: 'token', text: data } : null;
-    case 'thinking':
-      return typeof data === 'string' ? { type: 'thinking', text: data } : null;
-    case 'tool':
-      return { type: 'tool', tool: data as MuxToolEvent };
-    case 'approval':
-      return { type: 'approval', approval: data as MuxApprovalRequest };
-    case 'plan':
-      return { type: 'plan', plan: obj.plan, text: String(obj.text ?? ''), executionPrompt: String(obj.executionPrompt ?? '') };
-    case 'done':
-      return { type: 'done', reply: data as MuxChatReply };
+    case 'run_accepted':
+      return { type: 'run_accepted', runId: str(o.runId), sessionId: str(o.sessionId) };
+    case 'attachments_resolved':
+      return { type: 'attachments_resolved', attachments: attachmentsFrom(o) };
+    case 'approval_requested': {
+      const approval = approvalFromFrame(o as unknown as MuxWsFrame, Date.now());
+      return approval ? { type: 'approval_requested', approval } : null;
+    }
     case 'ask_user': {
-      const question = questionFrom(data, Date.now());
+      const question = questionFrom(o, Date.now());
       return question ? { type: 'ask_user', question } : null;
     }
-    case 'attachments':
+    case 'plan_proposed':
       return {
-        type: 'attachments',
-        attachments: { Attached: (obj.Attached as MuxAttachments['Attached']) ?? [], Skipped: (obj.Skipped as MuxAttachments['Skipped']) ?? [], Notes: (obj.Notes as string[]) ?? [], TotalBytes: Number(obj.TotalBytes ?? 0) },
+        type: 'plan_proposed',
+        plan: o.plan,
+        steps: Array.isArray(o.steps) ? o.steps.map(String) : [],
+        text: str(o.text),
+        executionPrompt: str(o.executionPrompt),
       };
-    case 'compacted':
-      return { type: 'compacted', compaction: data as MuxCompaction };
-    case 'canceled':
-      return { type: 'canceled' };
+    case 'context_compacted':
+      return { type: 'context_compacted', compaction: o as unknown as MuxCompaction };
+    case 'turn_completed':
+      return { type: 'turn_completed', reply: o as unknown as MuxTurnCompleted };
+    case 'run_canceled':
+      return { type: 'run_canceled', runId: str(o.runId), sessionId: str(o.sessionId) };
     case 'error':
-      return { type: 'error', message: typeof data === 'string' ? data : String(obj.message ?? obj.Message ?? 'error') };
+      // A run's error envelope carries contractVersion and the run goes on; the stream's own error is an ErrorResponse.
+      if (o.contractVersion !== undefined) return { type: 'run_frame', frame: o as unknown as MuxWsFrame };
+      return terminalError(o as unknown as Partial<MuxErrorResponse>);
     default:
-      return null;
+      // Any other run envelope (run_started, assistant_text, tool_call_proposed, ...); unknown chat events are ignored.
+      return o.contractVersion !== undefined && typeof o.eventType === 'string' ? { type: 'run_frame', frame: o as unknown as MuxWsFrame } : null;
   }
+}
+
+/** The stream's terminal `error` event from its `ErrorResponse` body. */
+function terminalError(body: Partial<MuxErrorResponse>): ChatStreamEvent {
+  return {
+    type: 'error',
+    code: typeof body.code === 'string' && body.code ? body.code : 'InternalServerError',
+    message: typeof body.message === 'string' && body.message ? body.message : 'The run failed.',
+    requestId: typeof body.requestId === 'string' ? body.requestId : undefined,
+  };
 }
 
 export interface ChatStreamOptions {
@@ -126,15 +159,17 @@ export function startChatStream(options: ChatStreamOptions): SseHandle {
   };
 }
 
-/** Error code and message from a Mux Cloud `ErrorResponse` (`code`/`message`), a 2.x (`error`/`message`), or a mux
- * (`Error`/`Message`) error body. */
-export function parseError(status: number, bodyText: string): { code: string; message: string } {
+/**
+ * Error code, message, and request id from an `ErrorResponse` body (`{ code, message, requestId, ... }`), which Mux Cloud
+ * (a relay failure such as `MachineOffline`) and a 3.0 machine both send. A body without a `code` keeps the status code.
+ */
+export function parseError(status: number, bodyText: string): { code: string; message: string; requestId?: string } {
   if (status === 0) return { code: 'NetworkError', message: 'Could not reach Mux Cloud. Check your connection.' };
   try {
     const body = JSON.parse(bodyText) as Record<string, unknown>;
-    const code = String(body.code ?? body.error ?? body.Error ?? 'HttpError' + status);
-    const message = String(body.message ?? body.Message ?? 'HTTP ' + status);
-    return { code, message };
+    const code = typeof body.code === 'string' && body.code ? body.code : 'HttpError' + status;
+    const message = typeof body.message === 'string' ? body.message : 'HTTP ' + status;
+    return typeof body.requestId === 'string' ? { code, message, requestId: body.requestId } : { code, message };
   } catch {
     return { code: 'HttpError' + status, message: 'HTTP ' + status };
   }

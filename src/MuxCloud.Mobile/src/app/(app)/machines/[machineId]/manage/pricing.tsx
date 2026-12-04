@@ -5,15 +5,8 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, ErrorBox, Field, Loading, Notice, Screen, T } from '@/components/ui';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
-import type { MuxPricingModel } from '@/types/mux';
+import { pricingRows, pricingWrites, type PricingRow as Row } from '@/lib/pricing';
 import { spacing } from '@/theme/palette';
-
-interface Row {
-  model: string;
-  input: string;
-  cached: string;
-  output: string;
-}
 
 /** Model pricing (USD per million tokens), used for the cost figures in usage analytics. */
 export default function Pricing() {
@@ -31,24 +24,21 @@ export default function Pricing() {
   if (table.data !== seenTable) {
     setSeenTable(table.data);
     if (table.data) {
-      setRows(
-        Object.entries(table.data.models ?? {}).map(([model, v]) => ({ model, input: String(v.inputPerMTok ?? 0), cached: String(v.cachedInputPerMTok ?? 0), output: String(v.outputPerMTok ?? 0) })),
-      );
+      setRows(pricingRows(table.data));
     }
   }
 
+  /** Saves only what changed, one model at a time (`PUT` or `DELETE /pricing/models/{modelId}`). */
   const save = async () => {
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      const models: Record<string, MuxPricingModel> = {};
-      for (const r of rows) {
-        if (!r.model.trim()) continue;
-        models[r.model.trim()] = { inputPerMTok: Number(r.input) || 0, cachedInputPerMTok: Number(r.cached) || 0, outputPerMTok: Number(r.output) || 0 };
+      for (const w of pricingWrites(table.data ?? [], rows)) {
+        if (w.kind === 'set') await api.setPricing(w.modelId, w.prices);
+        else await api.deletePricing(w.modelId);
       }
-      const next = await api.savePricing({ version: table.data?.version ?? '', models });
-      table.setData(next);
+      await table.reload();
       setSaved(true);
     } catch (e) {
       setError(e);

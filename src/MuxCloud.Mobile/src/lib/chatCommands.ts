@@ -179,15 +179,15 @@ export function parseLabels(args: string): string[] {
 }
 
 /** `/tag key=value, k2:v2`: tags to set. Pairs without a key are skipped. */
-export function parseTags(args: string): { Key: string; Value: string }[] {
-  const out: { Key: string; Value: string }[] = [];
+export function parseTags(args: string): { key: string; value: string }[] {
+  const out: { key: string; value: string }[] = [];
   for (const part of (args ?? '').split(',')) {
     const text = part.trim();
     if (!text) continue;
     const at = text.search(/[=:]/);
     const key = (at < 0 ? text : text.slice(0, at)).trim();
     const value = at < 0 ? '' : text.slice(at + 1).trim();
-    if (key) out.push({ Key: key, Value: value });
+    if (key) out.push({ key, value });
   }
   return out;
 }

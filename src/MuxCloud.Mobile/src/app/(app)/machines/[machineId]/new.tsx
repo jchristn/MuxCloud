@@ -18,12 +18,12 @@ export default function NewConversation() {
   const { t, i18n } = useTranslation();
   const { machine } = useAccount();
   const api = useMachineApi(machineId);
-  const endpoints = useAsync(() => api.endpoints().then((r) => r.Items ?? []), [api]);
-  const workspaces = useAsync(() => api.workspaces().then((r) => r.Items ?? []).catch(() => []), [api]);
+  const endpoints = useAsync(() => api.endpoints(), [api]);
+  const workspaces = useAsync(() => api.workspaces().catch(() => []), [api]);
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [cwd, setCwd] = useState('');
   const m = machine(machineId);
-  const chosen = endpoint ?? endpoints.data?.find((e) => e.IsDefault)?.Name ?? endpoints.data?.[0]?.Name ?? '';
+  const chosen = endpoint ?? endpoints.data?.find((e) => e.isDefault)?.name ?? endpoints.data?.[0]?.name ?? '';
 
   return (
     <Screen>
@@ -40,7 +40,14 @@ export default function NewConversation() {
         ) : null}
         <View style={{ marginHorizontal: -spacing.lg }}>
           {(endpoints.data ?? []).map((e) => (
-            <ListRow key={e.Name} title={e.Name} subtitle={[e.AdapterType, e.Model].filter(Boolean).join(' · ')} selected={e.Name === chosen} trailing={e.IsDefault ? <Badge label={t('mobile.new.default')} tone="success" /> : null} onPress={() => setEndpoint(e.Name)} />
+            <ListRow
+              key={e.name}
+              title={e.name}
+              subtitle={[e.adapterType, e.model].filter(Boolean).join(' · ')}
+              selected={e.name === chosen}
+              trailing={e.isDefault ? <Badge label={t('mobile.new.default')} tone="success" /> : null}
+              onPress={() => setEndpoint(e.name)}
+            />
           ))}
         </View>
       </Section>
@@ -49,11 +56,17 @@ export default function NewConversation() {
         <View style={{ marginHorizontal: -spacing.lg }}>
           {(workspaces.data ?? []).map((w) => (
             <ListRow
-              key={w.Path}
-              title={w.Name || w.Path}
-              subtitle={[w.Source === 'home' ? t('mobile.new.home') : t('mobile.new.sessions', { count: w.SessionCount }), w.LastUsedUtc ? formatRelativeTime(i18n.language, w.LastUsedUtc) : '', w.Path].filter(Boolean).join(' · ')}
-              selected={w.Path === cwd}
-              onPress={() => setCwd(w.Path)}
+              key={w.path}
+              title={w.name || w.path}
+              subtitle={[
+                w.source === 'home' ? t('mobile.new.home') : t('mobile.new.sessions', { count: w.sessionCount }),
+                w.lastUsedUtc ? formatRelativeTime(i18n.language, w.lastUsedUtc) : '',
+                w.path,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              selected={w.path === cwd}
+              onPress={() => setCwd(w.path)}
             />
           ))}
         </View>

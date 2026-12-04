@@ -7,12 +7,12 @@ import { Badge, Button, Empty, ErrorBox, Field, ListRow, Loading, Notice, Screen
 import { isMissingRoute } from '@/lib/routeSupport';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
-import type { MuxSearchProvider, MuxSearchSettings } from '@/types/mux';
+import type { MuxSearchProvider } from '@/types/mux';
 import { spacing } from '@/theme/palette';
 
-/** A provider being edited; `original` is its name before the edit (null for a new one). */
+/** A provider being edited; `original` is the stored provider (null for a new one). */
 interface Draft {
-  original: string | null;
+  original: MuxSearchProvider | null;
   provider: MuxSearchProvider;
   timeout: string;
 }
@@ -26,21 +26,22 @@ export default function SearchScreen() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
-  const settings = useAsync(() => api.search(), [api]);
+  const settings = useAsync(() => api.searchSettings(), [api]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const s = settings.data;
-  const types = s?.ProviderTypes?.length ? s.ProviderTypes : ['tavily', 'you'];
+  const types = s?.providerTypes?.length ? s.providerTypes : ['tavily', 'you'];
+  const idOf = (pr: MuxSearchProvider) => pr.id || pr.name;
 
-  /** PUT replaces the whole configuration; keys are sent only when typed, so stored ones are kept. */
-  const save = async (next: MuxSearchSettings) => {
+  /** Runs one change (the two switches, or one provider) and reloads; mux 3.0 changes providers one at a time. */
+  const save = async (change: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
-      const saved = await api.saveSearch({ ...next, Providers: next.Providers.map((pr) => ({ ...pr, ApiKey: pr.ApiKey ? pr.ApiKey : undefined })) });
-      settings.setData(saved);
+      await change();
+      await settings.reload();
       return true;
     } catch (e) {
       setError(e);
@@ -54,34 +55,45 @@ export default function SearchScreen() {
     setFormError(null);
     setDraft({
       original: null,
-      provider: { Name: '', ProviderType: types[0], Endpoint: '', ApiKey: '', Enabled: true, IsDefault: !(s?.Providers.length ?? 0), TimeoutMs: 15000 },
+      provider: { name: '', providerType: types[0], endpoint: '', apiKey: '', enabled: true, isDefault: !(s?.providers.length ?? 0), timeoutMs: 15000 },
       timeout: '15000',
     });
   };
 
   const commit = async () => {
     if (!s || !draft) return;
-    const name = draft.provider.Name.trim();
+    const name = draft.provider.name.trim();
     if (!name) return setFormError(t('mobile.search.nameRequired'));
-    if (s.Providers.some((pr) => pr.Name.toLowerCase() === name.toLowerCase() && pr.Name !== draft.original))
+    const original = draft.original;
+    if (s.providers.some((pr) => pr.name.toLowerCase() === name.toLowerCase() && pr.name !== original?.name))
       return setFormError(t('mobile.search.nameTaken', { name }));
     const timeout = Number(draft.timeout);
-    const provider: MuxSearchProvider = { ...draft.provider, Name: name, TimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 15000 };
-    let providers = draft.original === null ? [...s.Providers, provider] : s.Providers.map((pr) => (pr.Name === draft.original ? provider : pr));
-    if (provider.IsDefault) providers = providers.map((pr) => (pr.Name === name ? pr : { ...pr, IsDefault: false }));
-    if (await save({ ...s, Providers: providers })) setDraft(null);
+    // The key is sent only when typed: a blank key keeps the one the machine stored.
+    const provider: MuxSearchProvider = {
+      ...draft.provider,
+      name,
+      apiKey: draft.provider.apiKey ? draft.provider.apiKey : undefined,
+      timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 15000,
+    };
+    const saved = await save(async () => {
+      if (original) return api.replaceSearchProvider(idOf(original), provider);
+      const created = await api.createSearchProvider(provider);
+      if (provider.isDefault && !created.isDefault) await api.setDefaultSearchProvider(idOf(created));
+    });
+    if (saved) setDraft(null);
   };
 
-  const remove = (name: string) =>
-    Alert.alert(t('mobile.form.deleteTitle', { name }), t('mobile.search.deleteBody'), [
+  const remove = (provider: MuxSearchProvider) =>
+    Alert.alert(t('mobile.form.deleteTitle', { name: provider.name }), t('mobile.search.deleteBody'), [
       { text: t('common.cancel'), style: 'cancel' },
       {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
           try {
-            settings.setData(await api.deleteSearchProvider(name));
+            await api.deleteSearchProvider(idOf(provider));
             setDraft(null);
+            await settings.reload();
           } catch (e) {
             setError(e);
           }
@@ -89,7 +101,7 @@ export default function SearchScreen() {
       },
     ]);
 
-  const makeDefault = (name: string) => s && void save({ ...s, Providers: s.Providers.map((pr) => ({ ...pr, IsDefault: pr.Name === name })) });
+  const makeDefault = (provider: MuxSearchProvider) => void save(() => api.setDefaultSearchProvider(idOf(provider)));
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={settings.loading && !!s} onRefresh={() => void settings.reload()} />}>
@@ -103,34 +115,34 @@ export default function SearchScreen() {
           <ToggleRow
             label={t('mobile.search.enabled')}
             hint={t('mobile.search.enabledHint')}
-            value={s.Enabled}
+            value={s.enabled}
             disabled={busy}
-            onChange={(Enabled) => void save({ ...s, Enabled })}
+            onChange={(enabled) => void save(() => api.saveSearchSettings({ enabled, allowFallback: s.allowFallback }))}
           />
           <ToggleRow
             label={t('mobile.search.fallback')}
             hint={t('mobile.search.fallbackHint')}
-            value={s.AllowFallback}
+            value={s.allowFallback}
             disabled={busy}
-            onChange={(AllowFallback) => void save({ ...s, AllowFallback })}
+            onChange={(allowFallback) => void save(() => api.saveSearchSettings({ enabled: s.enabled, allowFallback }))}
           />
           <Section title={t('mobile.search.providers')} action={<Button compact kind="secondary" title={t('mobile.search.add')} onPress={openNew} />}>
-            {s.Providers.length === 0 ? <Empty title={t('mobile.search.none')} body={t('mobile.search.noneBody')} /> : null}
+            {s.providers.length === 0 ? <Empty title={t('mobile.search.none')} body={t('mobile.search.noneBody')} /> : null}
             <View style={{ marginHorizontal: -spacing.lg }}>
-              {s.Providers.map((pr) => (
+              {s.providers.map((pr) => (
                 <ListRow
-                  key={pr.Name}
-                  title={pr.Name}
-                  subtitle={[pr.ProviderType, pr.Endpoint, pr.ApiKeySet ? t('mobile.search.keySet') : t('mobile.search.noKey')].filter(Boolean).join(' · ')}
+                  key={pr.id || pr.name}
+                  title={pr.name}
+                  subtitle={[pr.providerType, pr.endpoint, pr.apiKeySet ? t('mobile.search.keySet') : t('mobile.search.noKey')].filter(Boolean).join(' · ')}
                   trailing={
                     <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
-                      {pr.IsDefault ? <Badge tone="success" label={t('mobile.search.default')} /> : null}
-                      {!pr.Enabled ? <Badge label={t('common.disabled')} /> : null}
+                      {pr.isDefault ? <Badge tone="success" label={t('mobile.search.default')} /> : null}
+                      {!pr.enabled ? <Badge label={t('common.disabled')} /> : null}
                     </View>
                   }
                   onPress={() => {
                     setFormError(null);
-                    setDraft({ original: pr.Name, provider: { ...pr, ApiKey: '' }, timeout: String(pr.TimeoutMs ?? 15000) });
+                    setDraft({ original: pr, provider: { ...pr, apiKey: '' }, timeout: String(pr.timeoutMs ?? 15000) });
                   }}
                 />
               ))}
@@ -141,12 +153,12 @@ export default function SearchScreen() {
 
       <Sheet
         visible={draft !== null}
-        title={draft?.original ? draft.original : t('mobile.search.add')}
+        title={draft?.original ? draft.original.name : t('mobile.search.add')}
         onClose={() => setDraft(null)}
         footer={
           <>
             <Button title={t('common.save')} busy={busy} onPress={() => void commit()} />
-            {draft?.original && !draft.provider.IsDefault ? (
+            {draft?.original && !draft.provider.isDefault ? (
               <Button title={t('mobile.search.makeDefault')} kind="secondary" onPress={() => draft.original && (makeDefault(draft.original), setDraft(null))} />
             ) : null}
             {draft?.original ? <Button title={t('common.delete')} kind="danger" onPress={() => draft.original && remove(draft.original)} /> : null}
@@ -157,8 +169,8 @@ export default function SearchScreen() {
           <>
             <Field
               label={t('mobile.common.name')}
-              value={draft.provider.Name}
-              onChangeText={(Name) => setDraft({ ...draft, provider: { ...draft.provider, Name } })}
+              value={draft.provider.name}
+              onChangeText={(name) => setDraft({ ...draft, provider: { ...draft.provider, name } })}
               autoCapitalize="none"
               autoCorrect={false}
             />
@@ -167,25 +179,25 @@ export default function SearchScreen() {
                 {t('mobile.search.type')}
               </T>
               <Segmented
-                value={draft.provider.ProviderType}
-                onChange={(ProviderType) => setDraft({ ...draft, provider: { ...draft.provider, ProviderType } })}
+                value={draft.provider.providerType}
+                onChange={(providerType) => setDraft({ ...draft, provider: { ...draft.provider, providerType } })}
                 options={types.map((x) => ({ value: x, label: x }))}
               />
             </View>
             <Field
               label={t('mobile.search.endpoint')}
               hint={t('mobile.search.endpointHint')}
-              value={draft.provider.Endpoint ?? ''}
-              onChangeText={(Endpoint) => setDraft({ ...draft, provider: { ...draft.provider, Endpoint } })}
+              value={draft.provider.endpoint ?? ''}
+              onChangeText={(endpoint) => setDraft({ ...draft, provider: { ...draft.provider, endpoint } })}
               autoCapitalize="none"
               autoCorrect={false}
               keyboardType="url"
             />
             <Field
               label={t('mobile.search.apiKey')}
-              hint={draft.provider.ApiKeySet ? t('mobile.search.apiKeyKeep') : t('mobile.search.apiKeyHint')}
-              value={draft.provider.ApiKey ?? ''}
-              onChangeText={(ApiKey) => setDraft({ ...draft, provider: { ...draft.provider, ApiKey } })}
+              hint={draft.provider.apiKeySet ? t('mobile.search.apiKeyKeep') : t('mobile.search.apiKeyHint')}
+              value={draft.provider.apiKey ?? ''}
+              onChangeText={(apiKey) => setDraft({ ...draft, provider: { ...draft.provider, apiKey } })}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
@@ -198,14 +210,14 @@ export default function SearchScreen() {
             />
             <ToggleRow
               label={t('mobile.search.providerEnabled')}
-              value={draft.provider.Enabled}
-              onChange={(Enabled) => setDraft({ ...draft, provider: { ...draft.provider, Enabled } })}
+              value={draft.provider.enabled}
+              onChange={(enabled) => setDraft({ ...draft, provider: { ...draft.provider, enabled } })}
             />
             {draft.original === null ? (
               <ToggleRow
                 label={t('mobile.search.default')}
-                value={draft.provider.IsDefault}
-                onChange={(IsDefault) => setDraft({ ...draft, provider: { ...draft.provider, IsDefault } })}
+                value={draft.provider.isDefault}
+                onChange={(isDefault) => setDraft({ ...draft, provider: { ...draft.provider, isDefault } })}
               />
             ) : null}
             {formError ? <Notice tone="danger" text={formError} /> : null}
