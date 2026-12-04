@@ -75,7 +75,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token, (TunnelHelloPayload h) => h.Capabilities = new List<string>(TunnelCapabilities.All) { "x.future" }).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             TestAssert.Equal(3, machine.Welcome!.ProtocolVersion, "protocol version");
                             TestAssert.Equal(String.Join(",", TunnelCapabilities.Base), String.Join(",", machine.Welcome.Capabilities), "negotiated set");
                             MachineTunnel? tunnel = f.Server.Registry.Get(enrolled.MachineId);
@@ -108,7 +108,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             TestAssert.True(machine.Welcome!.TenantId == team.TenantId && machine.Welcome.TenantName == "Studio", "tenant fields");
                         }
                     }
@@ -130,7 +130,7 @@ namespace Test.Shared.Suites
                             await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                             {
                                 await machine.ConnectAsync(token).ConfigureAwait(false);
-                                TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "closed 4403");
+                                TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait, token).ConfigureAwait(false), "closed 4403");
                                 TestAssert.True(machine.Welcome == null, "never welcomed");
                             }
                         }
@@ -145,7 +145,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token, (TunnelHelloPayload h) => h.Capabilities = new List<string> { TunnelCapabilities.WsRelay, TunnelCapabilities.HttpRelay }).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             TestAssert.Equal(TunnelCapabilities.HttpRelay + "," + TunnelCapabilities.WsRelay, String.Join(",", machine.Welcome!.Capabilities), "welcome intersection");
                             MachineTunnel tunnel = f.Server.Registry.Get(enrolled.MachineId)!;
                             TestAssert.True(tunnel.Supports(TunnelCapabilities.HttpRelay), "http.relay");
@@ -167,8 +167,8 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token, (TunnelHelloPayload h) => h.Capabilities = new List<string> { TunnelCapabilities.HttpRelay }).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
-                            await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 5, AwaitingApproval = 2 }).ConfigureAwait(false);
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
+                            await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 5, AwaitingApproval = 2 }, token).ConfigureAwait(false);
                             await Task.Delay(500, token).ConfigureAwait(false);
                             Machine? record = await f.Server.Database.Machines.ReadAsync(enrolled.MachineId, token).ConfigureAwait(false);
                             TestAssert.Equal(0, record!.ActiveRuns, "status not applied");
@@ -212,7 +212,7 @@ namespace Test.Shared.Suites
                 await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret) { TunnelPath = path })
                 {
                     await machine.ConnectAsync(token, (TunnelHelloPayload h) => h.ProtocolVersion = protocolVersion).ConfigureAwait(false);
-                    TestAssert.Equal((int?)TunnelCloseCodes.UnsupportedVersion, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "close code");
+                    TestAssert.Equal((int?)TunnelCloseCodes.UnsupportedVersion, await machine.WaitClosedAsync(_Wait, token).ConfigureAwait(false), "close code");
                     TestAssert.Equal(TunnelProtocol.UnsupportedVersionReason, machine.CloseReason, "close reason");
                     TestAssert.True(machine.Welcome == null, "no welcome");
                     TestAssert.True(!f.Server.Registry.IsOnline(enrolled.MachineId), "not registered");

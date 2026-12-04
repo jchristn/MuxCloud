@@ -160,13 +160,15 @@ dotnet run --project src/Test.Automated --framework net10.0
 dotnet run --project src/Test.Automated --framework net10.0 -- --provider Postgresql
 dotnet test src/Test.Xunit3
 dotnet test src/Test.Nunit
+dotnet publish src/Test.Aot -c Release -r osx-arm64 -o out/aot && ./out/aot/Test.Aot
 ```
 
-`--provider` selects `Sqlite` (default), `Postgresql`, `Mysql`, or `SqlServer`. Server engines read `MUXCLOUD_TEST_DB_HOST`, `_PORT`, `_USER`, and `_PASSWORD`, and each test gets its own database. CI runs every suite on Linux, Windows, and macOS, plus the three server engines, the dashboard (unit tests, build, Playwright), and the mobile app (typecheck, lint, tests).
+`--provider` selects `Sqlite` (default), `Postgresql`, `Mysql`, or `SqlServer`. Server engines read `MUXCLOUD_TEST_DB_HOST`, `_PORT`, `_USER`, and `_PASSWORD`, and each test gets its own database. CI runs every suite on Linux, Windows, and macOS, the protocol suites as a native AOT binary on the same three (see AOT support), the three server engines, the dashboard (unit tests, build, Playwright), and the mobile app (typecheck, lint, tests).
 
 ## AOT support
 
-`MuxCloud.Protocol` is AOT compatible: it uses source-generated JSON and no reflection. The server is not AOT compatible. Its settings and API serialization use reflection-based System.Text.Json, and the MySQL and SQL Server drivers are not trim safe.
+- `MuxCloud.Protocol`: **Supported.** It uses source-generated JSON and no reflection. `src/Test.Aot` publishes its suites (`MuxCloudProtocolSuites.All` in `src/Test.Shared.Protocol`: `ProtocolEnvelope`, `ProtocolProof`, `ProtocolPolicy`) as a native AOT binary with trim and AOT warnings as errors, and CI runs it on Linux (`linux-x64`), Windows (`win-x64`), and macOS (`osx-arm64`).
+- `MuxCloud.Core`, `MuxCloud.Email`, `MuxCloud.Server`: **Not supported.** Settings, tokens, push, and API serialization use reflection-based System.Text.Json; `DatabaseExecutor` uses `DataTable.Load`; and `Microsoft.Data.SqlClient`, `MySql.Data`, `SendWithMailgun`, and `System.Configuration.ConfigurationManager` produce trim and AOT warnings of their own. Every suite in `MuxCloudSuites.All` other than the three protocol suites needs one of these, so Test.Aot leaves them out; the JIT hosts (Test.Automated, Test.Xunit3, Test.Nunit) run all of them on every OS.
 
 ## Security
 

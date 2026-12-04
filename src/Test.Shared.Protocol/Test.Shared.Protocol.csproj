@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The suites and assertion helpers that need nothing but MuxCloud.Protocol. Test.Shared references this project and
+    lists its suites in MuxCloudSuites.All; Test.Aot references only this project, because the server and its database
+    drivers are not AOT compatible (README, AOT support).
+  -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+    <IsAotCompatible>true</IsAotCompatible>
+    <RootNamespace>Test.Shared</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Touchstone.Core" Version="1.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\MuxCloud.Protocol\MuxCloud.Protocol.csproj" />
+  </ItemGroup>
+
+</Project>
