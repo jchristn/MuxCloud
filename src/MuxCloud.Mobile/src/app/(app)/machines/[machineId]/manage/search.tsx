@@ -26,7 +26,7 @@ export default function SearchScreen() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
-  const settings = useAsync(() => api.searchSettings(), [api]);
+  const settings = useAsync(() => api.settings.getSearchSettings(), [api]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -76,9 +76,9 @@ export default function SearchScreen() {
       timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : 15000,
     };
     const saved = await save(async () => {
-      if (original) return api.replaceSearchProvider(idOf(original), provider);
-      const created = await api.createSearchProvider(provider);
-      if (provider.isDefault && !created.isDefault) await api.setDefaultSearchProvider(idOf(created));
+      if (original) return api.settings.replaceSearchProvider(idOf(original), provider);
+      const created = await api.settings.createSearchProvider(provider);
+      if (provider.isDefault && !created.isDefault) await api.settings.setDefaultSearchProvider(idOf(created));
     });
     if (saved) setDraft(null);
   };
@@ -91,7 +91,7 @@ export default function SearchScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.deleteSearchProvider(idOf(provider));
+            await api.settings.deleteSearchProvider(idOf(provider));
             setDraft(null);
             await settings.reload();
           } catch (e) {
@@ -101,7 +101,7 @@ export default function SearchScreen() {
       },
     ]);
 
-  const makeDefault = (provider: MuxSearchProvider) => void save(() => api.setDefaultSearchProvider(idOf(provider)));
+  const makeDefault = (provider: MuxSearchProvider) => void save(() => api.settings.setDefaultSearchProvider(idOf(provider)));
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={settings.loading && !!s} onRefresh={() => void settings.reload()} />}>
@@ -117,14 +117,14 @@ export default function SearchScreen() {
             hint={t('mobile.search.enabledHint')}
             value={s.enabled}
             disabled={busy}
-            onChange={(enabled) => void save(() => api.saveSearchSettings({ enabled, allowFallback: s.allowFallback }))}
+            onChange={(enabled) => void save(() => api.settings.putSearchSettings({ enabled, allowFallback: s.allowFallback }))}
           />
           <ToggleRow
             label={t('mobile.search.fallback')}
             hint={t('mobile.search.fallbackHint')}
             value={s.allowFallback}
             disabled={busy}
-            onChange={(allowFallback) => void save(() => api.saveSearchSettings({ enabled: s.enabled, allowFallback }))}
+            onChange={(allowFallback) => void save(() => api.settings.putSearchSettings({ enabled: s.enabled, allowFallback }))}
           />
           <Section title={t('mobile.search.providers')} action={<Button compact kind="secondary" title={t('mobile.search.add')} onPress={openNew} />}>
             {s.providers.length === 0 ? <Empty title={t('mobile.search.none')} body={t('mobile.search.noneBody')} /> : null}

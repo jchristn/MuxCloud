@@ -221,6 +221,7 @@ export const jaParity: ParityCatalog = {
     unread: '未読',
   },
   skills: {
+    removePackBody: 'マシンからアンインストールします。',
     scaffoldIntro: 'mux は、そのまま動くコマンドを 1 つ含む SKILL.md の雛形を作成します。あとで編集して実際の作業に使ってください。',
     title: 'タイトル',
     titleHint: 'スキル一覧に表示されます。',
@@ -324,6 +325,10 @@ export const jaParity: ParityCatalog = {
     reset: '既定に戻す',
   },
   processes: {
+    stopTitle: '{{name}} を停止しますか?',
+    stopBody: 'プロセスに停止シグナルが送られます。これまでの出力は残ります。',
+    clearTitle: '終了したプロセスを消去しますか?',
+    clearBody: '終了したプロセスとその出力をマシンから削除します。',
     title: 'バックグラウンドプロセス',
     intro: 'モデルがこのマシンでバックグラウンド起動したコマンド (開発サーバーやウォッチャーなど) です。',
     stopAll: 'すべて停止',

@@ -4,7 +4,7 @@ import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime, mapWithConcurrency } from '@dashboard/lib';
 import { filterConversations, mergeConversations, type MachineLoadResult } from '@/lib/sessions';
-import { muxApi } from '@/relay/muxApi';
+import { listAll, MachineApi } from '@/relay/machineApi';
 import { Empty, ErrorBox, Field, ListRow, Loading, Notice, Screen, Segmented } from '@/components/ui';
 import { useAccount } from '@/state/AccountContext';
 import { useAuth } from '@/state/AuthContext';
@@ -25,7 +25,7 @@ export default function AllConversations() {
     () =>
       mapWithConcurrency(online, 4, async (machine): Promise<MachineLoadResult> => {
         try {
-          return { machine, sessions: await muxApi(auth.client, machine.id).sessions(), errorCode: null };
+          return { machine, sessions: await listAll((q) => new MachineApi(auth.client, machine.id).sessions.listSessions(q)), errorCode: null };
         } catch (e) {
           return { machine, sessions: null, errorCode: (e as { code?: string }).code ?? 'generic' };
         }

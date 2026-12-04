@@ -221,6 +221,7 @@ export const ptParity: ParityCatalog = {
     unread: 'Não lida',
   },
   skills: {
+    removePackBody: 'Isso o desinstala da máquina.',
     scaffoldIntro: 'O mux escreve um SKILL.md inicial com um comando que funciona como está. Edite depois para fazer trabalho real.',
     title: 'Título',
     titleHint: 'Aparece na lista de skills.',
@@ -324,6 +325,10 @@ export const ptParity: ParityCatalog = {
     reset: 'Restaurar padrão',
   },
   processes: {
+    stopTitle: 'Parar {{name}}?',
+    stopBody: 'O processo recebe um sinal de parada. A saída até agora é mantida.',
+    clearTitle: 'Limpar os processos encerrados?',
+    clearBody: 'Isso remove da máquina os processos que terminaram e a saída deles.',
     title: 'Processos em segundo plano',
     intro: 'Comandos que o modelo iniciou em segundo plano nesta máquina, como servidores de desenvolvimento e watchers.',
     stopAll: 'Parar todos',

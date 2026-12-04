@@ -20,6 +20,7 @@ export function MachineRow({ machine, onPress, selected }: { machine: Machine; o
   const seen = machine.online ? t('machines.statusOnline') : machine.lastSeenUtc ? t('mobile.machine.lastSeen', { time: formatRelativeTime(i18n.language, machine.lastSeenUtc) }) : t('machines.neverSeen');
   return (
     <ListRow
+      testID="machine-row"
       title={machine.name}
       subtitle={[seen, machine.muxVersion ? 'mux ' + machine.muxVersion : '', shortOs(machine.os)].filter(Boolean).join(' · ')}
       leading={<StatusDot status={status} />}

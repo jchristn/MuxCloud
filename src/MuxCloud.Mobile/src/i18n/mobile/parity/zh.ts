@@ -221,6 +221,7 @@ export const zhParity: ParityCatalog = {
     unread: '未读',
   },
   skills: {
+    removePackBody: '这会从机器上卸载它。',
     scaffoldIntro: 'mux 会生成一个初始 SKILL.md，其中包含一个可直接运行的命令。之后再编辑它来完成实际工作。',
     title: '标题',
     titleHint: '显示在技能列表中。',
@@ -324,6 +325,10 @@ export const zhParity: ParityCatalog = {
     reset: '恢复默认',
   },
   processes: {
+    stopTitle: '停止 {{name}}?',
+    stopBody: '该进程会收到停止信号。已有的输出会保留。',
+    clearTitle: '清除已结束的进程?',
+    clearBody: '这会从机器上删除已退出的进程及其输出。',
     title: '后台进程',
     intro: '模型在此机器上后台启动的命令，例如开发服务器和监视程序。',
     stopAll: '全部停止',

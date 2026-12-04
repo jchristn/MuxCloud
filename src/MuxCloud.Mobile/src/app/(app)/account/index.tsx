@@ -154,7 +154,7 @@ export default function Account() {
       </Section>
       <RemoteNotice />
       <Button title={t('machines.addMachine')} kind="secondary" onPress={() => router.push('/account/add-machine')} />
-      <Button title={t('mobile.account.appSettings')} kind="secondary" onPress={() => router.push('/account/settings')} />
+      <Button testID="app-settings" title={t('mobile.account.appSettings')} kind="secondary" onPress={() => router.push('/account/settings')} />
       <Button title={t('mobile.account.signOut')} kind="secondary" onPress={() => void signOut()} />
       <Section title={t('common.dangerZone')}>
         <Button title={t('mobile.account.deleteAccount')} kind="danger" busy={busy === 'delete'} onPress={() => router.push('/account/delete')} />

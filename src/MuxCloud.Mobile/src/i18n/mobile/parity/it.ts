@@ -221,6 +221,7 @@ export const itParity: ParityCatalog = {
     unread: 'Da leggere',
   },
   skills: {
+    removePackBody: 'Lo disinstalla dalla macchina.',
     scaffoldIntro: 'mux scrive uno SKILL.md iniziale con un comando che funziona così com’è. Modificalo poi per fare lavoro reale.',
     title: 'Titolo',
     titleHint: 'Mostrato nell’elenco delle skill.',
@@ -324,6 +325,10 @@ export const itParity: ParityCatalog = {
     reset: 'Ripristina predefinita',
   },
   processes: {
+    stopTitle: 'Fermare {{name}}?',
+    stopBody: 'Il processo riceve un segnale di arresto. L\'output finora viene conservato.',
+    clearTitle: 'Cancellare i processi terminati?',
+    clearBody: 'Rimuove dalla macchina i processi terminati e il loro output.',
     title: 'Processi in background',
     intro: 'Comandi che il modello ha avviato in background su questa macchina, come server di sviluppo e watcher.',
     stopAll: 'Ferma tutti',

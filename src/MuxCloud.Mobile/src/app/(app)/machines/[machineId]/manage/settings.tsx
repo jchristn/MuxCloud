@@ -4,6 +4,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ObjectForm, type FieldHints } from '@/components/ObjectForm';
 import { Button, ErrorBox, Loading, Notice, Screen } from '@/components/ui';
+import { settingsPatch } from '@/lib/settingsPatch';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 
@@ -40,7 +41,7 @@ export default function SettingsScreen() {
     telemetryEnabled: { hint: t('mobile.settingsForm.telemetry') },
   };
   const api = useMachineApi(machineId);
-  const settings = useAsync(() => api.settings(), [api]);
+  const settings = useAsync(() => api.settings.getSettings().then((s): Record<string, unknown> => ({ ...s })), [api]);
   const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -59,8 +60,10 @@ export default function SettingsScreen() {
     setError(null);
     setSaved(false);
     try {
-      const next = await api.saveSettings(draft);
-      settings.setData(next ?? draft);
+      // Only the fields that changed (PATCH, validated per field), as the machine's own dashboard saves them.
+      const patch = settingsPatch(settings.data ?? {}, draft);
+      if (patch) await api.settings.patchSettings(patch);
+      await settings.reload();
       setSaved(true);
     } catch (e) {
       setError(e);

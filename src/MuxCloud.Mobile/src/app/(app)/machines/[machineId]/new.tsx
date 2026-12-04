@@ -4,6 +4,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime } from '@dashboard/lib';
 import { Badge, Button, Empty, ErrorBox, Field, ListRow, Loading, Screen, Section, T } from '@/components/ui';
+import { listAll } from '@/relay/machineApi';
 import { useAccount } from '@/state/AccountContext';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
@@ -18,8 +19,8 @@ export default function NewConversation() {
   const { t, i18n } = useTranslation();
   const { machine } = useAccount();
   const api = useMachineApi(machineId);
-  const endpoints = useAsync(() => api.endpoints(), [api]);
-  const workspaces = useAsync(() => api.workspaces().catch(() => []), [api]);
+  const endpoints = useAsync(() => listAll((q) => api.endpoints.listEndpoints(q)), [api]);
+  const workspaces = useAsync(() => api.sessions.listWorkspaces().then((p) => p.items).catch(() => []), [api]);
   const [endpoint, setEndpoint] = useState<string | null>(null);
   const [cwd, setCwd] = useState('');
   const m = machine(machineId);
@@ -72,6 +73,7 @@ export default function NewConversation() {
         </View>
       </Section>
       <Button
+        testID="start-conversation"
         title={t('mobile.new.start')}
         disabled={!chosen || !m?.online}
         onPress={() => router.replace({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId, sessionId: 'new', endpoint: chosen, cwd: cwd.trim() } })}

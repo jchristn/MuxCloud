@@ -73,7 +73,7 @@ export function AuthFrame({ title, subtitle, children, showServer = true }: { ti
       {showServer ? (
         <View style={{ gap: spacing.xs, alignItems: 'center' }}>
           <T variant="small">{t('mobile.auth.server', { url: prefs.serverUrl })}</T>
-          <Button title={t('mobile.auth.changeServer')} kind="ghost" compact onPress={() => router.push('/server')} />
+          <Button testID="change-server" title={t('mobile.auth.changeServer')} kind="ghost" compact onPress={() => router.push('/server')} />
         </View>
       ) : null}
       {showServer && isInsecureServer(prefs.serverUrl) ? <Notice tone="warning" text={t('mobile.auth.insecure')} /> : null}

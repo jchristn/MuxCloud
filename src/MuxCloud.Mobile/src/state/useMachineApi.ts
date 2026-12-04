@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { muxApi, type MuxApi } from '@/relay/muxApi';
+import { MachineApi } from '@/relay/machineApi';
 import { useAuth } from './AuthContext';
 
-/** The relayed mux API for one machine. */
-export function useMachineApi(machineId: string): MuxApi {
+/** The relayed mux API (`@mux/sdk`) for one machine. */
+export function useMachineApi(machineId: string): MachineApi {
   const { auth } = useAuth();
-  return useMemo(() => muxApi(auth.client, machineId), [auth, machineId]);
+  return useMemo(() => new MachineApi(auth.client, machineId), [auth, machineId]);
 }

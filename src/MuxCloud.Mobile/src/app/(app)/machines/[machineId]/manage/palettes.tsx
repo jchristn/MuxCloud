@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ObjectForm } from '@/components/ObjectForm';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, ErrorBox, ListRow, Loading, Screen, T } from '@/components/ui';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import { copyId } from '@/lib/palettes';
@@ -18,7 +19,7 @@ export default function Palettes() {
   const api = useMachineApi(machineId);
   const list = useAsync(
     () =>
-      Promise.all([api.palettes(), api.activePalette()]).then(([palettes, choice]): { palettes: MuxPalette[]; choice: MuxPaletteActive } => ({
+      Promise.all([listAll((q) => api.palettes.listPalettes(q)), api.palettes.getActivePalette()]).then(([palettes, choice]): { palettes: MuxPalette[]; choice: MuxPaletteActive } => ({
         palettes,
         choice,
       })),
@@ -32,7 +33,7 @@ export default function Palettes() {
 
   const activate = async (id: string) => {
     try {
-      await api.setActivePalette(id);
+      await api.palettes.setActivePalette({ id });
       await list.reload();
     } catch (e) {
       setError(e);
@@ -50,11 +51,11 @@ export default function Palettes() {
           editing.id,
           (data?.palettes ?? []).map((x) => x.id),
         );
-        await api.createPalette({ ...editing, id, builtIn: false, base: editing.id });
+        await api.palettes.createPalette({ ...editing, id, builtIn: false, base: editing.id });
       } else {
-        await api.replacePalette(editing);
+        await api.palettes.replacePalette(editing.id, editing);
       }
-      await api.setActivePalette(id);
+      await api.palettes.setActivePalette({ id });
       await list.reload();
       setEditing(null);
     } catch (e) {
@@ -72,7 +73,7 @@ export default function Palettes() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.deletePalette(p.id);
+            await api.palettes.deletePalette(p.id);
             setEditing(null);
             await list.reload();
           } catch (e) {

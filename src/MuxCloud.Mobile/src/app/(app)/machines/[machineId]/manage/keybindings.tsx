@@ -4,8 +4,9 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, ErrorBox, Field, KeyValues, ListRow, Loading, Notice, Screen, Section, T } from '@/components/ui';
-import { ApiError } from '@dashboard/api';
+import { ApiError, relayError } from '@dashboard/api';
 import { groupCommands, keybindingWrite, normalizeChord } from '@/lib/keybindings';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxKeybindingCommand } from '@/types/mux';
@@ -20,7 +21,7 @@ export default function KeybindingsScreen() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
-  const commands = useAsync(() => api.keybindingCommands(), [api]);
+  const commands = useAsync(() => listAll((q) => api.keybindings.listKeybindingCommands(q)), [api]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ command: MuxKeybindingCommand; chord: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,11 +34,12 @@ export default function KeybindingsScreen() {
     setError(null);
     try {
       const write = keybindingWrite(chord, command.defaultChord);
-      if (write.kind === 'set') await api.setKeybinding(command.commandId, write.chord);
+      if (write.kind === 'set') await api.keybindings.setKeybinding(command.commandId, { commandId: command.commandId, chord: write.chord });
       // A reset of a command without an override is a 404: already the default.
       else
-        await api.resetKeybinding(command.commandId).catch((e: unknown) => {
-          if (!(e instanceof ApiError && e.status === 404)) throw e;
+        await api.keybindings.resetKeybinding(command.commandId).catch((e: unknown) => {
+          const failure = relayError(e);
+          if (!(failure instanceof ApiError && failure.status === 404)) throw e;
         });
       setEditing(null);
       await commands.reload();

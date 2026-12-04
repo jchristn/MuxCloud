@@ -221,6 +221,7 @@ export const msParity: ParityCatalog = {
     unread: 'Belum dibaca',
   },
   skills: {
+    removePackBody: 'Ini menyahpasangnya daripada mesin.',
     scaffoldIntro: 'mux menulis SKILL.md permulaan dengan satu arahan yang berfungsi seperti sedia ada. Suntingnya kemudian untuk kerja sebenar.',
     title: 'Tajuk',
     titleHint: 'Dipaparkan dalam senarai kemahiran.',
@@ -324,6 +325,10 @@ export const msParity: ParityCatalog = {
     reset: 'Set semula ke lalai',
   },
   processes: {
+    stopTitle: 'Hentikan {{name}}?',
+    stopBody: 'Proses akan menerima isyarat henti. Outputnya setakat ini disimpan.',
+    clearTitle: 'Kosongkan proses yang selesai?',
+    clearBody: 'Ini membuang proses yang telah tamat, dan outputnya, daripada mesin.',
     title: 'Proses latar belakang',
     intro: 'Arahan yang dimulakan oleh model di latar belakang pada mesin ini, seperti pelayan pembangunan dan pemerhati.',
     stopAll: 'Hentikan semua',

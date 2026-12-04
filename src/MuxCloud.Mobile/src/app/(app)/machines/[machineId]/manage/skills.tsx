@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, ErrorBox, Field, ListRow, Loading, Notice, Screen, Section, Segmented, T, ToggleRow } from '@/components/ui';
 import { buildSkillMarkdown, isValidSkillId, SKILL_INTERPRETERS, skillIdFromTitle, type SkillScaffold } from '@/lib/skillScaffold';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxSkill, MuxSkillPack } from '@/types/mux';
@@ -17,16 +18,15 @@ export default function Skills() {
   const { t } = useTranslation();
   const p = useTheme();
   const api = useMachineApi(machineId);
-  const skills = useAsync(() => api.skills(), [api]);
+  const skills = useAsync(() => listAll((q) => api.skills.listSkills(q)), [api]);
   const categories = useAsync(
     () =>
-      api
-        .skillCategories()
-        .then((r) => r.known ?? [])
+      listAll((q) => api.skills.listSkillCategories(q))
+        .then((rows) => rows.filter((r) => r.known).map((r) => r.category))
         .catch(() => [] as string[]),
     [api],
   );
-  const packs = useAsync(() => api.skillPacks().catch(() => [] as MuxSkillPack[]), [api]);
+  const packs = useAsync(() => listAll((q) => api.skills.listSkillPacks(q)).catch(() => [] as MuxSkillPack[]), [api]);
   const [tab, setTab] = useState<'skills' | 'packs'>('skills');
   const [category, setCategory] = useState('');
   const [editing, setEditing] = useState<{ name: string; body: string; category: string; isNew: boolean } | null>(null);
@@ -44,7 +44,7 @@ export default function Skills() {
 
   const toggle = async (s: MuxSkill) => {
     try {
-      await api.setSkillEnabled(s.name, !s.enabled);
+      await api.skills.setSkillEnabled(s.name, { enabled: !s.enabled });
       await skills.reload();
     } catch (e) {
       setError(e);
@@ -53,7 +53,7 @@ export default function Skills() {
 
   const open = async (s: MuxSkill) => {
     try {
-      const d = await api.skill(s.name);
+      const d = await api.skills.getSkill(s.name);
       setEditing({ name: d.name, body: d.body ?? '', category: d.categoryOverridden ? d.category : '', isNew: false });
     } catch (e) {
       setError(e);
@@ -65,9 +65,9 @@ export default function Skills() {
     setBusy(true);
     setError(null);
     try {
-      if (editing.isNew) await api.createSkill(editing.name.trim(), editing.body);
-      else await api.saveSkillBody(editing.name, editing.body);
-      if (!editing.isNew) await api.setSkillCategory(editing.name, editing.category.trim() || null);
+      if (editing.isNew) await api.skills.createSkill({ name: editing.name.trim(), body: editing.body });
+      else await api.skills.replaceSkill(editing.name, { name: editing.name, body: editing.body });
+      if (!editing.isNew) await api.skills.setSkillCategory(editing.name, { category: editing.category.trim() || null });
       setEditing(null);
       void skills.reload();
     } catch (e) {
@@ -107,7 +107,7 @@ export default function Skills() {
     setBusy(true);
     setScaffoldError(null);
     try {
-      await api.createSkill(id, buildSkillMarkdown({ ...scaffold, id }));
+      await api.skills.createSkill({ name: id, body: buildSkillMarkdown({ ...scaffold, id }) });
       setScaffold(null);
       void skills.reload();
     } catch (e) {
@@ -135,7 +135,7 @@ export default function Skills() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.deleteSkill(name);
+            await api.skills.deleteSkill(name);
             setEditing(null);
             await skills.reload();
           } catch (e) {
@@ -147,19 +147,19 @@ export default function Skills() {
 
   const openPack = async (id: string) => {
     try {
-      setPack(await api.skillPack(id));
+      setPack(await api.skills.getSkillPack(id));
     } catch (e) {
       setError(e);
     }
   };
 
-  const packAction = async (install: boolean, skill?: string) => {
+  const runPackAction = async (install: boolean, skill?: string) => {
     if (!pack) return;
     setBusy(true);
     try {
-      if (install) await api.installPack(pack.id, skill);
-      else await api.removePack(pack.id, skill);
-      setPack(await api.skillPack(pack.id));
+      if (install) await api.skills.installSkillPack(pack.id, { skill, force: false });
+      else await api.skills.uninstallSkillPack(pack.id, { skill, force: false });
+      setPack(await api.skills.getSkillPack(pack.id));
       void packs.reload();
       void skills.reload();
     } catch (e) {
@@ -167,6 +167,15 @@ export default function Skills() {
     } finally {
       setBusy(false);
     }
+  };
+
+  /** Installing runs at once; removing deletes the pack's skills from the machine, so it asks first (audit MOB-9). */
+  const packAction = (install: boolean, skill?: string) => {
+    if (install || !pack) return void runPackAction(install, skill);
+    Alert.alert(t('mobile.form.deleteTitle', { name: skill ?? pack.title ?? pack.id }), t('mobile.skills.removePackBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('common.delete'), style: 'destructive', onPress: () => void runPackAction(false, skill) },
+    ]);
   };
 
   return (

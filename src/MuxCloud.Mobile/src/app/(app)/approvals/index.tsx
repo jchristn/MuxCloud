@@ -6,7 +6,7 @@ import { formatRelativeTime, mapWithConcurrency } from '@dashboard/lib';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { Badge, Card, Empty, Loading, Notice, Screen, Section, T } from '@/components/ui';
 import { hasConfirmQuestion } from '@/lib/questions';
-import { muxApi } from '@/relay/muxApi';
+import { listAll, MachineApi } from '@/relay/machineApi';
 import { useAccount } from '@/state/AccountContext';
 import { useAuth } from '@/state/AuthContext';
 import { useAsync } from '@/state/useAsync';
@@ -32,7 +32,7 @@ export default function Approvals() {
   const load = useCallback(async (): Promise<Waiting[]> => {
     const lists = await mapWithConcurrency(pendingMachines, 4, async (m) => {
       try {
-        const runs = await muxApi(auth.client, m.id).runs();
+        const runs = await listAll((q) => new MachineApi(auth.client, m.id).runs.listRuns(q));
         return runs.filter((r) => !r.isTerminal && /approval/i.test(r.status)).map((run) => ({ machineId: m.id, machineName: m.name, run }));
       } catch {
         return [] as Waiting[];

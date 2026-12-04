@@ -185,6 +185,8 @@ const base: BaseCatalog = {
     removeAll: 'Quitar todo',
   },
   catalog: {
+    none: 'No hay prompts para personalizar',
+    noneBody: 'El mux de esta máquina no muestra prompts integrados.',
     overridden: 'Personalizado',
     reset: 'Restablecer',
     effective: 'Texto del prompt',
@@ -210,6 +212,8 @@ const base: BaseCatalog = {
     disabled: 'El registro de uso está desactivado en esta máquina. Actívalo en sus ajustes.',
   },
   pricing: {
+    none: 'Aún no hay precios de modelos',
+    noneBody: 'Añade los precios de un modelo para ver los costes en el uso.',
     model: 'Modelo',
     input: 'Entrada',
     cached: 'Entrada en caché',

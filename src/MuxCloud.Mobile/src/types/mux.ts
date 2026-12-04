@@ -31,8 +31,8 @@ export interface MuxPage<T> {
 
 /** A configuration record mux changes one at a time: a stable id (`ep_`, `mcp_`, `prm_`, ...) and a revision. */
 export interface MuxRecord {
-  id?: string;
-  revision?: string;
+  id?: string | null;
+  revision?: string | null;
 }
 
 export interface MuxSessionTag {
@@ -182,9 +182,10 @@ export type MuxQuestionKind = 'choice' | 'confirm';
 export interface MuxPendingQuestion {
   questionId: string;
   question: string;
-  kind?: MuxQuestionKind;
-  options?: { label: string; description?: string }[];
-  multiSelect?: boolean;
+  /** `choice` or `confirm`; any other value from a newer mux reads as `choice`. */
+  kind?: MuxQuestionKind | (string & {}) | null;
+  options?: { label: string; description?: string | null }[] | null;
+  multiSelect?: boolean | null;
 }
 
 export interface MuxRunCancelReply {
@@ -301,7 +302,7 @@ export interface MuxSkillPack {
   license?: string;
   skillCount?: number;
   installedCount?: number;
-  skills?: { id: string; description?: string; category?: string; installed?: boolean; fileCount?: number }[];
+  skills?: { id: string; description?: string; category?: string; installed?: boolean; fileCount?: number }[] | null;
 }
 
 export interface MuxPromptCatalogEntry {
@@ -471,10 +472,10 @@ export interface MuxWorktree {
   name: string;
   path: string;
   branch: string;
-  head?: string;
-  baseCommit?: string;
-  kind?: string;
-  createdUtc?: string;
+  head?: string | null;
+  baseCommit?: string | null;
+  kind?: string | null;
+  createdUtc?: string | null;
   exists: boolean;
   dirty: boolean;
   commitsAhead: number;
@@ -605,7 +606,7 @@ export interface MuxTrust {
 export interface MuxSearchProvider extends MuxRecord {
   name: string;
   providerType: string;
-  endpoint?: string | null;
+  endpoint?: string;
   /** Write-only: blank keeps the stored key. */
   apiKey?: string | null;
   apiKeySet?: boolean;

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime } from '@dashboard/lib';
-import type { MuxApi } from '@/relay/muxApi';
+import { listAll, type MachineApi } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { facetsOf, filterSessions, folderName } from '@/lib/sessions';
 import { sessionStatuses, type SessionStatus } from '@/lib/chatStats';
@@ -22,7 +22,7 @@ export function ConversationList({
   onNew,
   header,
 }: {
-  api: MuxApi;
+  api: MachineApi;
   online: boolean;
   selectedId?: string | null;
   onSelect: (sessionId: string) => void;
@@ -31,7 +31,7 @@ export function ConversationList({
 }) {
   const { t, i18n } = useTranslation();
   const p = useTheme();
-  const sessions = useAsync(() => (online ? api.sessions() : Promise.resolve([] as MuxSessionSummary[])), [api, online]);
+  const sessions = useAsync(() => (online ? listAll((q) => api.sessions.listSessions(q)) : Promise.resolve([] as MuxSessionSummary[])), [api, online]);
   const [search, setSearch] = useState('');
   const [facet, setFacet] = useState('');
   const [managing, setManaging] = useState<MuxSessionSummary | null>(null);
@@ -41,7 +41,7 @@ export function ConversationList({
   const visible = useMemo(() => filterSessions(all, search, facet), [all, search, facet]);
   const facets = useMemo(() => facetsOf(all), [all]);
   // Status dots: live runs (GET /runs) and conversations changed since this device last opened them.
-  const runs = useAsync(() => (online ? api.runs() : Promise.resolve([])), [api, online, sessions.data]);
+  const runs = useAsync(() => (online ? listAll((q) => api.runs.listRuns(q)) : Promise.resolve([])), [api, online, sessions.data]);
   const [seen, setSeen] = useState<{ map: Record<string, number>; baseline: number } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -63,7 +63,7 @@ export function ConversationList({
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
-          for (const id of picked) await api.deleteSession(id).catch(() => undefined);
+          await api.sessions.deleteSessions({ ids: picked }).catch(() => undefined);
           setPicked([]);
           setSelecting(false);
           void sessions.reload();
@@ -80,7 +80,7 @@ export function ConversationList({
       {header}
       <View style={{ padding: spacing.lg, gap: spacing.md }}>
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Button title={t('conversations.newConversation')} onPress={onNew} disabled={!online} style={{ flex: 1 }} />
+          <Button testID="new-conversation" title={t('conversations.newConversation')} onPress={onNew} disabled={!online} style={{ flex: 1 }} />
           {online ? (
           <Button
             title={selecting ? t('common.cancel') : t('mobile.session.select')}

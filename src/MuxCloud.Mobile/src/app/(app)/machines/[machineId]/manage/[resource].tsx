@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { ApiError, relayError } from '@dashboard/api';
 import { CollectionEditor, type Item, type RowAction } from '@/components/CollectionEditor';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, Empty, ErrorBox, KeyValues, ListRow, Loading, Notice, Screen, T } from '@/components/ui';
 import { collectionFor, SCREENS } from '@/lib/resources';
+import { recordOps } from '@/relay/records';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxMcpValidation, MuxModelLoad } from '@/types/mux';
@@ -21,12 +23,9 @@ export default function ResourceScreen() {
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
   const config = collectionFor(resource);
+  const records = useMemo(() => (config ? recordOps(api, config.segment) : null), [api, config]);
 
-  const load = useCallback(async (): Promise<Item[]> => {
-    if (!config) return [];
-    if (config.segment === 'endpoints') return (await api.endpoints()) as unknown as Item[];
-    return api.records(config.path);
-  }, [api, config]);
+  const load = useCallback(async (): Promise<Item[]> => (records ? ((await records.list()) as Item[]) : []), [records]);
   const data = useAsync(load, [load]);
   const p = useTheme();
   const [validation, setValidation] = useState<{ name: string; result: MuxModelLoad | null; error?: string } | null>(null);
@@ -42,8 +41,8 @@ export default function ResourceScreen() {
       const names = items.map((i) => String(i.name ?? '')).filter(Boolean);
       void Promise.resolve().then(() => setMcp(Object.fromEntries(names.map((n) => [n, { state: 'checking' } as McpState]))));
       for (const name of names) {
-        void api
-          .validateMcp(name)
+        void api.mcpServers
+          .validateSavedMcpServer(name, {})
           .then((result) => setMcp((m) => ({ ...m, [name]: { state: 'done', result } })))
           .catch((e: unknown) =>
             setMcp((m) => ({
@@ -74,12 +73,13 @@ export default function ResourceScreen() {
   const idOf = (item: Item) => String(item.id || item.name || '');
   const isEndpoints = config.segment === 'endpoints';
   const save = async (draft: Item, original: Item | null) => {
-    if (isEndpoints) await (original ? api.patchEndpoint(idOf(original), draft) : api.createEndpoint(draft));
-    else await (original ? api.replaceRecord(config.path, idOf(original), draft) : api.createRecord(config.path, draft));
+    if (!records) return;
+    await (original ? records.replace(idOf(original), draft) : records.create(draft));
     await data.reload();
   };
   const remove = async (item: Item) => {
-    await (isEndpoints ? api.deleteEndpoint(idOf(item)) : api.deleteRecord(config.path, idOf(item)));
+    if (!records) return;
+    await records.remove(idOf(item));
     await data.reload();
   };
 
@@ -91,7 +91,7 @@ export default function ResourceScreen() {
       onPress: async (item) => {
         const name = String(item.name);
         setMcp((m) => ({ ...m, [name]: { state: 'checking' } }));
-        const result = await api.validateMcp(idOf(item));
+        const result = await api.mcpServers.validateSavedMcpServer(idOf(item), {});
         setMcp((m) => ({ ...m, [name]: { state: 'done', result } }));
         setMcpDetails(result);
       },
@@ -101,7 +101,7 @@ export default function ResourceScreen() {
     actions.push({
       label: t('mobile.manage.setDefault'),
       onPress: async (item) => {
-        await api.setDefaultEndpoint(idOf(item));
+        await api.endpoints.setDefaultEndpoint(idOf(item));
         await data.reload();
       },
     });
@@ -112,9 +112,12 @@ export default function ResourceScreen() {
         const name = String(item.name);
         setValidation({ name, result: null });
         try {
-          setValidation({ name, result: await api.loadModel(idOf(item)) });
+          setValidation({ name, result: await api.endpoints.loadEndpointModel(idOf(item)) });
         } catch (e) {
-          setValidation({ name, result: null, error: e instanceof Error ? e.message : String(e) });
+          // 502 UpstreamError: the endpoint's backend did not answer, which reads as not reachable.
+          const failure = relayError(e);
+          if (failure instanceof ApiError && failure.status === 502) setValidation({ name, result: { ok: false, reachable: false, error: failure.message } });
+          else setValidation({ name, result: null, error: e instanceof Error ? e.message : String(e) });
         }
       },
     });
@@ -125,7 +128,7 @@ export default function ResourceScreen() {
         const names = new Set((data.data ?? []).map((e) => String(e.name)));
         let name = String(item.name) + '-copy';
         for (let i = 2; names.has(name); i++) name = String(item.name) + '-copy-' + i;
-        await api.duplicateEndpoint(idOf(item), name);
+        await api.endpoints.duplicateEndpoint(idOf(item), { name });
         await data.reload();
         Alert.alert(t('mobile.endpoint.duplicated', { name }), item.apiKeySet ? t('mobile.endpoint.duplicatedKey') : '');
       },
@@ -136,7 +139,15 @@ export default function ResourceScreen() {
       onPress: async (item) => {
         const name = String(item.name);
         setImporting({ name, models: [], configured: [], picked: [] });
-        const r = await api.endpointModels(idOf(item));
+        let r: { success: boolean; models?: string[]; errorMessage?: string | null };
+        try {
+          r = await api.endpoints.listEndpointModels(idOf(item));
+        } catch (e) {
+          // 502 UpstreamError: the backend refused or failed the model list.
+          const failure = relayError(e);
+          if (!(failure instanceof ApiError && failure.status === 502)) throw e;
+          r = { success: false, errorMessage: failure.message };
+        }
         if (!r.success) {
           setImporting({ name, models: [], configured: [], picked: [], error: r.errorMessage || t('mobile.manage.importFailed') });
           return;
@@ -151,7 +162,7 @@ export default function ResourceScreen() {
     actions.push({
       label: t('mobile.manage.activate'),
       onPress: async (item) => {
-        await api.activatePrompt(idOf(item));
+        await api.prompts.activatePromptProfile(idOf(item));
         await data.reload();
       },
     });
@@ -233,7 +244,7 @@ export default function ResourceScreen() {
                 disabled={importing.picked.length === 0}
                 onPress={async () => {
                   try {
-                    await api.importModels(importing.name, importing.picked);
+                    await api.endpoints.importEndpointModels({ source: importing.name, models: importing.picked });
                     await data.reload();
                     setImporting(null);
                   } catch (e) {

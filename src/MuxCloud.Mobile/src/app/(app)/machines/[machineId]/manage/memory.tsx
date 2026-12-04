@@ -6,6 +6,7 @@ import { formatRelativeTime } from '@dashboard/lib';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, Empty, ErrorBox, Field, ListRow, Loading, Notice, Screen, Section, Segmented, T } from '@/components/ui';
 import { memoryNameFromText } from '@/lib/chatCommands';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxMemory } from '@/types/mux';
@@ -21,7 +22,14 @@ export default function MemoryScreen() {
   const api = useMachineApi(machineId);
   const [folderInput, setFolderInput] = useState(initialFolder ?? '');
   const [folder, setFolder] = useState(initialFolder ?? '');
-  const list = useAsync(() => api.memory(folder || null), [api, folder]);
+  const list = useAsync(async () => {
+    const workingDirectory = folder || undefined;
+    const [settings, memories] = await Promise.all([
+      api.memory.getMemorySettings({ workingDirectory }),
+      listAll((q) => api.memory.listMemories({ ...q, workingDirectory })),
+    ]);
+    return { ...settings, memories };
+  }, [api, folder]);
   const [open, setOpen] = useState<MuxMemory | null>(null);
   const [adding, setAdding] = useState<{ text: string; scope: 'project' | 'global' } | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -38,7 +46,7 @@ export default function MemoryScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await api.deleteMemory(m.name, m.scope, folder || null);
+            await api.memory.deleteMemory(m.name, { scope: m.scope, workingDirectory: folder || undefined });
             setOpen(null);
             void list.reload();
           } catch (e) {
@@ -56,7 +64,7 @@ export default function MemoryScreen() {
         text: t('common.delete'),
         style: 'destructive',
         onPress: async () => {
-          for (const m of doomed) await api.deleteMemory(m.name, m.scope, folder || null).catch(() => undefined);
+          for (const m of doomed) await api.memory.deleteMemory(m.name, { scope: m.scope, workingDirectory: folder || undefined }).catch(() => undefined);
           void list.reload();
         },
       },
@@ -74,7 +82,7 @@ export default function MemoryScreen() {
     setBusy(true);
     setError(null);
     try {
-      await api.saveMemory({ name: name, description: text, content: text, scope: adding.scope, workingDirectory: folder || null });
+      await api.memory.createMemory({ name: name, description: text, content: text, scope: adding.scope, workingDirectory: folder || null });
       setAdding(null);
       void list.reload();
     } catch (e) {

@@ -43,7 +43,7 @@ export default function Server() {
       {isInsecureServer(normalizeServerUrl(url)) ? <Notice tone="warning" text={t('mobile.auth.insecure')} /> : null}
       {problem ? <Notice tone="danger" text={problem} /> : null}
       {error ? <ErrorBox error={error} /> : null}
-      <Button title={t('mobile.server.connect')} busy={busy} onPress={() => void save(url)} />
+      <Button testID="server-connect" title={t('mobile.server.connect')} busy={busy} onPress={() => void save(url)} />
       <Button title={t('mobile.server.useDefault')} kind="secondary" onPress={() => void save(DEFAULT_SERVER_URL)} />
       <Button title={t('common.cancel')} kind="ghost" onPress={() => router.back()} />
     </AuthFrame>

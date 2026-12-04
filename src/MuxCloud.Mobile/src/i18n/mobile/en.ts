@@ -189,6 +189,8 @@ const enBase = {
     removeAll: 'Remove all',
   },
   catalog: {
+    none: 'No prompts to customize',
+    noneBody: 'This machine\'s mux lists no built-in prompts.',
     overridden: 'Overridden',
     reset: 'Reset to default',
     effective: 'Prompt text',
@@ -214,6 +216,8 @@ const enBase = {
     disabled: 'Usage tracking is off on this machine. Turn it on in its settings.',
   },
   pricing: {
+    none: 'No model prices yet',
+    noneBody: 'Add a model\'s prices to see costs in usage.',
     model: 'Model',
     input: 'Input',
     cached: 'Cached input',

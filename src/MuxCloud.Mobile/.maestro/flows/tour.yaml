@@ -1,6 +1,5 @@
 # Sub-flow: from the machines list, open the first online machine, the new-conversation screen, the conversations
-# tab, and the account screen. Text matches the English catalog; the pseudo-locale flows drive the same screens by
-# testID and tab position instead.
+# tab, and the account screen, by testID (the machine row is found by its accessibility label, "<name>, Online").
 appId: ai.usemux.app
 ---
 - assertVisible: "Machines"
@@ -8,16 +7,22 @@ appId: ai.usemux.app
     text: ".*, Online"
     index: 0
 - extendedWaitUntil:
-    visible: "New conversation"
+    visible:
+      id: "new-conversation"
     timeout: 15000
-- tapOn: "New conversation"
+- tapOn:
+    id: "new-conversation"
 - extendedWaitUntil:
-    visible: "Start conversation"
+    visible:
+      id: "start-conversation"
     timeout: 15000
 - takeScreenshot: smoke-new-conversation
 - back
-- tapOn: "Conversations"
+- tapOn:
+    id: "tab-conversations"
 - takeScreenshot: smoke-conversations
-- tapOn: "Account"
-- assertVisible: "App settings"
+- tapOn:
+    id: "tab-account"
+- assertVisible:
+    id: "app-settings"
 - takeScreenshot: smoke-account

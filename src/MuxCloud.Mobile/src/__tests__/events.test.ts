@@ -84,6 +84,7 @@ describe('machine socket', () => {
     const ws = FakeSocket.created[0];
     expect(ws.url).toBe('wss://app.usemux.ai/m/mch_1/v3.0/ws?ticket=wst_a');
     ws.open();
+    await flush();
     expect(JSON.parse(ws.sent[0])).toEqual({ action: 'subscribe', sessionId: 'ses_9' });
     ws.message({ eventType: 'approval_requested', runId: 'run_1', sessionId: 'ses_9', toolCallId: 'tc_1', toolName: 'write_file', arguments: '{"path":"a"}', toolAutoApproveSeconds: 10 });
     expect(approval).toMatchObject({ runId: 'run_1', toolCallId: 'tc_1', toolName: 'write_file', autoApproveSeconds: 10 });

@@ -3,7 +3,7 @@ import { Alert, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
-import type { MuxApi } from '@/relay/muxApi';
+import type { MachineApi } from '@/relay/machineApi';
 import type { MuxSessionSummary, MuxSessionTag } from '@/types/mux';
 import { spacing } from '@/theme/palette';
 import { Sheet } from './Sheet';
@@ -14,7 +14,7 @@ import { Button, ErrorBox, Field, Segmented, T } from './ui';
  * remove labels and tags (POST /sessions/{id}/metadata), export as Markdown or HTML (shared through the system share
  * sheet), and delete.
  */
-export function SessionActions({ api, session, onClose, onChanged }: { api: MuxApi; session: MuxSessionSummary | null; onClose: () => void; onChanged: () => void }) {
+export function SessionActions({ api, session, onClose, onChanged }: { api: MachineApi; session: MuxSessionSummary | null; onClose: () => void; onChanged: () => void }) {
   const { t } = useTranslation();
   // The parent renders this with key={session.id}, so fields start from the session being managed.
   const [title, setTitle] = useState(session?.title ?? '');
@@ -41,9 +41,8 @@ export function SessionActions({ api, session, onClose, onChanged }: { api: MuxA
 
   const rename = () =>
     run('rename', async () => {
-      const d = await api.session(session.id);
-      await api.saveSession({
-        id: d.id,
+      const d = await api.sessions.getSession(session.id);
+      await api.sessions.replaceSession(d.id, {
         title: title.trim(),
         endpointName: d.endpointName,
         model: d.model,
@@ -66,7 +65,7 @@ export function SessionActions({ api, session, onClose, onChanged }: { api: MuxA
         });
       const before = session.labels ?? [];
       const beforeTags = session.tags ?? [];
-      await api.patchMetadata(session.id, {
+      await api.sessions.updateSessionMetadata(session.id, {
         addLabels: nextLabels.filter((l) => !before.includes(l)),
         removeLabels: before.filter((l) => !nextLabels.includes(l)),
         setTags: nextTags,
@@ -76,9 +75,9 @@ export function SessionActions({ api, session, onClose, onChanged }: { api: MuxA
 
   const exportIt = () =>
     run('export', async () => {
-      const file = await api.exportSession(session.id, format);
-      const path = (FileSystem.cacheDirectory ?? '') + (file.filename || session.id + '.' + format);
-      await FileSystem.writeAsStringAsync(path, file.content);
+      const content = await api.sessions.exportSession(session.id, { format });
+      const path = (FileSystem.cacheDirectory ?? '') + session.id + '.' + format;
+      await FileSystem.writeAsStringAsync(path, content);
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(path, { mimeType: format === 'html' ? 'text/html' : 'text/markdown' });
     });
 
@@ -90,7 +89,7 @@ export function SessionActions({ api, session, onClose, onChanged }: { api: MuxA
         style: 'destructive',
         onPress: () =>
           void run('delete', async () => {
-            await api.deleteSession(session.id);
+            await api.sessions.deleteSession(session.id);
             onClose();
           }),
       },

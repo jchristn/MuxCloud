@@ -221,6 +221,7 @@ export const deParity: ParityCatalog = {
     unread: 'Ungelesen',
   },
   skills: {
+    removePackBody: 'Damit wird es vom Rechner deinstalliert.',
     scaffoldIntro: 'mux schreibt eine Start-SKILL.md mit einem Befehl, der sofort funktioniert. Bearbeite sie danach für echte Arbeit.',
     title: 'Titel',
     titleHint: 'Wird in der Skill-Liste angezeigt.',
@@ -324,6 +325,10 @@ export const deParity: ParityCatalog = {
     reset: 'Auf Standard zurücksetzen',
   },
   processes: {
+    stopTitle: '{{name}} stoppen?',
+    stopBody: 'Der Prozess erhält ein Stoppsignal. Die bisherige Ausgabe bleibt erhalten.',
+    clearTitle: 'Beendete Prozesse entfernen?',
+    clearBody: 'Damit werden die beendeten Prozesse und ihre Ausgabe vom Rechner entfernt.',
     title: 'Hintergrundprozesse',
     intro: 'Befehle, die das Modell auf diesem Rechner im Hintergrund gestartet hat, etwa Entwicklungsserver und Watcher.',
     stopAll: 'Alle stoppen',

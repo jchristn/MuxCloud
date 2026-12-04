@@ -1,5 +1,5 @@
 import { relayPath, type ApiClient } from '@dashboard/api';
-import type { SseEvent } from '@/lib/sse';
+import type { SseMessage } from '@mux/sdk/rest';
 import { streamSse, type SseHandle, type XhrLike } from '@/lib/sseTransport';
 import { questionFrom } from '@/lib/questions';
 import { approvalFromFrame, type PendingApproval } from '@/lib/transcript';
@@ -40,7 +40,7 @@ function attachmentsFrom(o: Obj): MuxAttachments {
  * Map one server-sent event to a typed chat event. Every payload is a camelCase JSON object carrying its own
  * `eventType`; anything else (not JSON, not an object, an unknown chat event without `contractVersion`) returns null.
  */
-export function toChatEvent(event: SseEvent): ChatStreamEvent | null {
+export function toChatEvent(event: SseMessage): ChatStreamEvent | null {
   let data: unknown;
   try {
     data = JSON.parse(event.data);

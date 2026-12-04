@@ -3,12 +3,14 @@ appId: ai.usemux.app
 ---
 - launchApp:
     clearState: true
-- tapOn: "Change server"
+- tapOn:
+    id: "change-server"
 - tapOn:
     id: "server-url"
 - eraseText
 - inputText: ${MUX_SERVER_URL}
-- tapOn: "Connect"
+- tapOn:
+    id: "server-connect"
 - tapOn:
     id: "email"
 - inputText: ${MUX_EMAIL}

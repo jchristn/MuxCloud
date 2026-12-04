@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, ErrorBox, Field, Loading, Notice, Screen, T } from '@/components/ui';
+import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Screen, T } from '@/components/ui';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import { pricingRows, pricingWrites, type PricingRow as Row } from '@/lib/pricing';
@@ -13,7 +14,7 @@ export default function Pricing() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
-  const table = useAsync(() => api.pricing(), [api]);
+  const table = useAsync(() => listAll((q) => api.usage.listModelPricing(q)), [api]);
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -35,8 +36,8 @@ export default function Pricing() {
     setSaved(false);
     try {
       for (const w of pricingWrites(table.data ?? [], rows)) {
-        if (w.kind === 'set') await api.setPricing(w.modelId, w.prices);
-        else await api.deletePricing(w.modelId);
+        if (w.kind === 'set') await api.usage.setModelPricing(w.modelId, w.prices);
+        else await api.usage.deleteModelPricing(w.modelId);
       }
       await table.reload();
       setSaved(true);
@@ -55,6 +56,7 @@ export default function Pricing() {
       <T variant="muted">{t('mobile.manage.pricingIntro')}</T>
       {table.loading && !table.data ? <Loading /> : null}
       {table.error ? <ErrorBox error={table.error} onRetry={() => void table.reload()} /> : null}
+      {table.data && rows.length === 0 ? <Empty title={t('mobile.pricing.none')} body={t('mobile.pricing.noneBody')} /> : null}
       {rows.map((r, i) => (
         <Card key={i}>
           <Field label={t('mobile.pricing.model')} value={r.model} onChangeText={(model) => set(i, { model })} autoCapitalize="none" />
