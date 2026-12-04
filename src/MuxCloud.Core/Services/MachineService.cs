@@ -104,6 +104,7 @@ namespace MuxCloud.Core.Services
                 existing.SecretEncrypted = _Protector.EncryptSecret(secret);
                 existing.SecretLast4 = TunnelProof.Last4(secret);
                 existing.RevokedUtc = null;
+                existing.Active = true;
                 await _Db.Machines.UpdateAsync(existing, token).ConfigureAwait(false);
                 await _Audit.WriteAsync("machine.enroll", "success", user.TenantId, user.Id, "machine", existing.Id, sourceIp, "re-enrolled; secret rotated", token).ConfigureAwait(false);
                 return new EnrollResult { Machine = existing, Secret = secret, Reenrolled = true };
@@ -232,16 +233,32 @@ namespace MuxCloud.Core.Services
         }
 
         /// <summary>
-        /// Revoke and delete every machine of a user (account deletion).
+        /// Revoke every machine of a user ahead of account deletion, closing their tunnels. The rows are deleted by the
+        /// caller's cascade; <see cref="CompleteDeletionAsync"/> then announces each deletion.
         /// </summary>
         /// <param name="user">Owner.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Task.</returns>
-        public async Task DeleteAllForUserAsync(User user, CancellationToken token = default)
+        /// <returns>The machines revoked, including ones already revoked.</returns>
+        public async Task<List<Machine>> RevokeAllForUserAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
             List<Machine> machines = await _Db.Machines.ListForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
-            foreach (Machine machine in machines) await DeleteInternalAsync(user, machine, token).ConfigureAwait(false);
+            foreach (Machine machine in machines) await RevokeInternalAsync(user, machine, false, token).ConfigureAwait(false);
+            return machines;
+        }
+
+        /// <summary>
+        /// Audit and announce the deletion of machines whose rows a cascade removed.
+        /// </summary>
+        /// <param name="user">Owner.</param>
+        /// <param name="machines">Machines deleted.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        public async Task CompleteDeletionAsync(User user, IReadOnlyList<Machine> machines, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(machines);
+            foreach (Machine machine in machines) await AnnounceDeletedAsync(user, machine, token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -277,6 +294,7 @@ namespace MuxCloud.Core.Services
             if (machine.RevokedUtc == null)
             {
                 machine.RevokedUtc = DateTime.UtcNow;
+                machine.Active = false;
                 machine.SecretEncrypted = String.Empty;
                 await _Db.Machines.UpdateAsync(machine, token).ConfigureAwait(false);
                 await _Audit.WriteAsync("machine.revoke", "success", machine.TenantId, user.Id, "machine", machine.Id, null, null, token).ConfigureAwait(false);
@@ -289,8 +307,12 @@ namespace MuxCloud.Core.Services
         private async Task DeleteInternalAsync(User user, Machine machine, CancellationToken token)
         {
             await RevokeInternalAsync(user, machine, false, token).ConfigureAwait(false);
-            await _Db.MachineConnections.DeleteForMachineAsync(machine.TenantId, machine.Id, token).ConfigureAwait(false);
-            await _Db.Machines.DeleteAsync(machine.TenantId, machine.Id, token).ConfigureAwait(false);
+            await _Db.Cascades.DeleteMachineAsync(machine.TenantId, machine.Id, token).ConfigureAwait(false);
+            await AnnounceDeletedAsync(user, machine, token).ConfigureAwait(false);
+        }
+
+        private async Task AnnounceDeletedAsync(User user, Machine machine, CancellationToken token)
+        {
             await _Audit.WriteAsync("machine.delete", "success", machine.TenantId, user.Id, "machine", machine.Id, null, null, token).ConfigureAwait(false);
             MachineRevoked?.Invoke(this, new MachineRevokedEventArgs(machine.Id, machine.UserId, true));
         }

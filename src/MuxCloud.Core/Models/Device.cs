@@ -50,6 +50,11 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether push notifications go to this device.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
         #endregion
     }
 }

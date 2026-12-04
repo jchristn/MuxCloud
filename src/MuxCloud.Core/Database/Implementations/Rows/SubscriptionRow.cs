@@ -21,17 +21,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, account_id, tenant_id, plan_id, status, provider, provider_customer_id, provider_subscription_id, current_period_end_utc, cancel_at_period_end, created_utc, last_update_utc";
+        public const string Columns = "id, account_id, tenant_id, plan_id, status, provider, provider_customer_id, provider_subscription_id, current_period_end_utc, cancel_at_period_end, created_utc, last_update_utc, active";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO subscriptions (id, account_id, tenant_id, plan_id, status, provider, provider_customer_id, provider_subscription_id, current_period_end_utc, cancel_at_period_end, created_utc, last_update_utc) VALUES (@id, @account_id, @tenant_id, @plan_id, @status, @provider, @provider_customer_id, @provider_subscription_id, @current_period_end_utc, @cancel_at_period_end, @created_utc, @last_update_utc)";
+        public const string Insert = "INSERT INTO subscriptions (id, account_id, tenant_id, plan_id, status, provider, provider_customer_id, provider_subscription_id, current_period_end_utc, cancel_at_period_end, created_utc, last_update_utc, active) VALUES (@id, @account_id, @tenant_id, @plan_id, @status, @provider, @provider_customer_id, @provider_subscription_id, @current_period_end_utc, @cancel_at_period_end, @created_utc, @last_update_utc, @active)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE subscriptions SET account_id = @account_id, tenant_id = @tenant_id, plan_id = @plan_id, status = @status, provider = @provider, provider_customer_id = @provider_customer_id, provider_subscription_id = @provider_subscription_id, current_period_end_utc = @current_period_end_utc, cancel_at_period_end = @cancel_at_period_end, created_utc = @created_utc, last_update_utc = @last_update_utc WHERE id = @id";
+        public const string Update = "UPDATE subscriptions SET account_id = @account_id, tenant_id = @tenant_id, plan_id = @plan_id, status = @status, provider = @provider, provider_customer_id = @provider_customer_id, provider_subscription_id = @provider_subscription_id, current_period_end_utc = @current_period_end_utc, cancel_at_period_end = @cancel_at_period_end, created_utc = @created_utc, last_update_utc = @last_update_utc, active = @active WHERE id = @id";
 
         #endregion
 
@@ -58,7 +58,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 CurrentPeriodEndUtc = Converters.NullableUtc(reader, "current_period_end_utc"),
                 CancelAtPeriodEnd = Converters.Bool(reader, "cancel_at_period_end"),
                 CreatedUtc = Converters.Utc(reader, "created_utc"),
-                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc"),
+                Active = Converters.Bool(reader, "active")
             };
         }
 
@@ -82,7 +83,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("current_period_end_utc", item.CurrentPeriodEndUtc)
                 .Add("cancel_at_period_end", item.CancelAtPeriodEnd)
                 .Add("created_utc", item.CreatedUtc)
-                .Add("last_update_utc", item.LastUpdateUtc);
+                .Add("last_update_utc", item.LastUpdateUtc)
+                .Add("active", item.Active);
         }
 
         #endregion

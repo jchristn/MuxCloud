@@ -248,7 +248,71 @@ namespace MuxCloud.Core.Database.Postgresql.Queries
                     "CREATE UNIQUE INDEX IF NOT EXISTS ux_devices_token ON devices (tenant_id, user_id, expo_push_token)",
                     "CREATE INDEX IF NOT EXISTS ix_devices_user ON devices (tenant_id, user_id)",
                     "CREATE INDEX IF NOT EXISTS ix_devices_token ON devices (expo_push_token)"
-                })
+                }),
+                new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3())
+            };
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        // Migration 3, schema hygiene: created, last-update, active, and protected columns where they were missing (except on
+        // the append-only logs, decision D14), backfilled from existing data; session and audit columns; and a tenant index on
+        // request history.
+        private static List<string> Migration3()
+        {
+            return new List<string>
+            {
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS account_id VARCHAR(64) NOT NULL DEFAULT ''",
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS principal_type VARCHAR(32) NOT NULL DEFAULT 'User'",
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS auth_scheme VARCHAR(32) NOT NULL DEFAULT 'Cookie'",
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS access_expires_utc TIMESTAMPTZ NULL",
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS is_protected BOOLEAN NOT NULL DEFAULT FALSE",
+                "ALTER TABLE auth_sessions ADD COLUMN IF NOT EXISTS last_update_utc TIMESTAMPTZ NULL",
+                "ALTER TABLE one_time_tokens ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE one_time_tokens ADD COLUMN IF NOT EXISTS last_update_utc TIMESTAMPTZ NULL",
+                "ALTER TABLE machines ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE machines ADD COLUMN IF NOT EXISTS is_protected BOOLEAN NOT NULL DEFAULT FALSE",
+                "ALTER TABLE plan_features ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE plan_features ADD COLUMN IF NOT EXISTS created_utc TIMESTAMPTZ NULL",
+                "ALTER TABLE plan_features ADD COLUMN IF NOT EXISTS last_update_utc TIMESTAMPTZ NULL",
+                "ALTER TABLE subscriptions ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE entitlement_overrides ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE entitlement_overrides ADD COLUMN IF NOT EXISTS last_update_utc TIMESTAMPTZ NULL",
+                "ALTER TABLE devices ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS correlation_id VARCHAR(64) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS trace_id VARCHAR(64) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS auth_scheme VARCHAR(32) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS principal_type VARCHAR(32) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS session_id VARCHAR(64) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS method VARCHAR(16) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS path VARCHAR(512) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS request_type VARCHAR(200) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS authn_result VARCHAR(32) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS authz_result VARCHAR(32) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS required_permission VARCHAR(100) NOT NULL DEFAULT ''",
+                "ALTER TABLE audit_records ADD COLUMN IF NOT EXISTS status_code INTEGER NOT NULL DEFAULT 0",
+                "UPDATE auth_sessions SET account_id = COALESCE((SELECT u.account_id FROM users u WHERE u.id = auth_sessions.user_id), '') WHERE account_id = ''",
+                "UPDATE auth_sessions SET principal_type = 'Administrator' WHERE user_id IN (SELECT u.id FROM users u WHERE u.is_admin = TRUE)",
+                "UPDATE auth_sessions SET auth_scheme = 'Bearer' WHERE client = 'mobile'",
+                "UPDATE auth_sessions SET access_expires_utc = last_used_utc WHERE access_expires_utc IS NULL",
+                "UPDATE auth_sessions SET active = FALSE WHERE revoked_utc IS NOT NULL",
+                "UPDATE auth_sessions SET last_update_utc = COALESCE(revoked_utc, last_used_utc) WHERE last_update_utc IS NULL",
+                "UPDATE one_time_tokens SET active = FALSE WHERE used_utc IS NOT NULL",
+                "UPDATE one_time_tokens SET last_update_utc = COALESCE(used_utc, created_utc) WHERE last_update_utc IS NULL",
+                "UPDATE machines SET active = FALSE WHERE revoked_utc IS NOT NULL",
+                "UPDATE plan_features SET created_utc = COALESCE((SELECT p.created_utc FROM plans p WHERE p.id = plan_features.plan_id), now()) WHERE created_utc IS NULL",
+                "UPDATE plan_features SET last_update_utc = created_utc WHERE last_update_utc IS NULL",
+                "UPDATE entitlement_overrides SET last_update_utc = created_utc WHERE last_update_utc IS NULL",
+                "ALTER TABLE auth_sessions ALTER COLUMN access_expires_utc SET NOT NULL",
+                "ALTER TABLE auth_sessions ALTER COLUMN last_update_utc SET NOT NULL",
+                "ALTER TABLE one_time_tokens ALTER COLUMN last_update_utc SET NOT NULL",
+                "ALTER TABLE plan_features ALTER COLUMN created_utc SET NOT NULL",
+                "ALTER TABLE plan_features ALTER COLUMN last_update_utc SET NOT NULL",
+                "ALTER TABLE entitlement_overrides ALTER COLUMN last_update_utc SET NOT NULL",
+                "CREATE INDEX IF NOT EXISTS ix_request_history_tenant ON request_history (tenant_id, created_utc)"
             };
         }
 

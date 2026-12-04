@@ -30,16 +30,19 @@ namespace Test.Shared.Suites
                 Cases.Async(suite, "MigrationsIdempotent", "Migrations apply once and a second initialize applies nothing", async (CancellationToken token) =>
                 {
                     DatabaseSettings settings = await TestDatabase.CreateAsync(token).ConfigureAwait(false);
+                    List<int> expected;
                     using (DatabaseDriverBase first = await DatabaseDriverFactory.CreateAndInitializeAsync(settings, token).ConfigureAwait(false))
                     {
-                        TestAssert.Equal("1,2", String.Join(",", first.AppliedMigrations), "first run applies every version");
+                        expected = first.Executor.Dialect.Migrations().Select(m => m.Version).ToList();
+                        TestAssert.True(expected.Count > 0, "the engine defines migrations");
+                        TestAssert.Equal(String.Join(",", expected), String.Join(",", first.AppliedMigrations), "first run applies every version");
                     }
 
                     using (DatabaseDriverBase second = await DatabaseDriverFactory.CreateAndInitializeAsync(settings, token).ConfigureAwait(false))
                     {
                         TestAssert.Equal(0, second.AppliedMigrations.Count, "second run applies nothing");
                         long rows = await second.Executor.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", null, token).ConfigureAwait(false);
-                        TestAssert.Equal(2L, rows, "schema_migrations rows");
+                        TestAssert.Equal((long)expected.Count, rows, "schema_migrations rows");
                     }
 
                     TestDatabase.ReleasePools();

@@ -5,6 +5,7 @@ namespace MuxCloud.Core.Services
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
+    using MuxCloud.Core.Database.Implementations.Rows;
     using MuxCloud.Core.Helpers;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Security;
@@ -40,6 +41,8 @@ namespace MuxCloud.Core.Services
                 await db.Plans.CreateAsync(free, token).ConfigureAwait(false);
                 log?.Invoke("seeded plan " + free.Code);
             }
+
+            await SeedFeatureKeysAsync(db, Constants.FeatureKeyIntroductions, log, token).ConfigureAwait(false);
 
             Tenant? tenant = await db.Tenants.ReadProtectedAsync(token).ConfigureAwait(false);
             if (tenant == null)
@@ -81,6 +84,42 @@ namespace MuxCloud.Core.Services
                 await db.Users.CreateAsync(admin, token).ConfigureAwait(false);
                 log?.Invoke("seeded administrator " + admin.Email + (generated ? " with generated password " + password + " (shown once; change it)" : String.Empty));
             }
+        }
+
+        /// <summary>
+        /// Add introduced feature keys to existing plans. A key is added to a plan that lacks it when the plan was last
+        /// updated before the key's migration was applied; a plan edited afterwards keeps what the administrator chose.
+        /// Idempotent and safe to run on every start.
+        /// </summary>
+        /// <param name="db">Database.</param>
+        /// <param name="introductions">Introduced keys.</param>
+        /// <param name="log">Receives one line per plan updated, or null.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Feature rows added.</returns>
+        /// <exception cref="ArgumentNullException">db or introductions is null.</exception>
+        public static async Task<int> SeedFeatureKeysAsync(DatabaseDriverBase db, IReadOnlyList<FeatureKeyIntroduction> introductions, Action<string>? log, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(db);
+            ArgumentNullException.ThrowIfNull(introductions);
+            if (introductions.Count == 0) return 0;
+            int added = 0;
+            List<Plan> plans = await db.Plans.EnumerateAsync(true, token).ConfigureAwait(false);
+            foreach (FeatureKeyIntroduction introduction in introductions)
+            {
+                List<DateTime> applied = await db.Executor.QueryAsync("SELECT applied_utc FROM schema_migrations WHERE version = @v", new SqlParameters().Add("v", introduction.MigrationVersion), reader => Converters.Utc(reader, "applied_utc"), token).ConfigureAwait(false);
+                if (applied.Count == 0) continue;
+                foreach (Plan plan in plans)
+                {
+                    if (plan.LastUpdateUtc >= applied[0] || plan.Features.Exists(f => f.FeatureKey == introduction.Key)) continue;
+                    PlanFeature feature = new PlanFeature { PlanId = plan.Id, FeatureKey = introduction.Key, LimitValue = introduction.LimitValue };
+                    await db.Executor.ExecuteAsync(PlanFeatureRow.Insert, PlanFeatureRow.Parameters(feature), token).ConfigureAwait(false);
+                    plan.Features.Add(feature);
+                    added++;
+                    log?.Invoke("added feature " + introduction.Key + " to plan " + plan.Code);
+                }
+            }
+
+            return added;
         }
 
         #endregion

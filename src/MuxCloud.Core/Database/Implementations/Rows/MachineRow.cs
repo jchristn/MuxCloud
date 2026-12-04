@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, tenant_id, user_id, name, hostname, os, fingerprint, mux_version, protocol_version, secret_encrypted, secret_last4, last_seen_utc, last_connected_utc, last_disconnected_utc, active_runs, awaiting_approval, remote_tool_approval, revoked_utc, created_utc, last_update_utc";
+        public const string Columns = "id, tenant_id, user_id, name, hostname, os, fingerprint, mux_version, protocol_version, secret_encrypted, secret_last4, last_seen_utc, last_connected_utc, last_disconnected_utc, active_runs, awaiting_approval, remote_tool_approval, revoked_utc, created_utc, last_update_utc, active, is_protected";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO machines (id, tenant_id, user_id, name, hostname, os, fingerprint, mux_version, protocol_version, secret_encrypted, secret_last4, last_seen_utc, last_connected_utc, last_disconnected_utc, active_runs, awaiting_approval, remote_tool_approval, revoked_utc, created_utc, last_update_utc) VALUES (@id, @tenant_id, @user_id, @name, @hostname, @os, @fingerprint, @mux_version, @protocol_version, @secret_encrypted, @secret_last4, @last_seen_utc, @last_connected_utc, @last_disconnected_utc, @active_runs, @awaiting_approval, @remote_tool_approval, @revoked_utc, @created_utc, @last_update_utc)";
+        public const string Insert = "INSERT INTO machines (id, tenant_id, user_id, name, hostname, os, fingerprint, mux_version, protocol_version, secret_encrypted, secret_last4, last_seen_utc, last_connected_utc, last_disconnected_utc, active_runs, awaiting_approval, remote_tool_approval, revoked_utc, created_utc, last_update_utc, active, is_protected) VALUES (@id, @tenant_id, @user_id, @name, @hostname, @os, @fingerprint, @mux_version, @protocol_version, @secret_encrypted, @secret_last4, @last_seen_utc, @last_connected_utc, @last_disconnected_utc, @active_runs, @awaiting_approval, @remote_tool_approval, @revoked_utc, @created_utc, @last_update_utc, @active, @is_protected)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE machines SET tenant_id = @tenant_id, user_id = @user_id, name = @name, hostname = @hostname, os = @os, fingerprint = @fingerprint, mux_version = @mux_version, protocol_version = @protocol_version, secret_encrypted = @secret_encrypted, secret_last4 = @secret_last4, last_seen_utc = @last_seen_utc, last_connected_utc = @last_connected_utc, last_disconnected_utc = @last_disconnected_utc, active_runs = @active_runs, awaiting_approval = @awaiting_approval, remote_tool_approval = @remote_tool_approval, revoked_utc = @revoked_utc, created_utc = @created_utc, last_update_utc = @last_update_utc WHERE id = @id";
+        public const string Update = "UPDATE machines SET tenant_id = @tenant_id, user_id = @user_id, name = @name, hostname = @hostname, os = @os, fingerprint = @fingerprint, mux_version = @mux_version, protocol_version = @protocol_version, secret_encrypted = @secret_encrypted, secret_last4 = @secret_last4, last_seen_utc = @last_seen_utc, last_connected_utc = @last_connected_utc, last_disconnected_utc = @last_disconnected_utc, active_runs = @active_runs, awaiting_approval = @awaiting_approval, remote_tool_approval = @remote_tool_approval, revoked_utc = @revoked_utc, created_utc = @created_utc, last_update_utc = @last_update_utc, active = @active, is_protected = @is_protected WHERE id = @id";
 
         #endregion
 
@@ -65,7 +65,9 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 RemoteToolApproval = Converters.Bool(reader, "remote_tool_approval"),
                 RevokedUtc = Converters.NullableUtc(reader, "revoked_utc"),
                 CreatedUtc = Converters.Utc(reader, "created_utc"),
-                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc"),
+                Active = Converters.Bool(reader, "active"),
+                IsProtected = Converters.Bool(reader, "is_protected")
             };
         }
 
@@ -97,7 +99,9 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("remote_tool_approval", item.RemoteToolApproval)
                 .Add("revoked_utc", item.RevokedUtc)
                 .Add("created_utc", item.CreatedUtc)
-                .Add("last_update_utc", item.LastUpdateUtc);
+                .Add("last_update_utc", item.LastUpdateUtc)
+                .Add("active", item.Active)
+                .Add("is_protected", item.IsProtected);
         }
 
         #endregion

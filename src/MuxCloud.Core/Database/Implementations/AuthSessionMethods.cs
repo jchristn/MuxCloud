@@ -67,6 +67,7 @@ namespace MuxCloud.Core.Database.Implementations
         public async Task<AuthSession> UpdateAsync(AuthSession session, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(session);
+            session.LastUpdateUtc = DateTime.UtcNow;
             await _Db.ExecuteAsync(AuthSessionRow.Update, AuthSessionRow.Parameters(session), token).ConfigureAwait(false);
             return session;
         }
@@ -80,8 +81,8 @@ namespace MuxCloud.Core.Database.Implementations
         /// <inheritdoc />
         public Task<int> RevokeAllForUserAsync(string tenantId, string userId, string? exceptSessionId, string reason, DateTime revokedUtc, CancellationToken token = default)
         {
-            SqlParameters p = new SqlParameters().Add("tenant_id", tenantId).Add("user_id", userId).Add("reason", reason ?? String.Empty).Add("t", revokedUtc).Add("except", exceptSessionId ?? String.Empty);
-            return _Db.ExecuteAsync("UPDATE auth_sessions SET revoked_utc = @t, revocation_reason = @reason WHERE tenant_id = @tenant_id AND user_id = @user_id AND revoked_utc IS NULL AND id <> @except", p, token);
+            SqlParameters p = new SqlParameters().Add("tenant_id", tenantId).Add("user_id", userId).Add("reason", reason ?? String.Empty).Add("t", revokedUtc).Add("except", exceptSessionId ?? String.Empty).Add("inactive", false);
+            return _Db.ExecuteAsync("UPDATE auth_sessions SET revoked_utc = @t, revocation_reason = @reason, active = @inactive, last_update_utc = @t WHERE tenant_id = @tenant_id AND user_id = @user_id AND revoked_utc IS NULL AND id <> @except", p, token);
         }
 
         /// <inheritdoc />

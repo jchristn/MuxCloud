@@ -1,6 +1,7 @@
 namespace MuxCloud.Core.Services
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
@@ -89,21 +90,13 @@ namespace MuxCloud.Core.Services
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(machines);
             if (user.IsProtected) throw ApiException.Conflict("Conflict", "The protected administrator cannot be deleted.");
-            await machines.DeleteAllForUserAsync(user, token).ConfigureAwait(false);
-            await _Db.Sessions.DeleteForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
-            await _Db.OneTimeTokens.DeleteForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
-            await _Db.Devices.DeleteForUserAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
-            await _Db.Users.DeleteAsync(user.TenantId, user.Id, token).ConfigureAwait(false);
+            // Revoking first closes the machines' tunnels; the rows then go in one transaction, so a failure leaves nothing
+            // half deleted and the deletion can be repeated.
+            List<Machine> revoked = await machines.RevokeAllForUserAsync(user, token).ConfigureAwait(false);
             Account? account = await _Db.Accounts.ReadAsync(user.AccountId, token).ConfigureAwait(false);
-            if (account != null && !account.IsProtected && account.OwnerUserId == user.Id)
-            {
-                await _Db.Subscriptions.DeleteForAccountAsync(account.Id, token).ConfigureAwait(false);
-                await _Db.EntitlementOverrides.DeleteForAccountAsync(account.Id, token).ConfigureAwait(false);
-                Tenant? tenant = await _Db.Tenants.ReadAsync(user.TenantId, token).ConfigureAwait(false);
-                if (tenant != null && !tenant.IsProtected) await _Db.Tenants.DeleteAsync(tenant.Id, token).ConfigureAwait(false);
-                await _Db.Accounts.DeleteAsync(account.Id, token).ConfigureAwait(false);
-            }
-
+            string? ownedAccountId = account != null && !account.IsProtected && account.OwnerUserId == user.Id ? account.Id : null;
+            await _Db.Cascades.DeleteUserAsync(user.TenantId, user.Id, ownedAccountId, token).ConfigureAwait(false);
+            await machines.CompleteDeletionAsync(user, revoked, token).ConfigureAwait(false);
             UserDisconnected?.Invoke(this, user);
             await _Audit.WriteAsync("account.delete", "success", user.TenantId, user.Id, "user", user.Id, null, null, token).ConfigureAwait(false);
             await _Notifier.SendAccountDeletedAsync(user, token).ConfigureAwait(false);

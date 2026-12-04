@@ -142,12 +142,14 @@ namespace MuxCloud.Core.Services
             List<Subscription> subscriptions = await _Db.Subscriptions.EnumerateForAccountAsync(accountId, token).ConfigureAwait(false);
             foreach (Subscription subscription in subscriptions)
             {
+                if (!subscription.Active) continue;
                 if (subscription.Status != SubscriptionStatusEnum.Active && subscription.Status != SubscriptionStatusEnum.Trialing && subscription.Status != SubscriptionStatusEnum.PastDue) continue;
                 Plan? plan = await _Db.Plans.ReadAsync(subscription.PlanId, token).ConfigureAwait(false);
                 if (plan == null) continue;
                 if (planCode.Length == 0) planCode = plan.Code;
                 foreach (PlanFeature feature in plan.Features)
                 {
+                    if (!feature.Active) continue;
                     if (!granted.Contains(feature.FeatureKey))
                     {
                         granted.Add(feature.FeatureKey);
@@ -165,7 +167,7 @@ namespace MuxCloud.Core.Services
             List<EntitlementOverride> overrides = await _Db.EntitlementOverrides.EnumerateForAccountAsync(accountId, token).ConfigureAwait(false);
             foreach (EntitlementOverride item in overrides)
             {
-                if (item.ExpiresUtc.HasValue && item.ExpiresUtc.Value <= now) continue;
+                if (!item.Active || (item.ExpiresUtc.HasValue && item.ExpiresUtc.Value <= now)) continue;
                 granted.Add(item.FeatureKey);
                 values[item.FeatureKey] = item.LimitValue;
             }

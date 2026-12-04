@@ -150,6 +150,7 @@ namespace MuxCloud.Core.Services
                 if (reused != null && reused.RevokedUtc == null)
                 {
                     reused.RevokedUtc = now;
+                    reused.Active = false;
                     reused.RevocationReason = "refresh token reuse";
                     await _Db.Sessions.UpdateAsync(reused, token).ConfigureAwait(false);
                     await _Audit.WriteAsync("auth.refresh", "denied", reused.TenantId, reused.UserId, "session", reused.Id, sourceIp, "refresh token reuse; session revoked", token).ConfigureAwait(false);
@@ -224,6 +225,7 @@ namespace MuxCloud.Core.Services
             ArgumentNullException.ThrowIfNull(session);
             if (session.RevokedUtc != null) return;
             session.RevokedUtc = DateTime.UtcNow;
+            session.Active = false;
             session.RevocationReason = reason ?? String.Empty;
             await _Db.Sessions.UpdateAsync(session, token).ConfigureAwait(false);
         }

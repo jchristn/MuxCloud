@@ -24,6 +24,8 @@ namespace Test.Shared
                     ProtocolSuites.Proof(),
                     ProtocolSuites.Policy(),
                     DatabaseSuites.Database(),
+                    SchemaSuites.Schema(),
+                    CascadeSuites.Cascade(),
                     AccountSuites.Accounts(),
                     EmailSuites.Email(),
                     HttpSuites.Http(),
