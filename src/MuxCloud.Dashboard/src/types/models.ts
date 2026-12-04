@@ -305,10 +305,49 @@ export interface AuditQuery extends PageQuery {
   toUtc?: string;
 }
 
-/** Effective server settings (admin). Secrets are shown as "(set)" or "(not set)". Read only in 2.0.0. */
+/** Value type of a runtime setting (REST_API.md "Runtime settings"). */
+export type SettingsFieldType = 'string' | 'integer' | 'boolean' | 'enum' | 'stringList' | 'syslogServerList';
+
+/** Format a string setting must have. */
+export type SettingsTextFormat = 'any' | 'notBlank' | 'url' | 'email' | 'hostname' | 'signingKey';
+
+/** Metadata for one runtime setting. `path` is camelCase and matches the settings JSON. */
+export interface SettingsFieldInfo {
+  path: string;
+  section: string;
+  type: SettingsFieldType;
+  /** `live` applies at once; `restart` is saved and applied at the next start. */
+  applyMode: 'live' | 'restart';
+  secret: boolean;
+  minimum?: number | null;
+  maximum?: number | null;
+  default?: unknown;
+  allowedValues?: string[];
+  format?: SettingsTextFormat;
+  environmentVariable?: string | null;
+  /** Set by an environment variable: read only. */
+  environmentOverridden?: boolean;
+  /** A saved change waits for a restart. */
+  pendingRestart?: boolean;
+  description?: string;
+}
+
+/** One entry of the `errors` list in a 400 from PUT /v3.0/api/admin/settings. */
+export interface SettingsFieldError {
+  field: string;
+  code: string;
+  message: string;
+}
+
+/** GET and PUT /v3.0/api/admin/settings. Secrets in `settings` are "(set)" or "(not set)". */
 export interface AdminSettings {
+  settings?: Record<string, unknown>;
   environmentOverrides?: string[];
-  [section: string]: unknown;
+  fields?: SettingsFieldInfo[];
+  pendingRestart?: string[];
+  writable?: boolean;
+  restartAvailable?: boolean;
+  changed?: string[];
 }
 
 export interface RequestHistoryEntry {

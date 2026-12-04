@@ -61,6 +61,25 @@ namespace Test.Shared.Suites
                         }
                     }
                 }),
+                Cases.Async(suite, "AnonymousDenialAudited", "The hook's anonymous rejection is audited once, with the route template and request id", async (CancellationToken token) =>
+                {
+                    await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
+                    {
+                        using (HttpClient client = f.BearerClient(null))
+                        {
+                            HttpResponseMessage response = await client.GetAsync("/v3.0/api/machines/mch_nothing", token).ConfigureAwait(false);
+                            TestAssert.Equal(HttpStatusCode.Unauthorized, response.StatusCode, "anonymous refused");
+                            string requestId = Header(response, "X-Request-Id");
+                            PagedResult<AuditRecord> rows = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "authorization.denied" }, new ListQuery(), token).ConfigureAwait(false);
+                            TestAssert.Equal(1L, rows.TotalCount, "one denial record");
+                            AuditRecord record = rows.Items[0];
+                            TestAssert.Equal(requestId, record.RequestId, "request id recorded");
+                            TestAssert.Equal("/v3.0/api/machines/{id}", record.RequestType, "route template recorded");
+                            TestAssert.Equal("authenticated", record.RequiredPermission, "required permission");
+                            TestAssert.Equal(401, record.StatusCode, "status");
+                        }
+                    }
+                }),
                 Cases.Async(suite, "RequestIds", "Every response carries X-Request-Id; X-Correlation-Id is echoed when valid", async (CancellationToken token) =>
                 {
                     await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))

@@ -46,6 +46,16 @@ namespace MuxCloud.Core.Database
         public abstract string Page(string orderedQuery);
 
         /// <summary>
+        /// Expression for the zero-based index of the fixed-width time bucket a timestamp column falls in, counted from a
+        /// start time. Used to aggregate in SQL. Rows before the start are not expected (callers filter them out).
+        /// </summary>
+        /// <param name="column">Timestamp column.</param>
+        /// <param name="fromParameter">Name of the start-time parameter, without the @.</param>
+        /// <param name="secondsParameter">Name of the integer bucket-width (seconds) parameter, without the @.</param>
+        /// <returns>SQL expression producing an integer.</returns>
+        public abstract string TimeBucket(string column, string fromParameter, string secondsParameter);
+
+        /// <summary>
         /// Statement that creates schema_migrations when missing.
         /// </summary>
         /// <returns>DDL.</returns>

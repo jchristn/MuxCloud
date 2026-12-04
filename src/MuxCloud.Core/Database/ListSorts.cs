@@ -95,7 +95,9 @@ namespace MuxCloud.Core.Database
         public static readonly ListSort Audit = new ListSort(new Dictionary<string, string>
         {
             { "createdUtc", "created_utc" },
-            { "eventType", "event_type" }
+            { "eventType", "event_type" },
+            { "result", "result" },
+            { "sourceIp", "source_ip" }
         }, "createdUtc", SortDirectionEnum.Descending, "created_utc");
 
         /// <summary>

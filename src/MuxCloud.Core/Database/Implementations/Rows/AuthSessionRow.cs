@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, tenant_id, user_id, client, device_name, source_ip, user_agent, refresh_token_hash, previous_refresh_token_hash, refresh_expires_utc, last_used_utc, revoked_utc, revocation_reason, created_utc";
+        public const string Columns = "id, tenant_id, user_id, client, device_name, source_ip, user_agent, refresh_token_hash, previous_refresh_token_hash, refresh_expires_utc, last_used_utc, revoked_utc, revocation_reason, created_utc, account_id, principal_type, auth_scheme, access_expires_utc, active, is_protected, last_update_utc";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO auth_sessions (id, tenant_id, user_id, client, device_name, source_ip, user_agent, refresh_token_hash, previous_refresh_token_hash, refresh_expires_utc, last_used_utc, revoked_utc, revocation_reason, created_utc) VALUES (@id, @tenant_id, @user_id, @client, @device_name, @source_ip, @user_agent, @refresh_token_hash, @previous_refresh_token_hash, @refresh_expires_utc, @last_used_utc, @revoked_utc, @revocation_reason, @created_utc)";
+        public const string Insert = "INSERT INTO auth_sessions (id, tenant_id, user_id, client, device_name, source_ip, user_agent, refresh_token_hash, previous_refresh_token_hash, refresh_expires_utc, last_used_utc, revoked_utc, revocation_reason, created_utc, account_id, principal_type, auth_scheme, access_expires_utc, active, is_protected, last_update_utc) VALUES (@id, @tenant_id, @user_id, @client, @device_name, @source_ip, @user_agent, @refresh_token_hash, @previous_refresh_token_hash, @refresh_expires_utc, @last_used_utc, @revoked_utc, @revocation_reason, @created_utc, @account_id, @principal_type, @auth_scheme, @access_expires_utc, @active, @is_protected, @last_update_utc)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE auth_sessions SET tenant_id = @tenant_id, user_id = @user_id, client = @client, device_name = @device_name, source_ip = @source_ip, user_agent = @user_agent, refresh_token_hash = @refresh_token_hash, previous_refresh_token_hash = @previous_refresh_token_hash, refresh_expires_utc = @refresh_expires_utc, last_used_utc = @last_used_utc, revoked_utc = @revoked_utc, revocation_reason = @revocation_reason, created_utc = @created_utc WHERE id = @id";
+        public const string Update = "UPDATE auth_sessions SET tenant_id = @tenant_id, user_id = @user_id, client = @client, device_name = @device_name, source_ip = @source_ip, user_agent = @user_agent, refresh_token_hash = @refresh_token_hash, previous_refresh_token_hash = @previous_refresh_token_hash, refresh_expires_utc = @refresh_expires_utc, last_used_utc = @last_used_utc, revoked_utc = @revoked_utc, revocation_reason = @revocation_reason, created_utc = @created_utc, account_id = @account_id, principal_type = @principal_type, auth_scheme = @auth_scheme, access_expires_utc = @access_expires_utc, active = @active, is_protected = @is_protected, last_update_utc = @last_update_utc WHERE id = @id";
 
         #endregion
 
@@ -59,7 +59,14 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 LastUsedUtc = Converters.Utc(reader, "last_used_utc"),
                 RevokedUtc = Converters.NullableUtc(reader, "revoked_utc"),
                 RevocationReason = Converters.String(reader, "revocation_reason"),
-                CreatedUtc = Converters.Utc(reader, "created_utc")
+                CreatedUtc = Converters.Utc(reader, "created_utc"),
+                AccountId = Converters.String(reader, "account_id"),
+                PrincipalType = Converters.String(reader, "principal_type"),
+                AuthScheme = Converters.String(reader, "auth_scheme"),
+                AccessExpiresUtc = Converters.Utc(reader, "access_expires_utc"),
+                Active = Converters.Bool(reader, "active"),
+                IsProtected = Converters.Bool(reader, "is_protected"),
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
             };
         }
 
@@ -85,7 +92,14 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("last_used_utc", item.LastUsedUtc)
                 .Add("revoked_utc", item.RevokedUtc)
                 .Add("revocation_reason", item.RevocationReason)
-                .Add("created_utc", item.CreatedUtc);
+                .Add("created_utc", item.CreatedUtc)
+                .Add("account_id", item.AccountId)
+                .Add("principal_type", item.PrincipalType)
+                .Add("auth_scheme", item.AuthScheme)
+                .Add("access_expires_utc", item.AccessExpiresUtc)
+                .Add("active", item.Active)
+                .Add("is_protected", item.IsProtected)
+                .Add("last_update_utc", item.LastUpdateUtc);
         }
 
         #endregion

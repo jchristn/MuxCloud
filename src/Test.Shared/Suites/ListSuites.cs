@@ -68,7 +68,7 @@ namespace Test.Shared.Suites
                             "/v3.0/api/admin/machines",
                             "/v3.0/api/admin/plans",
                             "/v3.0/api/admin/accounts/" + admin!.AccountId + "/overrides",
-                            "/v3.0/api/admin/audit",
+                            "/v3.0/api/audit",
                             "/v3.0/api/request-history"
                         };
                         using (HttpClient client = f.BearerClient(login.AccessToken))
@@ -102,7 +102,7 @@ namespace Test.Shared.Suites
                             await ExpectFieldAsync(client, "/v3.0/api/machines?sortBy=secret", "sortBy", "UnsupportedSort", token).ConfigureAwait(false);
                             await ExpectFieldAsync(client, "/v3.0/api/admin/users?sortBy=passwordHash", "sortBy", "UnsupportedSort", token).ConfigureAwait(false);
                             await ExpectFieldAsync(client, "/v3.0/api/devices?sortDir=sideways", "sortDir", "Invalid", token).ConfigureAwait(false);
-                            await ExpectFieldAsync(client, "/v3.0/api/admin/audit?pageNumber=two", "pageNumber", "Invalid", token).ConfigureAwait(false);
+                            await ExpectFieldAsync(client, "/v3.0/api/audit?pageNumber=two", "pageNumber", "Invalid", token).ConfigureAwait(false);
                             await ExpectFieldAsync(client, "/v3.0/api/machines?online=maybe", "online", "Invalid", token).ConfigureAwait(false);
                             await ExpectFieldAsync(client, "/v3.0/api/request-history?minDurationMs=fast", "minDurationMs", "Invalid", token).ConfigureAwait(false);
                             await ExpectFieldAsync(client, "/v3.0/api/request-history?statusCode=ok", "statusCode", "Invalid", token).ConfigureAwait(false);

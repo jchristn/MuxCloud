@@ -71,6 +71,11 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether the subscription record is in effect.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
         #endregion
     }
 }

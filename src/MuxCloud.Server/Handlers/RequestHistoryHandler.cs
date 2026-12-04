@@ -43,7 +43,7 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
+            RequestHistoryFilter filter = Filter(ctx, rc);
             if (!_Server.Settings.RequestHistory.Enabled)
             {
                 await Api.SendJsonAsync(ctx, rc, 200, new PagedResult<RequestHistoryEntry>()).ConfigureAwait(false);
@@ -51,7 +51,7 @@ namespace MuxCloud.Server.Handlers
             }
 
             ListQuery query = ListQueryParser.Parse(ctx, ListSorts.RequestHistory);
-            PagedResult<RequestHistoryEntry> page = await _Server.Database.RequestHistory.EnumerateAsync(Filter(ctx), query, ctx.Token).ConfigureAwait(false);
+            PagedResult<RequestHistoryEntry> page = await _Server.Database.RequestHistory.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page).ConfigureAwait(false);
         }
 
@@ -64,12 +64,12 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">400 when fromUtc, toUtc, or bucketMinutes is missing or invalid.</exception>
         public async Task SummaryAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
+            RequestHistoryFilter filter = Filter(ctx, rc);
             DateTime from = Api.QueryUtc(ctx, "fromUtc") ?? throw InvalidInputException.ForField("fromUtc", "Required", "fromUtc is required.");
             DateTime to = Api.QueryUtc(ctx, "toUtc") ?? throw InvalidInputException.ForField("toUtc", "Required", "toUtc is required.");
             if (!Int32.TryParse(Api.Query(ctx, "bucketMinutes"), out int bucket) || bucket < 1) throw InvalidInputException.ForField("bucketMinutes", "Invalid", "bucketMinutes must be a positive integer.");
             if (to <= from) throw InvalidInputException.ForField("toUtc", "Invalid", "toUtc must be after fromUtc.");
-            RequestHistorySummary summary = await _Server.RequestHistory.SummarizeAsync(from, to, bucket, ctx.Token).ConfigureAwait(false);
+            RequestHistorySummary summary = await _Server.RequestHistory.SummarizeAsync(filter, from, to, bucket, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, summary).ConfigureAwait(false);
         }
 
@@ -82,9 +82,10 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">404.</exception>
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
+            string? tenantId = TenantScope.Resolve(rc, null);
             string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
-            RequestHistoryEntry entry = await _Server.Database.RequestHistory.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Request");
+            RequestHistoryEntry? found = tenantId == null ? await _Server.Database.RequestHistory.ReadAsync(id, ctx.Token).ConfigureAwait(false) : await _Server.Database.RequestHistory.ReadAsync(tenantId, id, ctx.Token).ConfigureAwait(false);
+            RequestHistoryEntry entry = found ?? throw new ResourceNotFoundException("Request");
             await Api.SendJsonAsync(ctx, rc, 200, entry).ConfigureAwait(false);
         }
 
@@ -97,9 +98,10 @@ namespace MuxCloud.Server.Handlers
         /// <exception cref="MuxCloudException">404.</exception>
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
+            string? tenantId = TenantScope.Resolve(rc, null);
             string id = Api.PathValue(ctx, "/v3.0/api/request-history/{id}", "id");
-            if (!await _Server.Database.RequestHistory.DeleteAsync(id, ctx.Token).ConfigureAwait(false)) throw new ResourceNotFoundException("Request");
+            bool deleted = tenantId == null ? await _Server.Database.RequestHistory.DeleteAsync(id, ctx.Token).ConfigureAwait(false) : await _Server.Database.RequestHistory.DeleteAsync(tenantId, id, ctx.Token).ConfigureAwait(false);
+            if (!deleted) throw new ResourceNotFoundException("Request");
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
@@ -111,8 +113,7 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task DeleteByFilterAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
-            int deleted = await _Server.Database.RequestHistory.DeleteByFilterAsync(Filter(ctx), ctx.Token).ConfigureAwait(false);
+            int deleted = await _Server.Database.RequestHistory.DeleteByFilterAsync(Filter(ctx, rc), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new DeletedCountResponse { DeletedCount = deleted }).ConfigureAwait(false);
         }
 
@@ -120,7 +121,8 @@ namespace MuxCloud.Server.Handlers
 
         #region Private-Methods
 
-        private static RequestHistoryFilter Filter(HttpContextBase ctx)
+        // Users see their own tenant's requests; administrators see every tenant, or one with tenantId.
+        private static RequestHistoryFilter Filter(HttpContextBase ctx, RequestContext rc)
         {
             return new RequestHistoryFilter
             {
@@ -134,7 +136,7 @@ namespace MuxCloud.Server.Handlers
                 RequestId = Api.Query(ctx, "requestId"),
                 PathContains = Api.Query(ctx, "pathContains"),
                 UserId = Api.Query(ctx, "userId"),
-                TenantId = Api.Query(ctx, "tenantId"),
+                TenantId = TenantScope.Resolve(rc, Api.Query(ctx, "tenantId")),
                 FromUtc = Api.QueryUtc(ctx, "fromUtc"),
                 ToUtc = Api.QueryUtc(ctx, "toUtc")
             };

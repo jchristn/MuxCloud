@@ -42,8 +42,6 @@ namespace MuxCloud.Server.Routes
             Add(app, HttpMethod.GET, "/v3.0/api/admin/accounts/{accountId}/overrides", true, "Admin", "List entitlement overrides", h.OverridesAsync);
             Add(app, HttpMethod.POST, "/v3.0/api/admin/accounts/{accountId}/overrides", true, "Admin", "Create an entitlement override", h.CreateOverrideAsync);
             Add(app, HttpMethod.DELETE, "/v3.0/api/admin/accounts/{accountId}/overrides/{id}", true, "Admin", "Delete an entitlement override", h.DeleteOverrideAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/audit", true, "Admin", "Audit records", h.AuditAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/settings", true, "Admin", "Effective settings (secrets masked)", h.SettingsAsync);
             Add(app, HttpMethod.POST, "/v3.0/api/admin/email/test", true, "Admin", "Send a test email", h.EmailTestAsync);
         }
 

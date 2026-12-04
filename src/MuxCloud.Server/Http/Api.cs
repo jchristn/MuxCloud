@@ -44,6 +44,7 @@ namespace MuxCloud.Server.Http
             }
             catch (MuxCloudException e)
             {
+                await server.Denials.RecordAsync(ctx, rc, e).ConfigureAwait(false);
                 await SendErrorAsync(ctx, rc, e).ConfigureAwait(false);
             }
             catch (JsonException e)

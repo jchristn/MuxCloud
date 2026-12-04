@@ -279,47 +279,6 @@ namespace MuxCloud.Server.Handlers
         }
 
         /// <summary>
-        /// GET /v3.0/api/admin/audit.
-        /// </summary>
-        /// <param name="ctx">HTTP context.</param>
-        /// <param name="rc">Request context.</param>
-        /// <returns>Task.</returns>
-        public async Task AuditAsync(HttpContextBase ctx, RequestContext rc)
-        {
-            Api.RequireAdmin(rc);
-            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Audit);
-            AuditFilter filter = new AuditFilter { EventType = Api.Query(ctx, "eventType"), UserId = Api.Query(ctx, "userId"), FromUtc = query.FromUtc, ToUtc = query.ToUtc };
-            PagedResult<AuditRecord> page = await _Server.Database.Audit.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
-            Dictionary<string, string> principals = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (string userId in page.Items.Select(r => r.UserId).Where(u => !String.IsNullOrEmpty(u)).Distinct())
-            {
-                User? user = await _Server.Database.Users.ReadAsync(userId, ctx.Token).ConfigureAwait(false);
-                principals[userId] = user?.Email ?? userId;
-            }
-
-            await Api.SendJsonAsync(ctx, rc, 200, page.Map((AuditRecord r) => DtoMapper.ToDto(r, String.IsNullOrEmpty(r.UserId) ? "system" : principals[r.UserId]))).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// GET /v3.0/api/admin/settings.
-        /// </summary>
-        /// <param name="ctx">HTTP context.</param>
-        /// <param name="rc">Request context.</param>
-        /// <returns>Task.</returns>
-        public Task SettingsAsync(HttpContextBase ctx, RequestContext rc)
-        {
-            Api.RequireAdmin(rc);
-            MuxCloudSettings copy = JsonSerializer.Deserialize<MuxCloudSettings>(JsonSerializer.Serialize(_Server.Settings, SettingsLoader.JsonOptions), SettingsLoader.JsonOptions) ?? new MuxCloudSettings();
-            copy.Auth.SigningKey = Mask(copy.Auth.SigningKey);
-            copy.Admin.Password = Mask(copy.Admin.Password);
-            copy.Database.Password = Mask(copy.Database.Password);
-            copy.Database.ConnectionString = Mask(copy.Database.ConnectionString);
-            copy.Email.Mailgun.ApiKey = Mask(copy.Email.Mailgun.ApiKey);
-            copy.Push.ExpoAccessToken = Mask(copy.Push.ExpoAccessToken);
-            return Api.SendJsonAsync(ctx, rc, 200, new AdminSettingsResponse { Settings = copy, EnvironmentOverrides = _Server.Settings.EnvironmentOverrides.ToList() });
-        }
-
-        /// <summary>
         /// POST /v3.0/api/admin/email/test.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
@@ -368,11 +327,6 @@ namespace MuxCloud.Server.Handlers
                 if (plan.Features.Any(f => f.FeatureKey == feature.Key)) throw InvalidInputException.ForField("features", "Duplicate", "feature " + feature.Key + " is listed twice.");
                 plan.Features.Add(new PlanFeature { PlanId = plan.Id, FeatureKey = feature.Key, LimitValue = feature.Limit });
             }
-        }
-
-        private static string Mask(string value)
-        {
-            return String.IsNullOrEmpty(value) ? "(not set)" : "(set)";
         }
 
         #endregion

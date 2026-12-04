@@ -14,6 +14,7 @@ import type {
   PageQuery,
   Plan,
   PlanRequest,
+  SettingsFieldInfo,
   User,
 } from '../types';
 
@@ -43,7 +44,13 @@ export const adminApi = {
     c.post<EntitlementOverride>(base + '/accounts/' + enc(accountId) + '/overrides', request),
   deleteOverride: (c: ApiClient, accountId: string, id: string) =>
     c.delete<null>(base + '/accounts/' + enc(accountId) + '/overrides/' + enc(id)),
-  audit: (c: ApiClient, query?: AuditQuery) => c.get<Page<AuditRecord>>(base + '/audit', { query }),
+  // The audit store is tenant-scoped at /v3.0/api/audit; a system administrator sees every tenant there.
+  audit: (c: ApiClient, query?: AuditQuery) => c.get<Page<AuditRecord>>('/v3.0/api/audit', { query }),
   settings: (c: ApiClient) => c.get<AdminSettings>(base + '/settings'),
+  /** Change any subset of settings. 400 carries per-field `errors`; secrets sent as masks are kept. */
+  updateSettings: (c: ApiClient, patch: Record<string, unknown>) => c.put<AdminSettings>(base + '/settings', patch),
+  settingsFields: (c: ApiClient) => c.get<SettingsFieldInfo[]>(base + '/settings/fields'),
+  /** 202, then the server drains and exits so its supervisor starts it again. */
+  restart: (c: ApiClient) => c.post<{ accepted: boolean }>(base + '/restart', {}),
   testEmail: (c: ApiClient, to: string) => c.post<unknown>(base + '/email/test', { to }),
 };

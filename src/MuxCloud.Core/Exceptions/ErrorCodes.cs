@@ -66,6 +66,21 @@ namespace MuxCloud.Core.Exceptions
         public const string Conflict = "Conflict";
 
         /// <summary>
+        /// 400: several fields of a form are invalid; each is listed in errors.
+        /// </summary>
+        public const string ValidationFailed = "ValidationFailed";
+
+        /// <summary>
+        /// 409: the settings file is missing or read only, so settings cannot be saved.
+        /// </summary>
+        public const string SettingsNotWritable = "SettingsNotWritable";
+
+        /// <summary>
+        /// 409: the host cannot restart the server.
+        /// </summary>
+        public const string RestartUnavailable = "RestartUnavailable";
+
+        /// <summary>
         /// An account with the email address already exists (409).
         /// </summary>
         public const string EmailInUse = "EmailInUse";

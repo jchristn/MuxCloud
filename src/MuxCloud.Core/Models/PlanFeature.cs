@@ -30,6 +30,21 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public long? LimitValue { get; set; } = null;
 
+        /// <summary>
+        /// Whether the feature is in effect. Inactive features grant nothing.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
+        /// <summary>
+        /// Creation time, UTC.
+        /// </summary>
+        public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+
+        /// <summary>
+        /// Last update time, UTC.
+        /// </summary>
+        public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
+
         #endregion
     }
 }

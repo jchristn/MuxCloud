@@ -20,7 +20,20 @@ namespace MuxCloud.Server.Tunnel
     /// </summary>
     public class TunnelEndpoint
     {
+        #region Public-Members
+
+        /// <summary>
+        /// Tunnel path used by mux 2.x. A connection there is accepted only to be closed with
+        /// <see cref="TunnelCloseCodes.UnsupportedVersion"/> and <see cref="TunnelProtocol.UnsupportedVersionReason"/>.
+        /// </summary>
+        public const string LegacyPath = _LegacyPrefix + "/tunnel";
+
+        #endregion
+
         #region Private-Members
+
+        private const string _LegacyPrefix = "/v1.0";
+
 
         private readonly MuxCloudServer _Server;
         private readonly ReplayCache _Replay = new ReplayCache();
@@ -83,7 +96,7 @@ namespace MuxCloud.Server.Tunnel
             if (h.ProtocolVersion < TunnelProtocol.MinimumSupportedVersion)
             {
                 MuxCloudTelemetry.Handshake("unsupported_version");
-                await CloseAsync(session, TunnelCloseCodes.UnsupportedVersion, "protocol version " + h.ProtocolVersion + " is not supported; upgrade mux").ConfigureAwait(false);
+                await CloseAsync(session, TunnelCloseCodes.UnsupportedVersion, TunnelProtocol.UnsupportedVersionReason).ConfigureAwait(false);
                 return;
             }
 
@@ -109,7 +122,7 @@ namespace MuxCloud.Server.Tunnel
             }
 
             _Failures.Reset("machine:" + machine!.Id);
-            List<string> capabilities = TunnelProtocol.IntersectCapabilities(TunnelCapabilities.All, h.Capabilities);
+            List<string> capabilities = TunnelProtocol.IntersectCapabilities(RelayCapabilities(null), h.Capabilities);
             int version = Math.Min(TunnelProtocol.CurrentVersion, h.ProtocolVersion);
             DateTime now = DateTime.UtcNow;
             MachineConnection record = new MachineConnection
@@ -178,6 +191,45 @@ namespace MuxCloud.Server.Tunnel
                     await FinishAsync(tunnel, machine, session).ConfigureAwait(false);
                 }
             }
+        }
+
+        /// <summary>
+        /// Serve one connection to <see cref="LegacyPath"/>: wait briefly for the first frame (a mux 2.x hello) so the
+        /// machine is ready to read the close, then close with <see cref="TunnelCloseCodes.UnsupportedVersion"/> and
+        /// <see cref="TunnelProtocol.UnsupportedVersionReason"/>. Nothing is authenticated or recorded.
+        /// </summary>
+        /// <param name="ctx">Upgrade context.</param>
+        /// <param name="session">Socket.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public async Task HandleLegacyAsync(HttpContextBase ctx, WebSocketSession session)
+        {
+            ArgumentNullException.ThrowIfNull(ctx);
+            ArgumentNullException.ThrowIfNull(session);
+            await ReadHelloAsync(session, ctx.Token).ConfigureAwait(false);
+            MuxCloudTelemetry.Handshake("unsupported_version");
+            await CloseAsync(session, TunnelCloseCodes.UnsupportedVersion, TunnelProtocol.UnsupportedVersionReason).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// The capabilities the relay advertises: <see cref="TunnelCapabilities.Base"/>, then each opt-in capability in
+        /// <paramref name="enabledOptIns"/> that is defined in <see cref="TunnelCapabilities.OptIn"/>, in canonical order.
+        /// The handshake passes null today; endpoint sync (phase 6) passes <see cref="TunnelCapabilities.EndpointSync"/>
+        /// while sync is enabled on the server.
+        /// </summary>
+        /// <param name="enabledOptIns">Opt-in capabilities the server has turned on; null means none. Names that are not
+        /// opt-in capabilities are ignored.</param>
+        /// <returns>A new list.</returns>
+        public static List<string> RelayCapabilities(IEnumerable<string>? enabledOptIns)
+        {
+            HashSet<string> enabled = new HashSet<string>(enabledOptIns ?? Array.Empty<string>(), StringComparer.Ordinal);
+            List<string> result = new List<string>(TunnelCapabilities.Base);
+            foreach (string name in TunnelCapabilities.OptIn)
+            {
+                if (enabled.Contains(name)) result.Add(name);
+            }
+
+            return result;
         }
 
         #endregion
@@ -284,7 +336,8 @@ namespace MuxCloud.Server.Tunnel
 
                     break;
                 case TunnelMessageTypes.MachineStatus:
-                    if (envelope.MachineStatus != null) _ = Task.Run(() => _Server.Fanout.HandleMachineStatusAsync(machine, envelope.MachineStatus));
+                    // A frame for a capability that was not negotiated is ignored, like an unknown type.
+                    if (envelope.MachineStatus != null && tunnel.Supports(TunnelCapabilities.MachineStatus)) _ = Task.Run(() => _Server.Fanout.HandleMachineStatusAsync(machine, envelope.MachineStatus));
                     break;
                 default:
                     break;

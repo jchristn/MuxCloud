@@ -39,6 +39,7 @@ namespace Test.Shared
             settings.Auth.SigningKey = "test-signing-key-0123456789abcdef0123456789abcdef";
             settings.Auth.PasswordIterations = 1000;
             settings.Auth.AnonymousRequestsPerHour = 1000;
+            settings.Auth.IpAuthRequestsPerWindow = 1000;
             settings.Admin.Email = AdminEmail;
             settings.Admin.Password = AdminPassword;
             settings.Email.Provider = EmailProviderEnum.File;

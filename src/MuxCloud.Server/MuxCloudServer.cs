@@ -126,6 +126,22 @@ namespace MuxCloud.Server
         }
 
         /// <summary>
+        /// Audits denied requests, with flood control.
+        /// </summary>
+        public DenialAuditor Denials
+        {
+            get { return _Denials ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
+        /// Per-IP budget for the authentication routes.
+        /// </summary>
+        public AuthRateLimiter AuthLimiter
+        {
+            get { return _AuthLimiter ?? throw new InvalidOperationException("The server has not started."); }
+        }
+
+        /// <summary>
         /// Request history capture.
         /// </summary>
         public RequestHistoryService RequestHistory
@@ -157,6 +173,11 @@ namespace MuxCloud.Server
         /// Origin rules.
         /// </summary>
         public OriginPolicy Origins { get; }
+
+        /// <summary>
+        /// Runtime settings management (updates, field metadata, restart requests).
+        /// </summary>
+        public RuntimeSettingsService RuntimeSettings { get; }
 
         /// <summary>
         /// Dashboard files.
@@ -200,6 +221,8 @@ namespace MuxCloud.Server
         private EntitlementService? _Entitlements = null;
         private AuditService? _Audit = null;
         private RequestHistoryService? _RequestHistory = null;
+        private DenialAuditor? _Denials = null;
+        private AuthRateLimiter? _AuthLimiter = null;
         private DeviceService? _Devices = null;
         private MachineEventFanout? _Fanout = null;
         private ExpoPushSender? _ExpoSender = null;
@@ -221,6 +244,7 @@ namespace MuxCloud.Server
             ArgumentNullException.ThrowIfNull(settings);
             Settings = settings;
             Origins = new OriginPolicy(settings.Server);
+            RuntimeSettings = new RuntimeSettingsService(settings);
             Dashboard = new DashboardFiles(settings.Server.DashboardDirectory);
             Email = new EmailService(settings) { Log = (string line) => Log(line) };
         }
@@ -244,6 +268,8 @@ namespace MuxCloud.Server
 
             TokenProtector protector = new TokenProtector(Settings.Auth.SigningKey);
             _Audit = new AuditService(_Database) { OnError = (string line) => LogError(line) };
+            _Denials = new DenialAuditor(_Audit, Settings.Auth.DenialAuditsPerIpPerMinute);
+            _AuthLimiter = new AuthRateLimiter(Settings.Auth.IpAuthRequestsPerWindow, TimeSpan.FromSeconds(Settings.Auth.IpAuthWindowSeconds));
             _Entitlements = new EntitlementService(_Database);
             OneTimeTokenService oneTimeTokens = new OneTimeTokenService(_Database);
             AttemptLimiter anonymousLimiter = new AttemptLimiter(Settings.Auth.AnonymousRequestsPerHour, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
@@ -385,11 +411,15 @@ namespace MuxCloud.Server
             new MachineRoutes(this).Register(app);
             new BillingRoutes(this).Register(app);
             new TicketRoutes(this).Register(app);
+            new SettingsRoutes(this).Register(app);
             new DeviceRoutes(this).Register(app);
             new AdminRoutes(this).Register(app);
             new RequestHistoryRoutes(this).Register(app);
+            new AuditRoutes(this).Register(app);
 
-            app.WebSocket(TunnelProtocol.TunnelPath, new TunnelEndpoint(this).HandleAsync);
+            TunnelEndpoint tunnel = new TunnelEndpoint(this);
+            app.WebSocket(TunnelProtocol.TunnelPath, tunnel.HandleAsync);
+            app.WebSocket(TunnelEndpoint.LegacyPath, tunnel.HandleLegacyAsync);
             app.WebSocket("/v3.0/events", new EventsEndpoint(this).HandleAsync);
             app.WebSocket(RelayWebSocketHandler.Path, new RelayWebSocketHandler(this).HandleAsync);
             return app;

@@ -100,18 +100,23 @@ namespace MuxCloud.Server.Http
             RequestContext rc = await RequestContextFactory.GetAsync(ctx, _Server).ConfigureAwait(false);
             if (rc.Principal != null) return;
             string path = ctx.Request.Url.RawWithoutQuery ?? "/";
-            if (!MatchesRoute(postAuthentication, ctx.Request.Method, path)) return;
-            await Api.SendErrorAsync(ctx, rc, new AuthenticationRequiredException()).ConfigureAwait(false);
+            string? template = MatchedRoute(postAuthentication, ctx.Request.Method, path);
+            if (template == null) return;
+            rc.PathTemplate = template;
+            AuthenticationRequiredException denied = new AuthenticationRequiredException();
+            await _Server.Denials.RecordAsync(ctx, rc, denied).ConfigureAwait(false);
+            await Api.SendErrorAsync(ctx, rc, denied).ConfigureAwait(false);
         }
 
         #endregion
 
         #region Private-Methods
 
-        private static bool MatchesRoute(RoutingGroup group, HttpMethod method, string path)
+        private static string? MatchedRoute(RoutingGroup group, HttpMethod method, string path)
         {
-            if (group.Static != null && group.Static.Match(method, path, out StaticRoute _) != null) return true;
-            return group.Parameter != null && group.Parameter.Match(method, path, out NameValueCollection _, out ParameterRoute _) != null;
+            if (group.Static != null && group.Static.Match(method, path, out StaticRoute staticRoute) != null) return staticRoute?.Path ?? path;
+            if (group.Parameter != null && group.Parameter.Match(method, path, out NameValueCollection _, out ParameterRoute parameterRoute) != null) return parameterRoute?.Path ?? path;
+            return null;
         }
 
         #endregion

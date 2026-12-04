@@ -19,7 +19,7 @@ The tunnel contract is implemented by the `MuxCloud.Protocol` package, which bot
 - Production URL: `wss://app.usemux.ai/v3.0/tunnel`. A local development server uses `ws://127.0.0.1:<port>/v3.0/tunnel`.
 - Every message is one JSON text frame. Binary frames are ignored.
 - Every frame is an envelope with a `type` discriminator. `type` decides which single payload property is present.
-- Protocol version: integer, currently `3` (it tracks the product major version; 2.x used `1`). The cloud accepts only `3` and closes older handshakes with `4426`. It is sent in the handshake and confirmed in the welcome.
+- Protocol version: integer, currently `3` (it tracks the product major version; 2.x used `1`). The cloud accepts only `3` and closes older handshakes with `4426` and the reason `Update mux to 3.0 to reconnect to Mux Cloud`, which mux 2.x shows as is. A WebSocket connection to the 2.x tunnel path (`/v1.0` followed by `/tunnel`) is accepted only to be closed the same way. It is sent in the handshake and confirmed in the welcome.
 - JSON names are camelCase. Null properties are omitted. Receivers ignore unknown properties and unknown `type` values so newer peers can add fields.
 - Timestamps are UTC, ISO 8601 round-trip format (`2026-11-17T18:00:00.0000000Z`).
 
@@ -203,8 +203,19 @@ The cloud updates the machine record, publishes `machine.updated` on the events 
 | `http.cancel` | Request cancellation |
 | `ws.relay` | Relayed WebSocket channels |
 | `machine.status` | Status pushes |
+| `endpoints.sync` | Encrypted endpoint sync. Opt-in: advertised only while turned on (see below) |
 
-A side uses a feature only if it appears in the welcome's `capabilities`.
+The first five are the relay capabilities (`TunnelCapabilities.Base`); the cloud advertises exactly these.
+Capabilities describe what a side implements or has turned on, never a protocol version difference: within protocol 3
+a side never advertises a name it does not implement, and each side builds its advertised list explicitly rather than
+sending `TunnelCapabilities.All`, which grows with newer package versions. An opt-in capability
+(`TunnelCapabilities.OptIn`, today only `endpoints.sync`) carries the user's opt-in state: a machine advertises it only
+while the feature is on, and the cloud only while the feature is enabled on the server, so turning it on or off takes
+effect on the next connection.
+
+The welcome's `capabilities` is the negotiated set: the names both sides advertised, in canonical order. A side uses a
+feature only if it appears there, and ignores frames for a capability that was not negotiated, as it ignores unknown
+types. The cloud checks it with `MachineTunnel.Supports`.
 
 ### 1.8 Close codes
 
@@ -215,7 +226,7 @@ A side uses a feature only if it appears in the welcome's `capabilities`.
 | `4403` | Machine removed or revoked | No. The user signs in again. |
 | `4408` | Heartbeat timeout | Yes |
 | `4409` | Replaced by a newer connection | Not on this connection |
-| `4426` | Protocol version unsupported | No. Upgrade mux. |
+| `4426` | Protocol version unsupported, or the 2.x tunnel path. Reason: `Update mux to 3.0 to reconnect to Mux Cloud` | No. Upgrade mux. |
 | `4429` | Too many failed handshakes | Yes, with backoff |
 | `4503` | Server draining | Yes, after `retryAfterSeconds` |
 | `1006` and other transport failures | Network loss | Yes, with backoff |

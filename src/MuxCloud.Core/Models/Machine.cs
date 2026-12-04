@@ -110,6 +110,16 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether the machine may connect. False once revoked.
+        /// </summary>
+        public bool Active { get; set; } = true;
+
+        /// <summary>
+        /// Protected from deletion.
+        /// </summary>
+        public bool IsProtected { get; set; } = false;
+
         #endregion
     }
 }

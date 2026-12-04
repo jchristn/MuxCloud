@@ -95,6 +95,11 @@ namespace MuxCloud.Core.Database
         public IDeviceMethods Devices { get; protected set; }
 
         /// <summary>
+        /// Cascading deletes, each in one transaction.
+        /// </summary>
+        public ICascadeMethods Cascades { get; protected set; }
+
+        /// <summary>
         /// Migration versions applied by the last <see cref="InitializeAsync"/>.
         /// </summary>
         public List<int> AppliedMigrations { get; } = new List<int>();
@@ -131,6 +136,7 @@ namespace MuxCloud.Core.Database
             Audit = new AuditMethods(Executor);
             RequestHistory = new RequestHistoryMethods(Executor);
             Devices = new DeviceMethods(Executor);
+            Cascades = new CascadeMethods(Executor);
         }
 
         #endregion
@@ -246,19 +252,38 @@ namespace MuxCloud.Core.Database
                     new SqlParameters().Add("v", migration.Version).Add("d", migration.Description).Add("t", DateTime.UtcNow));
                 if (Executor.Dialect.TransactionalDdl)
                 {
+                    // The whole migration commits or rolls back, so guards are evaluated once, against the state before it.
                     List<SqlStatement> statements = new List<SqlStatement>();
-                    foreach (string sql in migration.Statements) statements.Add(new SqlStatement(sql, null));
+                    foreach (MigrationStep step in migration.Steps)
+                    {
+                        if (await ShouldSkipAsync(step, token).ConfigureAwait(false)) continue;
+                        statements.Add(new SqlStatement(step.Sql, null));
+                    }
+
                     statements.Add(record);
                     await Executor.ExecuteTransactionAsync(statements, token).ConfigureAwait(false);
                 }
                 else
                 {
-                    foreach (string sql in migration.Statements) await Executor.ExecuteAsync(sql, null, token).ConfigureAwait(false);
+                    // Each statement commits on its own; a guard sees what earlier steps (or an earlier, interrupted run) created.
+                    foreach (MigrationStep step in migration.Steps)
+                    {
+                        if (await ShouldSkipAsync(step, token).ConfigureAwait(false)) continue;
+                        await Executor.ExecuteAsync(step.Sql, null, token).ConfigureAwait(false);
+                    }
+
                     await Executor.ExecuteAsync(record.Sql, record.Parameters, token).ConfigureAwait(false);
                 }
 
                 AppliedMigrations.Add(migration.Version);
             }
+        }
+
+        private async Task<bool> ShouldSkipAsync(MigrationStep step, CancellationToken token)
+        {
+            if (step.SkipWhen == null) return false;
+            long found = await Executor.ScalarAsync(step.SkipWhen, null, token).ConfigureAwait(false);
+            return found > 0;
         }
 
         #endregion

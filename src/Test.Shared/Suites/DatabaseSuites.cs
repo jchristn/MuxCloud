@@ -30,16 +30,19 @@ namespace Test.Shared.Suites
                 Cases.Async(suite, "MigrationsIdempotent", "Migrations apply once and a second initialize applies nothing", async (CancellationToken token) =>
                 {
                     DatabaseSettings settings = await TestDatabase.CreateAsync(token).ConfigureAwait(false);
+                    List<int> expected;
                     using (DatabaseDriverBase first = await DatabaseDriverFactory.CreateAndInitializeAsync(settings, token).ConfigureAwait(false))
                     {
-                        TestAssert.Equal("1,2", String.Join(",", first.AppliedMigrations), "first run applies every version");
+                        expected = first.Executor.Dialect.Migrations().Select(m => m.Version).ToList();
+                        TestAssert.True(expected.Count > 0, "the engine defines migrations");
+                        TestAssert.Equal(String.Join(",", expected), String.Join(",", first.AppliedMigrations), "first run applies every version");
                     }
 
                     using (DatabaseDriverBase second = await DatabaseDriverFactory.CreateAndInitializeAsync(settings, token).ConfigureAwait(false))
                     {
                         TestAssert.Equal(0, second.AppliedMigrations.Count, "second run applies nothing");
                         long rows = await second.Executor.ScalarAsync("SELECT COUNT(*) FROM schema_migrations", null, token).ConfigureAwait(false);
-                        TestAssert.Equal(2L, rows, "schema_migrations rows");
+                        TestAssert.Equal((long)expected.Count, rows, "schema_migrations rows");
                     }
 
                     TestDatabase.ReleasePools();
@@ -144,7 +147,14 @@ namespace Test.Shared.Suites
                         TestAssert.Equal(1L, gets.TotalCount, "method filter");
                         TestAssert.Equal(String.Empty, gets.Items[0].RequestBody, "list omits bodies");
                         TestAssert.Equal(1L, (await f.Db.RequestHistory.EnumerateAsync(new RequestHistoryFilter { PathContains = "LOGIN" }, new ListQuery(), token).ConfigureAwait(false)).TotalCount, "path filter");
-                        TestAssert.Equal(2, (await f.Db.RequestHistory.ListRangeAsync(now.AddMinutes(-5), now.AddMinutes(1), token).ConfigureAwait(false)).Count, "range rows");
+                        DateTime from = now.AddMinutes(-5).AddSeconds(-30);
+                        List<RequestHistoryBucket> buckets = await f.Db.RequestHistory.SummarizeAsync(new RequestHistoryFilter(), from, now.AddMinutes(1), 60, token).ConfigureAwait(false);
+                        TestAssert.Equal(2L, buckets.Sum(b => b.SuccessCount + b.FailureCount), "SQL summary counts every row");
+                        RequestHistoryBucket ok = buckets.Single(b => b.SuccessCount == 1);
+                        TestAssert.True(ok.BucketStartUtc == from.AddMinutes(3) && ok.BucketEndUtc == from.AddMinutes(4) && Math.Abs(ok.AverageDurationMs - 2) < 0.001, "bucket placement and average: " + ok.BucketStartUtc.ToString("O"));
+                        TestAssert.Equal(1L, buckets.Single(b => b.FailureCount == 1).FailureCount, "failure bucket");
+                        List<RequestHistoryBucket> posts = await f.Db.RequestHistory.SummarizeAsync(new RequestHistoryFilter { Method = "POST" }, from, now.AddMinutes(1), 60, token).ConfigureAwait(false);
+                        TestAssert.Equal(1L, posts.Sum(b => b.SuccessCount + b.FailureCount), "summary honors filters");
                         TestAssert.Equal(1, await f.Db.RequestHistory.DeleteByFilterAsync(new RequestHistoryFilter { StatusCode = 401 }, token).ConfigureAwait(false), "filtered delete");
                     }
                 }),

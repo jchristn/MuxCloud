@@ -28,6 +28,15 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<RequestHistoryEntry?> ReadAsync(string id, CancellationToken token = default);
 
         /// <summary>
+        /// Read an entry within a tenant.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="id">Entry identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Entry, or null when missing or in another tenant.</returns>
+        Task<RequestHistoryEntry?> ReadAsync(string tenantId, string id, CancellationToken token = default);
+
+        /// <summary>
         /// Enumerate entries without bodies. Default order newest first; sort fields:
         /// <see cref="ListSorts.RequestHistory"/>. The time range comes from the filter.
         /// </summary>
@@ -46,6 +55,15 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<bool> DeleteAsync(string id, CancellationToken token = default);
 
         /// <summary>
+        /// Delete an entry within a tenant.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="id">Entry identifier.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True if one was deleted.</returns>
+        Task<bool> DeleteAsync(string tenantId, string id, CancellationToken token = default);
+
+        /// <summary>
         /// Delete entries matching a filter.
         /// </summary>
         /// <param name="filter">Filter.</param>
@@ -54,13 +72,16 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<int> DeleteByFilterAsync(RequestHistoryFilter filter, CancellationToken token = default);
 
         /// <summary>
-        /// Status, duration, and time of every entry in a range, for summaries.
+        /// Aggregate entries into fixed-width time buckets in SQL. The filter's time range is replaced by the one given.
         /// </summary>
+        /// <param name="filter">Filter (method, status, path, user, tenant).</param>
         /// <param name="fromUtc">Inclusive start.</param>
         /// <param name="toUtc">Exclusive end.</param>
+        /// <param name="bucketSeconds">Bucket width in seconds, minimum 1.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Entries with only those fields set.</returns>
-        Task<List<RequestHistoryEntry>> ListRangeAsync(DateTime fromUtc, DateTime toUtc, CancellationToken token = default);
+        /// <returns>One row per bucket that has entries, with <see cref="RequestHistoryBucket.BucketStartUtc"/> and
+        /// <see cref="RequestHistoryBucket.BucketEndUtc"/> set; <see cref="RequestHistoryBucket.AverageDurationMs"/> is the bucket average.</returns>
+        Task<List<RequestHistoryBucket>> SummarizeAsync(RequestHistoryFilter filter, DateTime fromUtc, DateTime toUtc, int bucketSeconds, CancellationToken token = default);
 
         /// <summary>
         /// Delete old entries.

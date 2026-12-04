@@ -6,17 +6,26 @@
 #   MUXCLOUD_DB_PASSWORD              database password (required)
 #   MUXCLOUD_AUTH_SIGNING_KEY         64+ random characters (required). Keep it stable: changing it signs everyone out
 #                                     and makes every machine sign in again.
-#   MUXCLOUD_ADMIN_EMAIL              seed administrator email (default admin@muxcloud.local). Created at startup when no
-#                                     user has this email, so a new address adds another administrator.
+#   MUXCLOUD_ADMIN_EMAIL              seed administrator email (default from muxcloud.json, admin@muxcloud.local).
+#                                     Created at startup when no user has this email, so a new address adds another
+#                                     administrator.
 #   MUXCLOUD_ADMIN_PASSWORD           that administrator's first password (used only when it is created)
-#   MUXCLOUD_PUBLIC_URL               the public https URL, for example https://app.usemux.ai
+#   MUXCLOUD_PUBLIC_URL               the public https URL, for example https://app.usemux.ai (default from muxcloud.json)
 #   MUXCLOUD_TRUST_FORWARDED_HEADERS  true behind a load balancer or reverse proxy that sets X-Forwarded-For/-Proto
-#   MUXCLOUD_EMAIL_PROVIDER           File (default, writes to ./email-outbox) or Mailgun
+#   MUXCLOUD_EMAIL_PROVIDER           File (the muxcloud.json default, writes to ./email-outbox) or Mailgun
 #   MUXCLOUD_MAILGUN_API_KEY          Mailgun key when the provider is Mailgun
 #   MUXCLOUD_EXPO_ACCESS_TOKEN        optional, for mobile push notifications
 #   MUXCLOUD_PORT                     host port (default 8800)
 #   MUXCLOUD_SERVER_IMAGE             server image (default jchristn77/muxcloud-server:v3.0.0)
 # Profiles "mysql" and "sqlserver" start those engines instead; point MUXCLOUD_DB_TYPE and MUXCLOUD_DB_SERVER at them.
+#
+# Non-secret values left unset here come from muxcloud.json instead, so administrators can change them on the dashboard's
+# Server settings page. A value set by an environment variable is shown there as read only.
+#
+# muxcloud.json is mounted read-write so the Server settings page (PUT /v3.0/api/admin/settings) can save changes; the
+# server rewrites it in place. To lock settings, append :ro to its volume line; the page then shows them read only.
+# "Restart server" on that page (POST /v3.0/api/admin/restart) makes the server exit with code 75, and the
+# restart: unless-stopped policy below starts it again.
 
 name: muxcloud
 
@@ -70,11 +79,13 @@ services:
     volumes:
       - muxcloud-sqlserver:/var/opt/mssql
 
-  # Creates the bind-mounted folders and gives them to the server's non-root user (uid 1654 in the .NET image).
+  # Creates the bind-mounted folders and gives them to the server's non-root user (uid 1654 in the .NET image), and
+  # lets that user's group write muxcloud.json while the file stays yours on the host.
   muxcloud-init:
     image: busybox:1.37
-    command: ["sh", "-c", "chown -R 1654:1654 /init/data /init/logs /init/email-outbox"]
+    command: ["sh", "-c", "chown -R 1654:1654 /init/data /init/logs /init/email-outbox && chgrp 1654 /init/muxcloud.json && chmod g+rw /init/muxcloud.json"]
     volumes:
+      - ./muxcloud.json:/init/muxcloud.json
       - ./data:/init/data
       - ./logs:/init/logs
       - ./email-outbox:/init/email-outbox
@@ -94,15 +105,15 @@ services:
       MUXCLOUD_SETTINGS_FILE: /app/muxcloud.json
       MUXCLOUD_DB_PASSWORD: ${MUXCLOUD_DB_PASSWORD:?set MUXCLOUD_DB_PASSWORD}
       MUXCLOUD_AUTH_SIGNING_KEY: ${MUXCLOUD_AUTH_SIGNING_KEY:?set MUXCLOUD_AUTH_SIGNING_KEY to 64+ random characters}
-      MUXCLOUD_ADMIN_EMAIL: ${MUXCLOUD_ADMIN_EMAIL:-admin@muxcloud.local}
+      MUXCLOUD_ADMIN_EMAIL: ${MUXCLOUD_ADMIN_EMAIL:-}
       MUXCLOUD_ADMIN_PASSWORD: ${MUXCLOUD_ADMIN_PASSWORD:-}
-      MUXCLOUD_PUBLIC_URL: ${MUXCLOUD_PUBLIC_URL:-http://127.0.0.1:8800}
-      MUXCLOUD_TRUST_FORWARDED_HEADERS: ${MUXCLOUD_TRUST_FORWARDED_HEADERS:-false}
-      MUXCLOUD_EMAIL_PROVIDER: ${MUXCLOUD_EMAIL_PROVIDER:-File}
+      MUXCLOUD_PUBLIC_URL: ${MUXCLOUD_PUBLIC_URL:-}
+      MUXCLOUD_TRUST_FORWARDED_HEADERS: ${MUXCLOUD_TRUST_FORWARDED_HEADERS:-}
+      MUXCLOUD_EMAIL_PROVIDER: ${MUXCLOUD_EMAIL_PROVIDER:-}
       MUXCLOUD_MAILGUN_API_KEY: ${MUXCLOUD_MAILGUN_API_KEY:-}
       MUXCLOUD_EXPO_ACCESS_TOKEN: ${MUXCLOUD_EXPO_ACCESS_TOKEN:-}
     volumes:
-      - ./muxcloud.json:/app/muxcloud.json:ro
+      - ./muxcloud.json:/app/muxcloud.json
       - ./data:/app/data
       - ./logs:/app/logs
       - ./email-outbox:/app/email-outbox

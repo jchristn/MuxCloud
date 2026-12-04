@@ -337,7 +337,7 @@ Each of these is a bug in 2.1.0, found during analysis (`mux-endpoint-analysis.m
 
 **P2.13 Every writer on the new path.** The TUI and desktop call `EndpointMutations` directly. REST callers reach it through the P3.1 routes. Done when: nothing outside `EndpointStore` calls `SaveEndpoints`, and the P2.11 suite passes.
 
-**P2.14 File watcher and change events.** `EndpointsFileWatcher` (modeled on `SessionStoreWatcher`, with its debounce and poll fallback) and a general `ConfigFileWatcher` raise `endpoints_changed` and `config_changed` for any change to the files, including hand edits and other processes. Every surface subscribes and reloads: the desktop model picker and Endpoints window, the TUI endpoint controller, the dashboard, and VS Code. Tests: `EndpointStoreSuite`, `EndpointMutationsSuite`, `EndpointsWatcherSuite` (section 12.2).
+**P2.14 File watcher and change events.** `EndpointsFileWatcher` (modeled on `SessionStoreWatcher`, with its debounce and poll fallback) and a general `ConfigFileWatcher` raise `endpoints_changed` and `config_changed` for any change to the files, including hand edits and other processes. Every surface subscribes and reloads: the desktop model picker and Endpoints window, the TUI endpoint controller (through `ConfigChangeSubscription`, wired after the MuxTuiApp split), the dashboard, and VS Code. Tests: `EndpointStoreSuite`, `EndpointMutationsSuite`, `EndpointsWatcherSuite` (section 12.2).
 
 Phase 2 notes (as built, 2026-12-03):
 - Until P3.1 removes it, the whole-list `PUT /v3.0/api/endpoints` is an upsert matched by id, then name. Endpoints not sent are kept; deleting goes only through `DELETE`.
@@ -345,6 +345,12 @@ Phase 2 notes (as built, 2026-12-03):
 - REST mutations record origin `rest` for every caller until P3 adds a relay marker to the request.
 - P2.10 keeps the two existing suites (`HttpApi`, `TunnelRelay`) in their own files rather than splitting further, so case ids and result history are unchanged.
 - P2.7 removed the em-dashes and `localhost` from the authored desktop strings rather than carrying them into the generated per-locale files.
+- P2.14: the watchers live in `Mux.Core` (`EndpointsFileWatcher`, `ConfigFileWatcher`, `ConfigChangeSubscription`); the local server forwards their events on `/v3.0/ws` to `all: true` subscribers. `config_changed` carries the section and file name, not item ids, until P3.2. Suppressing the sync engine's own writes is opt-in (`EndpointMutations.SuppressFileEvents`) and works only within the writing process.
+
+Phase 3 notes (as built):
+- P3.13: the capability constant is `TunnelCapabilities.EndpointSync` ("endpoints.sync"), matching P6.1. `TunnelCapabilities.Base` holds the five relay capabilities and `OptIn` the gated ones; the relay advertises `Base` plus enabled opt-ins, and Mux advertises its explicit `CloudTunnelCapabilities.Implemented` list, with endpoint sync off until phase 6. The legacy `/v1.0/tunnel` path is `TunnelEndpoint.LegacyPath`. Tenant fields in the welcome wait for P3.8.
+- P3.11: suite id `SettingsAdmin` (file `SettingsAdminSuites.cs`). Field metadata covers 65 settings; a 400 carries per-field `errors` (`UnknownSetting`, `InvalidType`, `OutOfRange`, `InvalidValue`, `Required`, `EnvironmentOverridden`) through `SettingsErrorResponse` until P3.5's `ErrorResponse` replaces it. Docker mounts `muxcloud.json` read-write. Hand edits to the file are not watched.
+- P3.4: `docs/CONFORMANCE.md` section 1.4 lists three AUTH points no decision records yet: the local key in clear text when the user binds a non-loopback address without TLS, Mux's `/v3.0/api/session` in place of `/token` routes (D14 covers only Mux Cloud), and AUTH-9 and AUTH-12, now assigned to P3.1 and P5.1.
 
 ---
 
@@ -352,7 +358,7 @@ Phase 2 notes (as built, 2026-12-03):
 
 ### 6.1 Mux
 
-**P3.1 REST contract `/v3.0`** (audit workstream W2, rows `BA-6`, `BA-7`, `BA-11` to `BA-15`, `BA-20`, `BA-23`, `BA-24`, `BA-30`, `BA-31`, `AUTH-10`).
+**P3.1 REST contract `/v3.0`** (audit workstream W2, rows `BA-6`, `BA-7`, `BA-11` to `BA-15`, `BA-20`, `BA-23`, `BA-24`, `BA-30`, `BA-31`, `AUTH-9`, `AUTH-10`).
 - Routes register in Watson's PreAuthentication and PostAuthentication tables with `OpenApiRouteMetadata`. The `AuthenticateRequest` hook builds a typed `RequestContext`, and handlers are `async Task HandlerAsync(HttpContextBase ctx)`.
 - `Requests/` and `Responses/` DTOs only. No `JsonNode`, no anonymous objects, no Core models on the wire.
 - camelCase serializer. `ErrorResponse` and a central `ErrorCodes` class. The status codes from section 2.3.
@@ -456,7 +462,7 @@ Workstream and row ids refer to `muxcloud-compliance-audit.md`.
 **P3.11 Runtime settings** (W7):
 - `PUT /v3.0/api/admin/settings` with per-field errors and secret-preserving writes.
 - Field metadata.
-- `POST /v3.0/api/admin/restart`.
+- `POST /v3.0/api/admin/restart` (drains, exits 75 so the supervisor restarts it).
 - Live reload for safe sections.
 - A writable settings mount in Docker.
 - Clamps everywhere.
@@ -466,7 +472,7 @@ Workstream and row ids refer to `muxcloud-compliance-audit.md`.
 
 **P3.13 Tunnel protocol 3** (D25, D26).
 
-- **Version and path.** `TunnelProtocol.CurrentVersion` and `MinimumSupportedVersion` become 3, and the tunnel path becomes `/v3.0/tunnel`. A version-1 or version-2 hello is closed with 4426 and the reason "Update mux to 3.0 to reconnect to Mux Cloud", which Mux 2.x already shows. A connection to `/v1.0/tunnel` gets the same answer.
+- **Version and path.** `TunnelProtocol.CurrentVersion` and `MinimumSupportedVersion` become 3, and the tunnel path becomes `/v3.0/tunnel`. A version-1 or version-2 hello is closed with 4426 and the reason "Update mux to 3.0 to reconnect to Mux Cloud", which Mux 2.x already shows. A WebSocket connection to `/v1.0/tunnel` is accepted only to be closed with 4426 and the same reason.
 - **Tenant context.** The machine credential is tenant-bound (P3.8). The welcome carries `tenantId` and `tenantName`.
 - **Capabilities.**
   - `TunnelCapabilities.Base` lists the relay capabilities.
@@ -533,7 +539,7 @@ Phase 5 tasks have no dependency on phases 2 to 4 beyond what each names. Run th
 
 **P5.1 Telemetry** (MuxCloud W8, Mux W11):
 - **MuxCloud:** a collector on the `Watson` and `MuxCloud` meters and activity sources, exporting OTLP with an optional internal `/metrics`. Meters and spans on auth, sessions, enrollment, tunnel lifecycle, relay by kind, events, push, email, database, and maintenance. Histograms in `_seconds`. Prometheus, Tempo, Grafana, and Loki in docker compose under a profile, with domain dashboards in `assets/grafana/`.
-- **Mux:** add the missing instruments for the cloud tunnel and relay, MCP inbound calls, config writes, and auth, plus a `mux-cloud.json` Grafana dashboard.
+- **Mux:** add the missing instruments for the cloud tunnel and relay, MCP inbound calls, config writes, and auth (`AUTH-12`: `mux_auth_requests_total{scheme, result}` and `mux_authz_denials_total{reason}`), plus a `mux-cloud.json` Grafana dashboard.
 - **Labels:** low cardinality, with no ids, names, URLs, or secrets.
 
 **P5.2 Test architecture, MuxCloud** (W9):

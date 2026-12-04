@@ -18,6 +18,16 @@ namespace MuxCloud.Core.Services
     /// </summary>
     public class SessionService
     {
+        #region Public-Members
+
+        /// <summary>
+        /// Tenant and account active flags checked on sign-in, refresh, and every session validation. Invalidate an entry
+        /// after changing a tenant's or account's active flag.
+        /// </summary>
+        public ActiveStatusCache Status { get; }
+
+        #endregion
+
         #region Private-Members
 
         private readonly DatabaseDriverBase _Db;
@@ -51,6 +61,7 @@ namespace MuxCloud.Core.Services
             _Protector = protector;
             _Audit = audit;
             _Hasher = new PasswordHasher { Iterations = settings.Auth.PasswordIterations };
+            Status = new ActiveStatusCache(db, settings.Auth.StatusCacheSeconds);
             _LoginLimiter = new AttemptLimiter(settings.Auth.MaxLoginFailures, TimeSpan.FromSeconds(settings.Auth.LoginFailureWindowSeconds), TimeSpan.FromSeconds(settings.Auth.LockoutSeconds));
         }
 
@@ -83,7 +94,7 @@ namespace MuxCloud.Core.Services
             }
 
             _LoginLimiter.Reset(emailKey);
-            if (!user.Active) throw new AccessDeniedException(ErrorCodes.AccountDisabled, "This account is disabled.");
+            if (!user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) throw new AccessDeniedException(ErrorCodes.AccountDisabled, "This account is disabled.");
             if (_Settings.Auth.RequireEmailVerification && user.EmailVerifiedUtc == null) throw new AccessDeniedException(ErrorCodes.EmailNotVerified, "Verify your email address before signing in.");
             if (user.PasswordIterations != _Hasher.Iterations || user.PasswordAlgorithm != Constants.PasswordAlgorithm)
             {
@@ -150,6 +161,7 @@ namespace MuxCloud.Core.Services
                 if (reused != null && reused.RevokedUtc == null)
                 {
                     reused.RevokedUtc = now;
+                    reused.Active = false;
                     reused.RevocationReason = "refresh token reuse";
                     await _Db.Sessions.UpdateAsync(reused, token).ConfigureAwait(false);
                     await _Audit.WriteAsync("auth.refresh", "denied", reused.TenantId, reused.UserId, "session", reused.Id, sourceIp, "refresh token reuse; session revoked", token).ConfigureAwait(false);
@@ -158,15 +170,17 @@ namespace MuxCloud.Core.Services
                 throw AuthenticationRequiredException.InvalidToken("The refresh token is invalid.");
             }
 
-            if (session.RevokedUtc != null || session.RefreshExpiresUtc <= now) throw AuthenticationRequiredException.InvalidToken("The session has ended. Sign in again.");
+            if (session.RevokedUtc != null || !session.Active || session.RefreshExpiresUtc <= now) throw AuthenticationRequiredException.InvalidToken("The session has ended. Sign in again.");
             User? user = await _Db.Users.ReadAsync(session.TenantId, session.UserId, token).ConfigureAwait(false);
-            if (user == null || !user.Active) throw AuthenticationRequiredException.InvalidToken("The session has ended. Sign in again.");
+            if (user == null || !user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) throw AuthenticationRequiredException.InvalidToken("The session has ended. Sign in again.");
             string newRefresh = SecretHash.CreateToken(Constants.RefreshTokenPrefix);
             session.PreviousRefreshTokenHash = session.RefreshTokenHash;
             session.RefreshTokenHash = SecretHash.Sha256Hex(newRefresh);
-            session.RefreshExpiresUtc = now.AddDays(_Settings.Auth.RefreshTokenDays);
+            session.RefreshExpiresUtc = RefreshExpiry(user, now);
+            session.AccessExpiresUtc = AccessExpiry(user, session, now);
             session.LastUsedUtc = now;
             await _Db.Sessions.UpdateAsync(session, token).ConfigureAwait(false);
+            await _Audit.WriteAsync("auth.refresh", "success", session.TenantId, session.UserId, "session", session.Id, sourceIp, null, token).ConfigureAwait(false);
             return BuildResult(user, session, newRefresh);
         }
 
@@ -182,9 +196,9 @@ namespace MuxCloud.Core.Services
             DateTime now = DateTime.UtcNow;
             if (payload == null || payload.ExpiresUtc <= now) return null;
             AuthSession? session = await _Db.Sessions.ReadAsync(payload.SessionId, token).ConfigureAwait(false);
-            if (session == null || session.RevokedUtc != null || session.UserId != payload.UserId) return null;
+            if (session == null || session.RevokedUtc != null || !session.Active || session.UserId != payload.UserId) return null;
             User? user = await _Db.Users.ReadAsync(payload.TenantId, payload.UserId, token).ConfigureAwait(false);
-            if (user == null || !user.Active) return null;
+            if (user == null || !user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) return null;
             if (now - session.LastUsedUtc > _TouchInterval)
             {
                 session.LastUsedUtc = now;
@@ -205,27 +219,30 @@ namespace MuxCloud.Core.Services
         public async Task<AuthenticatedPrincipal?> ValidateSessionAsync(string tenantId, string userId, string sessionId, CancellationToken token = default)
         {
             AuthSession? session = await _Db.Sessions.ReadAsync(sessionId, token).ConfigureAwait(false);
-            if (session == null || session.RevokedUtc != null || session.UserId != userId || session.RefreshExpiresUtc <= DateTime.UtcNow) return null;
+            if (session == null || session.RevokedUtc != null || !session.Active || session.UserId != userId || session.RefreshExpiresUtc <= DateTime.UtcNow) return null;
             User? user = await _Db.Users.ReadAsync(tenantId, userId, token).ConfigureAwait(false);
-            if (user == null || !user.Active) return null;
+            if (user == null || !user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) return null;
             return new AuthenticatedPrincipal { User = user, Session = session };
         }
 
         /// <summary>
-        /// Revoke a session.
+        /// Revoke a session and audit it (session.revoke, with the reason).
         /// </summary>
         /// <param name="session">Session.</param>
-        /// <param name="reason">Reason.</param>
+        /// <param name="reason">Reason, for example "signed out".</param>
+        /// <param name="sourceIp">Requester IP, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
         /// <exception cref="ArgumentNullException">session is null.</exception>
-        public async Task RevokeSessionAsync(AuthSession session, string reason, CancellationToken token = default)
+        public async Task RevokeSessionAsync(AuthSession session, string reason, string? sourceIp, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(session);
             if (session.RevokedUtc != null) return;
             session.RevokedUtc = DateTime.UtcNow;
+            session.Active = false;
             session.RevocationReason = reason ?? String.Empty;
             await _Db.Sessions.UpdateAsync(session, token).ConfigureAwait(false);
+            await _Audit.WriteAsync("session.revoke", "success", session.TenantId, session.UserId, "session", session.Id, sourceIp, session.RevocationReason, token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -241,7 +258,7 @@ namespace MuxCloud.Core.Services
             ArgumentNullException.ThrowIfNull(user);
             AuthSession? session = await _Db.Sessions.ReadAsync(sessionId, token).ConfigureAwait(false);
             if (session == null || session.UserId != user.Id || session.TenantId != user.TenantId) throw new ResourceNotFoundException("Session");
-            await RevokeSessionAsync(session, "revoked by user", token).ConfigureAwait(false);
+            await RevokeSessionAsync(session, "revoked by user", null, token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -269,15 +286,20 @@ namespace MuxCloud.Core.Services
             {
                 TenantId = user.TenantId,
                 UserId = user.Id,
+                AccountId = user.AccountId,
+                PrincipalType = user.IsAdmin ? "Administrator" : "User",
+                AuthScheme = client == "mobile" ? "Bearer" : "Cookie",
                 Client = client,
                 DeviceName = deviceName,
                 SourceIp = AccountInput.Truncate(sourceIp, 64),
                 UserAgent = AccountInput.Truncate(userAgent, 500),
                 RefreshTokenHash = SecretHash.Sha256Hex(refresh),
-                RefreshExpiresUtc = now.AddDays(_Settings.Auth.RefreshTokenDays),
+                RefreshExpiresUtc = RefreshExpiry(user, now),
                 LastUsedUtc = now,
-                CreatedUtc = now
+                CreatedUtc = now,
+                LastUpdateUtc = now
             };
+            session.AccessExpiresUtc = AccessExpiry(user, session, now);
             await _Db.Sessions.CreateAsync(session, token).ConfigureAwait(false);
             return BuildResult(user, session, refresh);
         }
@@ -285,8 +307,7 @@ namespace MuxCloud.Core.Services
         private LoginResult BuildResult(User user, AuthSession session, string refresh)
         {
             DateTime now = DateTime.UtcNow;
-            DateTime accessExpires = now.AddMinutes(_Settings.Auth.AccessTokenMinutes);
-            if (accessExpires > session.RefreshExpiresUtc) accessExpires = session.RefreshExpiresUtc;
+            DateTime accessExpires = session.AccessExpiresUtc;
             AccessTokenPayload payload = new AccessTokenPayload
             {
                 SessionId = session.Id,
@@ -306,6 +327,18 @@ namespace MuxCloud.Core.Services
                 RefreshToken = refresh,
                 RefreshTokenExpiresUtc = session.RefreshExpiresUtc
             };
+        }
+
+        // System administrators get shorter access tokens and sessions (AUTH-5).
+        private DateTime RefreshExpiry(User user, DateTime now)
+        {
+            return user.IsAdmin ? now.AddHours(_Settings.Auth.AdminSessionHours) : now.AddDays(_Settings.Auth.RefreshTokenDays);
+        }
+
+        private DateTime AccessExpiry(User user, AuthSession session, DateTime now)
+        {
+            DateTime expires = now.AddMinutes(user.IsAdmin ? _Settings.Auth.AdminAccessTokenMinutes : _Settings.Auth.AccessTokenMinutes);
+            return expires > session.RefreshExpiresUtc ? session.RefreshExpiresUtc : expires;
         }
 
         #endregion

@@ -151,6 +151,13 @@ namespace MuxCloud.Core
         public static readonly IReadOnlyList<string> FeatureKeys = new List<string> { FeatureWebAccess, FeatureMobileAccess, FeatureMachinesMax, FeatureConcurrentStreamsMax };
 
         /// <summary>
+        /// Feature keys added after the initial schema, with the migration each shipped in, so existing plans gain them
+        /// (<see cref="Services.DatabaseSeeder.SeedFeatureKeysAsync"/>). Every key added to <see cref="FeatureKeys"/> from
+        /// now on is listed here too. Empty in 3.0.0: no key was added.
+        /// </summary>
+        public static readonly IReadOnlyList<Models.FeatureKeyIntroduction> FeatureKeyIntroductions = new List<Models.FeatureKeyIntroduction>();
+
+        /// <summary>
         /// Code of the plan new accounts are subscribed to.
         /// </summary>
         public const string FreePlanCode = "free";

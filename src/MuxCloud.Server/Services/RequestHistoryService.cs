@@ -112,38 +112,39 @@ namespace MuxCloud.Server.Services
         }
 
         /// <summary>
-        /// Summarize a range into buckets, including empty ones.
+        /// Summarize requests in a time range: totals and one bucket per interval, including empty ones (at most 2000). The
+        /// counting happens in SQL.
         /// </summary>
-        /// <param name="fromUtc">Start.</param>
-        /// <param name="toUtc">End.</param>
-        /// <param name="bucketMinutes">Bucket width, minimum 1.</param>
+        /// <param name="filter">Filter (method, status, path, user, tenant); its time range is ignored.</param>
+        /// <param name="fromUtc">Inclusive start.</param>
+        /// <param name="toUtc">Exclusive end.</param>
+        /// <param name="bucketMinutes">Bucket width in minutes, clamped to 1 to 10080.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Summary.</returns>
-        public async Task<RequestHistorySummary> SummarizeAsync(DateTime fromUtc, DateTime toUtc, int bucketMinutes, CancellationToken token = default)
+        /// <exception cref="ArgumentNullException">filter is null.</exception>
+        public async Task<RequestHistorySummary> SummarizeAsync(RequestHistoryFilter filter, DateTime fromUtc, DateTime toUtc, int bucketMinutes, CancellationToken token = default)
         {
+            ArgumentNullException.ThrowIfNull(filter);
             bucketMinutes = Math.Clamp(bucketMinutes, 1, 10080);
-            List<RequestHistoryEntry> rows = await _Db.RequestHistory.ListRangeAsync(fromUtc, toUtc, token).ConfigureAwait(false);
-            RequestHistorySummary summary = new RequestHistorySummary
+            List<RequestHistoryBucket> filled = await _Db.RequestHistory.SummarizeAsync(filter, fromUtc, toUtc, bucketMinutes * 60, token).ConfigureAwait(false);
+            Dictionary<DateTime, RequestHistoryBucket> byStart = filled.ToDictionary(b => b.BucketStartUtc);
+            RequestHistorySummary summary = new RequestHistorySummary();
+            double weighted = 0;
+            foreach (RequestHistoryBucket bucket in filled)
             {
-                TotalCount = rows.Count,
-                TotalSuccess = rows.Count(r => r.StatusCode < 400),
-                TotalFailure = rows.Count(r => r.StatusCode >= 400),
-                AverageDurationMs = rows.Count == 0 ? 0 : rows.Average(r => r.DurationMs)
-            };
+                long count = bucket.SuccessCount + bucket.FailureCount;
+                summary.TotalSuccess += bucket.SuccessCount;
+                summary.TotalFailure += bucket.FailureCount;
+                weighted += bucket.AverageDurationMs * count;
+            }
+
+            summary.TotalCount = summary.TotalSuccess + summary.TotalFailure;
+            summary.AverageDurationMs = summary.TotalCount == 0 ? 0 : weighted / summary.TotalCount;
             TimeSpan width = TimeSpan.FromMinutes(bucketMinutes);
             int limit = 2000;
             for (DateTime start = fromUtc; start < toUtc && limit-- > 0; start += width)
             {
-                DateTime end = start + width;
-                List<RequestHistoryEntry> inBucket = rows.Where(r => r.CreatedUtc >= start && r.CreatedUtc < end).ToList();
-                summary.Buckets.Add(new RequestHistoryBucket
-                {
-                    BucketStartUtc = start,
-                    BucketEndUtc = end,
-                    SuccessCount = inBucket.Count(r => r.StatusCode < 400),
-                    FailureCount = inBucket.Count(r => r.StatusCode >= 400),
-                    AverageDurationMs = inBucket.Count == 0 ? 0 : inBucket.Average(r => r.DurationMs)
-                });
+                summary.Buckets.Add(byStart.TryGetValue(start, out RequestHistoryBucket? found) ? found : new RequestHistoryBucket { BucketStartUtc = start, BucketEndUtc = start + width });
             }
 
             return summary;

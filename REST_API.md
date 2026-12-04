@@ -89,7 +89,7 @@ A malformed number, boolean, or timestamp in any query parameter is `400 BadRequ
 | `GET /v3.0/api/billing/plans`, `GET /v3.0/api/admin/plans` | `priceCents` (asc), `code`, `name`, `createdUtc` | `createdUtc` |
 | `GET /v3.0/api/admin/users` | `createdUtc` (desc), `email`, `lastLoginUtc` | `createdUtc` |
 | `GET /v3.0/api/admin/accounts/{accountId}/overrides` | `createdUtc` (asc), `featureKey`, `expiresUtc` | `createdUtc` |
-| `GET /v3.0/api/admin/audit` | `createdUtc` (desc), `eventType` | `createdUtc` |
+| `GET /v3.0/api/audit` | `createdUtc` (desc), `eventType`, `result`, `sourceIp` | `createdUtc` |
 | `GET /v3.0/api/request-history` | `createdUtc` (desc), `durationMs`, `statusCode`, `path` | `createdUtc` |
 
 Name sorts ignore case.
@@ -110,15 +110,19 @@ Mux Cloud accepts exactly one of these per request:
 
 | Carrier | Used by | Details |
 | --- | --- | --- |
-| `muxcloud_session` cookie | Browser (cloud dashboard, relayed machine dashboard) | Set by `POST /v3.0/api/auth/login` with `"client": "web"`. `HttpOnly; SameSite=Strict; Path=/`, plus `Secure` when served over HTTPS. Holds the access token (60 minutes). |
-| `muxcloud_refresh` cookie | Browser | Set alongside the session cookie. `HttpOnly; SameSite=Strict; Path=/v3.0/api/auth`, plus `Secure` over HTTPS. Holds the refresh token (30 days). Only sent to the auth routes. |
+| `muxcloud_session` cookie | Browser (cloud dashboard, relayed machine dashboard) | Set by `POST /v3.0/api/auth/login` with `"client": "web"`. `HttpOnly; SameSite=Strict; Path=/`, plus `Secure` when served over HTTPS. Holds the access token (60 minutes; 15 for administrators). |
+| `muxcloud_refresh` cookie | Browser | Set alongside the session cookie. `HttpOnly; SameSite=Strict; Path=/v3.0/api/auth`, plus `Secure` over HTTPS. Holds the refresh token (30 days; 12 hours for administrators). Only sent to the auth routes. |
 | `Authorization: Bearer <accessToken>` | Mobile app, scripts | Tokens are returned in the login body when `"client": "mobile"`. |
 
 **Cookie requests that change state** (any method other than GET, HEAD, and OPTIONS) must carry an `Origin` header equal to the server's public origin (`https://app.usemux.ai` in production, `Server.PublicUrl` in settings). Otherwise the server returns `403 OriginNotAllowed`. Bearer requests are not Origin-checked.
 
 Access tokens are opaque (AES-256 encrypted with a random IV, backed by a server-side session row) and revocable. Refresh tokens rotate on every use. A refresh token that has already been used revokes its whole session.
 
-Auth routes are rate limited per IP and per email. Ten failed logins for one email within 15 minutes lock that email for 15 minutes (`429 TooManyAttempts` with `Retry-After`).
+Auth routes are rate limited per IP and per email. Ten failed logins for one email within 15 minutes lock that email for 15 minutes (`429 TooManyAttempts` with `Retry-After`). Separately, each source IP gets a budget of requests per window on each of signup, login, refresh, logout, machine enroll, and machine sign-out (`Auth.IpAuthRequestsPerWindow`, default 60, per `Auth.IpAuthWindowSeconds`, default 300). Over budget, the route returns `429 TooManyAttempts` with `Retry-After` before doing any work.
+
+Access token lifetime is `Auth.AccessTokenMinutes` (default 60, range 15 to 60). Administrator sessions are shorter: `Auth.AdminAccessTokenMinutes` (default 15) and `Auth.AdminSessionHours` (default 12) instead of `Auth.RefreshTokenDays`. A session stops working, and sign in and refresh are refused, as soon as its user, account, or tenant is disabled (`403 AccountDisabled` on sign in, `401` otherwise; tenant and account status is cached for up to `Auth.StatusCacheSeconds`, default 30).
+
+Denied requests are audited: every `401`, `403`, and `429`, and every `404` for a signed-in caller on a route with an identifier, writes an `authorization.denied` (or, for `429`, `rate_limit.exceeded`) audit record with the method, path, route template, status code, authentication and authorization results, and the `X-Correlation-Id` and W3C `traceparent` trace identifiers when sent. At most `Auth.DenialAuditsPerIpPerMinute` (default 30) are written per source IP per minute; the next record written for that IP says how many were skipped. Wrong-password sign ins are audited as `auth.login` failures instead.
 
 ---
 
@@ -659,8 +663,10 @@ Every admin route requires a user with `isAdmin: true`. Anyone else gets `403 Fo
 | `GET /v3.0/api/admin/accounts/{accountId}/overrides` | Paged entitlement overrides for an account |
 | `POST /v3.0/api/admin/accounts/{accountId}/overrides` | `{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }` returns `201` with the override |
 | `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}` | `204` |
-| `GET /v3.0/api/admin/audit` | Paged audit records. Filter with `eventType`, `userId`, `fromUtc`, and `toUtc`. |
-| `GET /v3.0/api/admin/settings` | Effective server settings with secrets shown as `"(set)"` or `"(not set)"`, and environment-overridden fields listed in `environmentOverrides`. Read only in 2.0.0. |
+| `GET /v3.0/api/admin/settings` | Saved server settings with secrets shown as `"(set)"` or `"(not set)"`, plus field metadata and status. See [Runtime settings](#runtime-settings). |
+| `GET /v3.0/api/admin/settings/fields` | Field metadata only: an array of field objects. |
+| `PUT /v3.0/api/admin/settings` | Change settings. `200` with the saved settings, `400 ValidationFailed` with per-field `errors`, `409 SettingsNotWritable`. Audited as `admin.settings.update`. |
+| `POST /v3.0/api/admin/restart` | `202 { "accepted": true }`, then the server drains its tunnels and exits so its supervisor starts it again. `409 RestartUnavailable` when the host cannot restart it. Audited as `admin.restart`. |
 | `POST /v3.0/api/admin/email/test` | `{ "to": "ops@example.com" }` sends the admin test email. Returns `202`. |
 
 User object (the admin routes and `GET /v3.0/api/account` return the same shape):
@@ -683,42 +689,139 @@ User object (the admin routes and `GET /v3.0/api/account` return the same shape)
 
 `active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in.
 
-Audit record (`GET /v3.0/api/admin/audit` returns a page of these):
-
-```json
-{
-  "id": "aud_...",
-  "eventType": "auth.login",
-  "result": "success",
-  "reason": "",
-  "userId": "usr_...",
-  "tenantId": "ten_...",
-  "principal": "ada@example.com",
-  "resourceType": "session",
-  "resourceId": "ses_...",
-  "sourceIp": "203.0.113.7",
-  "requestId": "",
-  "message": "web",
-  "createdUtc": "2026-11-18T09:00:00.0000000Z"
-}
-```
-
-`principal` is the acting user's email when known, the user identifier when the user no longer exists, and `system` when no user was involved. `result` is `success`, `failure`, or `denied`.
-
 Entitlement override (the override routes return these; `limit` and `expiresUtc` are always present):
 
 ```json
 { "id": "eno_...", "accountId": "acct_...", "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null, "createdUtc": "2026-11-18T09:00:00.0000000Z" }
 ```
 
-### Request history
+### Runtime settings
 
-These are admin routes. Bodies are never captured for relay routes.
+`GET /v3.0/api/admin/settings` returns:
+
+```json
+{
+  "settings": { "server": { "publicUrl": "https://app.usemux.ai", "...": "..." }, "auth": { "signingKey": "(set)", "accessTokenMinutes": 60, "...": "..." }, "...": {} },
+  "environmentOverrides": [ "Database.Password", "Auth.SigningKey" ],
+  "fields": [ { "path": "auth.accessTokenMinutes", "...": "..." } ],
+  "pendingRestart": [ "rest.port" ],
+  "writable": true,
+  "restartAvailable": true,
+  "changed": []
+}
+```
+
+- `settings` holds the saved values. A restart-mode field changed since the server started shows its new value and is listed in `pendingRestart`.
+- `writable` is false when the settings file is missing or mounted read only; updates then answer `409 SettingsNotWritable`.
+- `restartAvailable` is false when the process was started by a host that cannot restart it (for example an embedding test host).
+- `changed` lists the paths an update changed (always empty on `GET`).
+
+Field object (`fields` and `GET /v3.0/api/admin/settings/fields`):
+
+```json
+{
+  "path": "auth.accessTokenMinutes",
+  "section": "auth",
+  "type": "integer",
+  "applyMode": "live",
+  "secret": false,
+  "minimum": 15,
+  "maximum": 60,
+  "default": 60,
+  "allowedValues": [],
+  "format": "any",
+  "environmentVariable": null,
+  "environmentOverridden": false,
+  "pendingRestart": false,
+  "description": "Access token lifetime in minutes."
+}
+```
+
+- `type` is `string`, `integer`, `boolean`, `enum` (one of `allowedValues`), `stringList`, or `syslogServerList` (an array of `{ "hostname", "port" }`).
+- `applyMode` is `live` (applies to the running server at once) or `restart` (saved now, applied at the next start).
+- `format` constrains strings: `any`, `notBlank`, `url` (absolute http or https), `email`, `hostname`, or `signingKey` (32 characters or more).
+- `default` is null for secrets. Paths are camelCase and match the JSON of `settings`. Clients label fields by path.
+
+Live fields: `server.trustForwardedHeaders`; `auth.accessTokenMinutes`, `auth.adminAccessTokenMinutes`, `auth.adminSessionHours`, `auth.refreshTokenDays`, `auth.minimumPasswordLength`, `auth.requireEmailVerification`, `auth.termsVersion`; `email.fromName`, `email.fromAddress`, and `email.mailgun.*`; every `tunnel.*` field except the handshake failure limits (heartbeat and stream limits apply to tunnels that connect afterwards); every `requestHistory.*` and `push.*` field. Everything else needs a restart.
+
+`PUT /v3.0/api/admin/settings` takes an object of the same shape as `settings`, with any subset of sections and fields. Property names match ignoring case, so the settings file's PascalCase names work too. Sending back the whole `settings` object from `GET` is safe:
+
+- Secrets sent as `"(set)"`, `"(not set)"`, or `null` are left unchanged. Any other value replaces the secret, and the response never echoes it.
+- A field set by an environment variable may only be sent with its current value; any other value is an `EnvironmentOverridden` error.
+- Unchanged values are skipped. `createdUtc` is ignored.
+- Nothing changes when any field is invalid. The answer is the standard [error body](#errors) with code `ValidationFailed` and one entry per field in `errors`:
+
+```json
+{
+  "code": "ValidationFailed",
+  "message": "2 settings are invalid.",
+  "requestId": "req_...",
+  "errors": [
+    { "field": "auth.accessTokenMinutes", "code": "OutOfRange", "message": "auth.accessTokenMinutes must be between 15 and 60." },
+    { "field": "email.provider", "code": "InvalidValue", "message": "email.provider must be one of disabled, file, mailgun." }
+  ]
+}
+```
+
+Field error codes: `UnknownSetting`, `InvalidType`, `OutOfRange`, `InvalidValue`, `Required`, `EnvironmentOverridden`.
+
+Changes are written to the settings file in place (so a single-file Docker bind mount works; mount it read-write), then live fields are applied. The request body is never captured in request history.
+
+`POST /v3.0/api/admin/restart` answers `202`, drains machine tunnels (machines reconnect after `tunnel.drainRetryAfterSeconds`), and exits with code 75. The Docker compose file's `restart: unless-stopped` policy, or a systemd unit with `Restart=on-failure`, starts the server again. Run outside a supervisor, the process simply exits.
+
+### Audit
+
+Audit records are tenant-scoped. A signed-in user sees only their own tenant's records (`403 Forbidden` for another `tenantId`, `404 NotFound` for another tenant's record). A system administrator sees every tenant, or one with `tenantId`. Only administrators delete. (Removed in 3.0.0: `GET /v3.0/api/admin/audit`.)
 
 | Route | Description |
 | --- | --- |
-| `GET /v3.0/api/request-history` | Paged list without bodies. Filters: `method`, `statusCode` (exact), `statusMin` and `statusMax` (inclusive), `failed` (`true` for 400 and above, `false` for below), `minDurationMs` and `maxDurationMs` (inclusive), `requestId` (the `X-Request-Id` the request was answered with), `pathContains`, `fromUtc`, `toUtc`, `userId`. |
-| `GET /v3.0/api/request-history/summary?fromUtc=&toUtc=&bucketMinutes=` | `{ "totalCount", "totalSuccess", "totalFailure", "averageDurationMs", "buckets": [ { "bucketStartUtc", "bucketEndUtc", "successCount", "failureCount", "averageDurationMs" } ] }`. Empty buckets are filled in. |
+| `GET /v3.0/api/audit` | Paged audit records, newest first, with the [list parameters](#lists). Filters: `tenantId`, `eventType`, `result`, `userId`, `sourceIp`, `fromUtc`, `toUtc`. |
+| `GET /v3.0/api/audit/{id}` | One audit record |
+| `DELETE /v3.0/api/audit/{id}` | Administrators. `204`. |
+| `DELETE /v3.0/api/audit` | Administrators. Delete by the same filters; at least one is required (`400` otherwise). Returns `200 { "deletedCount": 42 }`. |
+
+Audit record:
+
+```json
+{
+  "id": "aud_...",
+  "eventType": "authorization.denied",
+  "result": "denied",
+  "reason": "Forbidden",
+  "userId": "usr_...",
+  "tenantId": "ten_...",
+  "principal": "ada@example.com",
+  "resourceType": "",
+  "resourceId": "",
+  "sourceIp": "203.0.113.7",
+  "requestId": "...",
+  "message": "Administrator access is required.",
+  "correlationId": "...",
+  "traceId": "0af7651916cd43dd8448eb211c80319c",
+  "authScheme": "Bearer",
+  "principalType": "User",
+  "sessionId": "ses_...",
+  "method": "GET",
+  "path": "/v3.0/api/admin/stats",
+  "requestType": "/v3.0/api/admin/stats",
+  "authnResult": "Success",
+  "authzResult": "DeniedImplicit",
+  "requiredPermission": "admin",
+  "statusCode": 403,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+`principal` is the acting user's email when known, the user identifier when the user no longer exists, `administrator` when an administrator outside the caller's tenant acted, and `system` when no user was involved. `result` is `success`, `failure`, or `denied`. The request fields (`method` through `statusCode`) are filled for denial records and empty (`0` for `statusCode`) otherwise. `principalType` is `User`, `Administrator`, or `Anonymous`; `authnResult` is `Success`, `Invalid` (a credential was sent but rejected), or `NotFound` (none was sent).
+
+### Request history
+
+Request history is tenant-scoped the same way as audit: a signed-in user sees, summarizes, and deletes only their own tenant's requests; a system administrator sees every tenant, or one with `tenantId`. Bodies are never captured for relay routes.
+
+| Route | Description |
+| --- | --- |
+| `GET /v3.0/api/request-history` | Paged list without bodies. Filters: `tenantId`, `method`, `statusCode` (exact), `statusMin` and `statusMax` (inclusive), `failed` (`true` for 400 and above, `false` for below), `minDurationMs` and `maxDurationMs` (inclusive), `requestId` (the `X-Request-Id` the request was answered with), `pathContains`, `fromUtc`, `toUtc`, `userId`. |
+| `GET /v3.0/api/request-history/summary?fromUtc=&toUtc=&bucketMinutes=` | `{ "totalCount", "totalSuccess", "totalFailure", "averageDurationMs", "buckets": [ { "bucketStartUtc", "bucketEndUtc", "successCount", "failureCount", "averageDurationMs" } ] }`. Counted in the database; empty buckets are filled in (at most 2000). Accepts the list filters. |
 | `GET /v3.0/api/request-history/{id}` | Full entry, including captured (truncated, redacted) bodies for non-relay routes |
 | `DELETE /v3.0/api/request-history/{id}` | `204` |
 | `DELETE /v3.0/api/request-history` | Delete by the same filters. Returns `200 { "deletedCount": 42 }`. |

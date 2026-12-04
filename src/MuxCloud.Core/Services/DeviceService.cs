@@ -169,7 +169,7 @@ namespace MuxCloud.Core.Services
             if (user == null || !user.Active) return 0;
             EffectiveEntitlements entitlements = await _Entitlements.GetAsync(user.AccountId, token).ConfigureAwait(false);
             if (!EntitlementService.IsEnabled(entitlements, Constants.FeatureMobileAccess)) return 0;
-            List<Device> devices = await _Db.Devices.ListForUserAsync(machine.TenantId, machine.UserId, token).ConfigureAwait(false);
+            List<Device> devices = (await _Db.Devices.ListForUserAsync(machine.TenantId, machine.UserId, token).ConfigureAwait(false)).Where(d => d.Active).ToList();
             if (devices.Count == 0) return 0;
             string title = String.IsNullOrWhiteSpace(machine.Name) ? "Mux" : machine.Name;
             string body = status.Kind == MachineStatusKinds.ApprovalRequested ? "A tool is waiting for your approval." : "A run finished.";

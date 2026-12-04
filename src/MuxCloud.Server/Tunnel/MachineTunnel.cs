@@ -40,7 +40,7 @@ namespace MuxCloud.Server.Tunnel
         public MachineConnection Connection { get; }
 
         /// <summary>
-        /// Capabilities in effect.
+        /// Capabilities in effect: the set negotiated in the handshake (see <see cref="TunnelCapabilities"/>). Never null.
         /// </summary>
         public IReadOnlyList<string> Capabilities { get; }
 
@@ -104,6 +104,7 @@ namespace MuxCloud.Server.Tunnel
         private readonly ConcurrentDictionary<string, RelayStream> _Streams = new ConcurrentDictionary<string, RelayStream>(StringComparer.Ordinal);
         private readonly ConcurrentDictionary<string, RelayChannel> _Channels = new ConcurrentDictionary<string, RelayChannel>(StringComparer.Ordinal);
         private readonly object _OpenLock = new object();
+        private readonly HashSet<string> _Capabilities;
         private int _MissedHeartbeats = 0;
         private long _BytesIn = 0;
         private long _BytesOut = 0;
@@ -132,13 +133,26 @@ namespace MuxCloud.Server.Tunnel
             TenantId = machine.TenantId;
             UserId = machine.UserId;
             Connection = connection;
-            Capabilities = capabilities ?? new List<string>();
+            Capabilities = new List<string>(capabilities ?? new List<string>());
+            _Capabilities = new HashSet<string>(Capabilities, StringComparer.Ordinal);
             MaxConcurrentStreams = Math.Max(1, maxConcurrentStreams);
         }
 
         #endregion
 
         #region Public-Methods
+
+        /// <summary>
+        /// Whether a capability was negotiated for this tunnel, meaning both the machine and the relay advertised it.
+        /// Opt-in capabilities such as <see cref="TunnelCapabilities.EndpointSync"/> are present only while the machine has
+        /// the feature turned on.
+        /// </summary>
+        /// <param name="capability">Capability name (ordinal comparison); null or empty returns false.</param>
+        /// <returns>True when negotiated.</returns>
+        public bool Supports(string? capability)
+        {
+            return !String.IsNullOrEmpty(capability) && _Capabilities.Contains(capability);
+        }
 
         /// <summary>
         /// Send a frame to the machine.

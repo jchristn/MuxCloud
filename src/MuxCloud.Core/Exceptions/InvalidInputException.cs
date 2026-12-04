@@ -29,6 +29,15 @@ namespace MuxCloud.Core.Exceptions
         }
 
         /// <summary>
+        /// Instantiate with a specific 400 code, for example ValidationFailed for a form with several invalid fields.
+        /// </summary>
+        /// <param name="errorCode">Stable error code.</param>
+        /// <param name="message">What was invalid.</param>
+        public InvalidInputException(string errorCode, string message) : base(errorCode, message)
+        {
+        }
+
+        /// <summary>
         /// One invalid field: sets <see cref="MuxCloudException.Field"/>, <see cref="MuxCloudException.DetailCode"/>,
         /// <see cref="MuxCloudException.Args"/>, and a single-entry <see cref="Errors"/> list.
         /// </summary>
