@@ -17,8 +17,8 @@ export interface RowAction {
 
 /**
  * List, add, edit, and delete the items of a mux configuration collection (endpoints, MCP servers, prompts,
- * subagents, hooks, commands, keybindings). Saving writes the whole collection back, the way the local mux dashboard
- * does (`PUT {Items}`), so concurrent edits on the machine and here behave identically.
+ * subagents, hooks, commands). Each save or delete changes one record (mux 3.0 has no whole-list writes), so an edit
+ * made here never overwrites a record changed meanwhile on the machine.
  */
 export function CollectionEditor({
   title,
@@ -51,9 +51,9 @@ export function CollectionEditor({
   badges?: (item: Item) => { label: string; tone?: 'neutral' | 'success' | 'danger' | 'warning' | 'info' }[];
   hints?: FieldHints;
   template: Item;
-  onSave: (items: Item[]) => Promise<void>;
-  /** Delete via a dedicated route; defaults to saving the collection without the item. */
-  onDelete?: (item: Item) => Promise<void>;
+  /** Create (`original` null) or update one record. */
+  onSave: (draft: Item, original: Item | null) => Promise<void>;
+  onDelete: (item: Item) => Promise<void>;
   actions?: RowAction[];
   addLabel?: string;
   /** Empty-list title; defaults to a generic phrase. */
@@ -84,8 +84,7 @@ export function CollectionEditor({
     setBusy(true);
     setSaveError(null);
     try {
-      const next = editing.index < 0 ? [...list, editing.draft] : list.map((it, i) => (i === editing.index ? editing.draft : it));
-      await onSave(next);
+      await onSave(editing.draft, editing.index < 0 ? null : list[editing.index]);
       setEditing(null);
     } catch (e) {
       setSaveError(e);
@@ -103,8 +102,7 @@ export function CollectionEditor({
         style: 'destructive',
         onPress: async () => {
           try {
-            if (onDelete) await onDelete(item);
-            else await onSave(list.filter((_, i) => i !== index));
+            await onDelete(item);
             setEditing(null);
           } catch (e) {
             setSaveError(e);

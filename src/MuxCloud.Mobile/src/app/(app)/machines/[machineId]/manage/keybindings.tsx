@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, ErrorBox, Field, KeyValues, ListRow, Loading, Notice, Screen, Section, T } from '@/components/ui';
-import { groupCommands, normalizeChord, overridesAfter } from '@/lib/keybindings';
-import { isMissingRoute } from '@/lib/routeSupport';
+import { ApiError } from '@dashboard/api';
+import { groupCommands, keybindingWrite, normalizeChord } from '@/lib/keybindings';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxKeybindingCommand } from '@/types/mux';
@@ -20,20 +20,25 @@ export default function KeybindingsScreen() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
-  const commands = useAsync(() => api.keybindingCommands().then((r) => r.Items ?? []), [api]);
+  const commands = useAsync(() => api.keybindingCommands(), [api]);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<{ command: MuxKeybindingCommand; chord: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const groups = groupCommands(commands.data ?? [], query);
 
-  /** Saves one command's chord; the full override list goes along because PUT replaces it. */
+  /** Saves one command's chord (`PUT /keybindings/{commandId}`), or resets it to the default (`DELETE`). */
   const apply = async (command: MuxKeybindingCommand, chord: string) => {
     setBusy(true);
     setError(null);
     try {
-      const current = (await api.keybindingOverrides()).Items ?? [];
-      await api.saveKeybindings(overridesAfter(current, command.CommandId, chord, command.DefaultChord));
+      const write = keybindingWrite(chord, command.defaultChord);
+      if (write.kind === 'set') await api.setKeybinding(command.commandId, write.chord);
+      // A reset of a command without an override is a 404: already the default.
+      else
+        await api.resetKeybinding(command.commandId).catch((e: unknown) => {
+          if (!(e instanceof ApiError && e.status === 404)) throw e;
+        });
       setEditing(null);
       await commands.reload();
     } catch (e) {
@@ -43,12 +48,7 @@ export default function KeybindingsScreen() {
     }
   };
 
-  const chordLabel = (c: MuxKeybindingCommand) => c.EffectiveChord || t('mobile.keys.unbound');
-
-  // A mux without the command catalog route: edit the raw overrides instead, as the app did before.
-  if (isMissingRoute(commands.error)) {
-    return <Redirect href={{ pathname: '/machines/[machineId]/manage/[resource]', params: { machineId, resource: 'keybindings-overrides' } }} />;
-  }
+  const chordLabel = (c: MuxKeybindingCommand) => c.effectiveChord || t('mobile.keys.unbound');
 
   return (
     <Screen refreshControl={<RefreshControl refreshing={commands.loading && !!commands.data} onRefresh={() => void commands.reload()} />}>
@@ -64,18 +64,18 @@ export default function KeybindingsScreen() {
           <View style={{ marginHorizontal: -spacing.lg }}>
             {g.items.map((c) => (
               <ListRow
-                key={c.CommandId}
-                title={c.Title || c.CommandId}
-                subtitle={c.CommandId}
+                key={c.commandId}
+                title={c.title || c.commandId}
+                subtitle={c.commandId}
                 trailing={
                   <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
                     <T variant="mono">{chordLabel(c)}</T>
-                    {c.Overridden ? <Badge tone="info" label={t('mobile.keys.changed')} /> : null}
+                    {c.overridden ? <Badge tone="info" label={t('mobile.keys.changed')} /> : null}
                   </View>
                 }
                 onPress={() => {
                   setError(null);
-                  setEditing({ command: c, chord: c.EffectiveChord ?? '' });
+                  setEditing({ command: c, chord: c.effectiveChord ?? '' });
                 }}
               />
             ))}
@@ -85,21 +85,21 @@ export default function KeybindingsScreen() {
 
       <Sheet
         visible={editing !== null}
-        title={editing?.command.Title || editing?.command.CommandId || ''}
+        title={editing?.command.title || editing?.command.commandId || ''}
         onClose={() => setEditing(null)}
         footer={
           editing ? (
             <>
               <Button title={t('common.save')} busy={busy} onPress={() => void apply(editing.command, editing.chord)} />
-              {editing.command.EffectiveChord ? (
+              {editing.command.effectiveChord ? (
                 <Button title={t('mobile.keys.unbind')} kind="secondary" disabled={busy} onPress={() => void apply(editing.command, '')} />
               ) : null}
-              {editing.command.Overridden ? (
+              {editing.command.overridden ? (
                 <Button
                   title={t('mobile.keys.reset')}
                   kind="secondary"
                   disabled={busy}
-                  onPress={() => void apply(editing.command, editing.command.DefaultChord ?? '')}
+                  onPress={() => void apply(editing.command, editing.command.defaultChord ?? '')}
                 />
               ) : null}
             </>
@@ -110,8 +110,8 @@ export default function KeybindingsScreen() {
           <>
             <KeyValues
               rows={[
-                [t('mobile.keys.command'), editing.command.CommandId],
-                [t('mobile.keys.default'), editing.command.DefaultChord || t('mobile.keys.unbound')],
+                [t('mobile.keys.command'), editing.command.commandId],
+                [t('mobile.keys.default'), editing.command.defaultChord || t('mobile.keys.unbound')],
                 [t('mobile.keys.current'), chordLabel(editing.command)],
               ]}
             />

@@ -12,15 +12,15 @@ import { useMachineApi } from '@/state/useMachineApi';
  * rule nothing is read-only here that is editable locally; secrets stay masked exactly as the machine masks them.
  */
 const HINTS: FieldHints = {
-  DefaultApprovalPolicy: { options: ['ask', 'auto', 'deny'] },
-  CompactionStrategy: { options: ['summary', 'trim'] },
-  DefaultEnqueueBehavior: { options: ['ask', 'run_now', 'queue_after', 'add_to_focused'] },
-  LargeFileMode: { options: ['map', 'summarize', 'truncate'] },
-  'Rest.ApiKey': { secret: true, nullable: true },
-  'Rest.ApiKeySet': { readOnly: true },
-  'Cloud.MachineSecret': { secret: true, nullable: true },
-  'Cloud.MachineSecretSet': { readOnly: true },
-  'Cloud.AllowRemoteToolApproval': {
+  defaultApprovalPolicy: { options: ['ask', 'auto', 'deny'] },
+  compactionStrategy: { options: ['summary', 'trim'] },
+  defaultEnqueueBehavior: { options: ['ask', 'run_now', 'queue_after', 'add_to_focused'] },
+  largeFileMode: { options: ['map', 'summarize', 'truncate'] },
+  'rest.apiKey': { secret: true, nullable: true },
+  'rest.apiKeySet': { readOnly: true },
+  'cloud.machineSecret': { secret: true, nullable: true },
+  'cloud.machineSecretSet': { readOnly: true },
+  'cloud.allowRemoteToolApproval': {
     hint: 'When off, runs started through Mux Cloud deny every tool that needs approval. Local runs are unaffected.',
   },
 };
@@ -31,13 +31,13 @@ export default function SettingsScreen() {
   // Newer /settings fields (a machine whose mux lacks them simply does not send them, and they do not appear).
   const hints: FieldHints = {
     ...HINTS,
-    SystemPromptPath: { nullable: true, hint: t('mobile.settingsForm.systemPromptPath') },
-    MaxTokenBudget: { numeric: true, hint: t('mobile.settingsForm.maxTokenBudget') },
-    ContextWindowSafetyMarginPercent: { hint: t('mobile.settingsForm.safetyMargin') },
-    TokenEstimationRatio: { hint: t('mobile.settingsForm.tokenRatio') },
-    SkillRefreshIntervalSeconds: { hint: t('mobile.settingsForm.skillRefresh') },
-    SkillsDirectory: { nullable: true, hint: t('mobile.settingsForm.skillsDirectory') },
-    TelemetryEnabled: { hint: t('mobile.settingsForm.telemetry') },
+    systemPromptPath: { nullable: true, hint: t('mobile.settingsForm.systemPromptPath') },
+    maxTokenBudget: { numeric: true, hint: t('mobile.settingsForm.maxTokenBudget') },
+    contextWindowSafetyMarginPercent: { hint: t('mobile.settingsForm.safetyMargin') },
+    tokenEstimationRatio: { hint: t('mobile.settingsForm.tokenRatio') },
+    skillRefreshIntervalSeconds: { hint: t('mobile.settingsForm.skillRefresh') },
+    skillsDirectory: { nullable: true, hint: t('mobile.settingsForm.skillsDirectory') },
+    telemetryEnabled: { hint: t('mobile.settingsForm.telemetry') },
   };
   const api = useMachineApi(machineId);
   const settings = useAsync(() => api.settings(), [api]);

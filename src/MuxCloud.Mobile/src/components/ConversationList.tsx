@@ -31,7 +31,7 @@ export function ConversationList({
 }) {
   const { t, i18n } = useTranslation();
   const p = useTheme();
-  const sessions = useAsync(() => (online ? api.sessions().then((r) => r.Items ?? []) : Promise.resolve([] as MuxSessionSummary[])), [api, online]);
+  const sessions = useAsync(() => (online ? api.sessions() : Promise.resolve([] as MuxSessionSummary[])), [api, online]);
   const [search, setSearch] = useState('');
   const [facet, setFacet] = useState('');
   const [managing, setManaging] = useState<MuxSessionSummary | null>(null);
@@ -41,7 +41,7 @@ export function ConversationList({
   const visible = useMemo(() => filterSessions(all, search, facet), [all, search, facet]);
   const facets = useMemo(() => facetsOf(all), [all]);
   // Status dots: live runs (GET /runs) and conversations changed since this device last opened them.
-  const runs = useAsync(() => (online ? api.runs().then((r) => r.Items ?? []) : Promise.resolve([])), [api, online, sessions.data]);
+  const runs = useAsync(() => (online ? api.runs() : Promise.resolve([])), [api, online, sessions.data]);
   const [seen, setSeen] = useState<{ map: Record<string, number>; baseline: number } | null>(null);
   useEffect(() => {
     let alive = true;
@@ -105,11 +105,11 @@ export function ConversationList({
       {online && !sessions.loading && all.length === 0 ? <Empty title={t('conversations.emptyTitle')} /> : null}
       {online && all.length > 0 && visible.length === 0 ? <Empty title={t('conversations.noMatches')} /> : null}
       {visible.map((s) => {
-        const isPicked = picked.includes(s.Id);
-        const status = s.Id === selectedId && statuses[s.Id] === 'unread' ? undefined : statuses[s.Id];
+        const isPicked = picked.includes(s.id);
+        const status = s.id === selectedId && statuses[s.id] === 'unread' ? undefined : statuses[s.id];
         return (
           <ListRow
-            key={s.Id}
+            key={s.id}
             leading={
               <View
                 style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: status ? dotColor[status] : 'transparent' }}
@@ -117,28 +117,32 @@ export function ConversationList({
                 importantForAccessibility="no"
               />
             }
-            title={s.Title || t('conversations.untitled')}
-            subtitle={[s.UpdatedUtc ? formatRelativeTime(i18n.language, s.UpdatedUtc) : '', folderName(s.WorkingDirectory), s.Model].filter(Boolean).join(' · ')}
-            selected={selecting ? isPicked : selectedId === s.Id}
+            title={s.title || t('conversations.untitled')}
+            subtitle={[s.updatedUtc ? formatRelativeTime(i18n.language, s.updatedUtc) : '', folderName(s.workingDirectory), s.model]
+              .filter(Boolean)
+              .join(' · ')}
+            selected={selecting ? isPicked : selectedId === s.id}
             trailing={
               <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
-                {typeof s.MessageCount === 'number' ? <Badge label={String(s.MessageCount)} /> : null}
-                {(s.Labels ?? []).slice(0, 2).map((l) => (
+                {typeof s.messageCount === 'number' ? <Badge label={String(s.messageCount)} /> : null}
+                {(s.labels ?? []).slice(0, 2).map((l) => (
                   <Badge key={l} label={l} tone="info" />
                 ))}
               </View>
             }
             onPress={() => {
-              if (selecting) setPicked((list) => (isPicked ? list.filter((x) => x !== s.Id) : [...list, s.Id]));
-              else onSelect(s.Id);
+              if (selecting) setPicked((list) => (isPicked ? list.filter((x) => x !== s.id) : [...list, s.id]));
+              else onSelect(s.id);
             }}
             onLongPress={() => setManaging(s)}
-            accessibilityLabel={(s.Title || t('conversations.untitled')) + (status ? '. ' + t('mobile.status.' + status) : '') + '. ' + t('mobile.session.longPressHint')}
+            accessibilityLabel={
+              (s.title || t('conversations.untitled')) + (status ? '. ' + t('mobile.status.' + status) : '') + '. ' + t('mobile.session.longPressHint')
+            }
           />
         );
       })}
       <SessionActions
-        key={managing?.Id ?? 'none'}
+        key={managing?.id ?? 'none'}
         api={api}
         session={managing}
         onClose={() => setManaging(null)}

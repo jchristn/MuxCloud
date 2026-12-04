@@ -3,15 +3,15 @@ import { bucketWindow, chartToCsv, linePoints, OTHER_COLOR, sortEvents, SPLIT_CO
 describe('usage chart helpers', () => {
   const series = [
     {
-      Key: 'gpt',
-      IsOther: false,
-      Buckets: [
-        { BucketStartUnixMs: 2000, Metrics: { TotalTokens: 5 } },
-        { BucketStartUnixMs: 1000, Metrics: { TotalTokens: 3 } },
+      key: 'gpt',
+      isOther: false,
+      buckets: [
+        { bucketStartUnixMs: 2000, metrics: { totalTokens: 5 } },
+        { bucketStartUnixMs: 1000, metrics: { totalTokens: 3 } },
       ],
     },
-    { Key: '', IsOther: true, Buckets: [{ BucketStartUnixMs: 3000, Metrics: { TotalTokens: 7, Calls: 2 } }] },
-    { Key: 'qwen', IsOther: false, Buckets: [{ BucketStartUnixMs: 1000, Metrics: { TotalTokens: 1 } }] },
+    { key: '', isOther: true, buckets: [{ bucketStartUnixMs: 3000, metrics: { totalTokens: 7, calls: 2 } }] },
+    { key: 'qwen', isOther: false, buckets: [{ bucketStartUnixMs: 1000, metrics: { totalTokens: 1 } }] },
   ];
 
   it('aligns series on shared buckets, totals them, and colors Other grey', () => {
@@ -40,9 +40,9 @@ describe('usage chart helpers', () => {
 
   it('sorts a page of calls', () => {
     const rows = [
-      { Id: 1, TimestampUnixMs: 10, InputTokens: 5, OutputTokens: 5, TotalMs: 300 },
-      { Id: 2, TimestampUnixMs: 30, TotalTokens: 50, TotalMs: 100 },
-      { Id: 3, TimestampUnixMs: 20, TotalTokens: 1, TotalMs: 900 },
+      { Id: 1, timestampUnixMs: 10, inputTokens: 5, outputTokens: 5, totalMs: 300 },
+      { Id: 2, timestampUnixMs: 30, totalTokens: 50, totalMs: 100 },
+      { Id: 3, timestampUnixMs: 20, totalTokens: 1, totalMs: 900 },
     ];
     expect(sortEvents(rows, 'newest').map((r) => r.Id)).toEqual([2, 3, 1]);
     expect(sortEvents(rows, 'oldest').map((r) => r.Id)).toEqual([1, 3, 2]);

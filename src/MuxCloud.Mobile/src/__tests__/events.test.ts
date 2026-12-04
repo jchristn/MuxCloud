@@ -107,18 +107,18 @@ describe('machine socket', () => {
 
   it('folds tool messages into the assistant turn of a stored transcript', () => {
     const turns = turnsFromDetail({
-      Id: 's',
-      Title: '',
-      EndpointName: 'e',
-      Model: 'm',
-      Labels: [],
-      Tags: [],
-      WorkingDirectory: '/w',
-      Messages: [
-        { Role: 'user', Content: 'read it' },
-        { Role: 'assistant', Content: '', ToolCalls: [{ Id: 't1', Name: 'read_file', Arguments: '{}' }] },
-        { Role: 'tool', Content: 'file text', ToolCallId: 't1' },
-        { Role: 'assistant', Content: 'done' },
+      id: 's',
+      title: '',
+      endpointName: 'e',
+      model: 'm',
+      labels: [],
+      tags: [],
+      workingDirectory: '/w',
+      messages: [
+        { role: 'user', content: 'read it' },
+        { role: 'assistant', content: '', toolCalls: [{ id: 't1', name: 'read_file', arguments: '{}' }] },
+        { role: 'tool', content: 'file text', toolCallId: 't1' },
+        { role: 'assistant', content: 'done' },
       ],
     });
     expect(turns.map((t) => t.role + ':' + t.content)).toEqual(['user:read it', 'assistant:', 'assistant:done']);

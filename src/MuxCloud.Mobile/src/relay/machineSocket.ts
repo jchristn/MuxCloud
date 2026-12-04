@@ -1,5 +1,5 @@
 import type { SocketLike } from '@dashboard/lib';
-import type { MuxWsFrame } from '@/types/mux';
+import type { MuxErrorResponse, MuxWsFrame } from '@/types/mux';
 
 export type MachineSocketState = 'connecting' | 'open' | 'closed';
 
@@ -10,6 +10,11 @@ export interface MachineSocketOptions {
   /** What to subscribe to once open: a session's runs, or every session change (`all`). */
   subscription: { sessionId?: string; runId?: string; all?: boolean };
   onFrame: (frame: MuxWsFrame) => void;
+  /**
+   * The socket's own `error` frame (an `ErrorResponse`: `Unauthorized` before a 1008 close, `BadRequest`, `NotFound` for
+   * an unknown run). A run's `error` envelope carries `contractVersion` and goes to `onFrame` instead.
+   */
+  onError?: (error: MuxErrorResponse) => void;
   onStateChange?: (state: MachineSocketState) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
@@ -20,7 +25,8 @@ export interface MachineSocketOptions {
 /**
  * A machine's own mux WebSocket (`/v3.0/ws`) through the relay (WEBSOCKETS_API.md section 3). Subscribes once open,
  * reconnects with backoff (1 s doubling to 30 s) because the relayed socket closes whenever the machine's tunnel
- * drops, and sends approvals. Frames are mux's canonical run events plus `approval_requested` / `approval_resolved`.
+ * drops, and sends approvals. Frames are mux's canonical run envelopes plus `approval_requested` / `approval_resolved`,
+ * `ask_user` / `ask_user_resolved`, `transcript_changed`, and `sessions_changed`; `server_connected` needs no handling.
  */
 export class MachineSocket {
   private readonly options: MachineSocketOptions;
@@ -113,7 +119,9 @@ export class MachineSocket {
     };
     socket.onmessage = (message) => {
       const frame = parseFrame(message.data);
-      if (frame) this.options.onFrame(frame);
+      if (!frame) return;
+      if (isSocketError(frame)) this.options.onError?.(frame as unknown as MuxErrorResponse);
+      else this.options.onFrame(frame);
     };
     socket.onerror = () => {
       // The close event follows and drives reconnection.
@@ -136,6 +144,11 @@ export class MachineSocket {
       void this.connect();
     }, delay);
   }
+}
+
+/** True for the socket's own `error` frame (an `ErrorResponse`), as opposed to a run's `error` envelope. */
+export function isSocketError(frame: MuxWsFrame): boolean {
+  return frame.eventType === 'error' && frame.contractVersion === undefined;
 }
 
 /** Parse a mux WebSocket frame; anything without an `eventType` is ignored. */

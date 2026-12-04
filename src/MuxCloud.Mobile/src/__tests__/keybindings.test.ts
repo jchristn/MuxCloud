@@ -1,4 +1,4 @@
-import { groupCommands, normalizeChord, overridesAfter } from '@/lib/keybindings';
+import { groupCommands, keybindingWrite, normalizeChord } from '@/lib/keybindings';
 
 describe('keybindings', () => {
   it('normalizes chords', () => {
@@ -6,29 +6,17 @@ describe('keybindings', () => {
     expect(normalizeChord('')).toBe('');
   });
 
-  it('keeps stored overrides and changes one', () => {
-    const current = [
-      { CommandId: 'a', Chord: 'ctrl+a' },
-      { CommandId: 'b', Chord: null },
-    ];
-    expect(overridesAfter(current, 'c', 'Alt+C', 'ctrl+c')).toEqual([
-      { CommandId: 'a', Chord: 'ctrl+a' },
-      { CommandId: 'b', Chord: '' },
-      { CommandId: 'c', Chord: 'alt+c' },
-    ]);
-  });
-
-  it('unbinds with a blank chord and resets with the default', () => {
-    const current = [{ CommandId: 'a', Chord: 'ctrl+x' }];
-    expect(overridesAfter(current, 'a', '', 'ctrl+a')).toEqual([{ CommandId: 'a', Chord: '' }]);
-    expect(overridesAfter(current, 'a', 'CTRL+A', 'ctrl+a')).toEqual([]);
+  it('sets a chord, unbinds with a blank one, and resets with the default', () => {
+    expect(keybindingWrite('Alt+C', 'ctrl+c')).toEqual({ kind: 'set', chord: 'alt+c' });
+    expect(keybindingWrite('', 'ctrl+a')).toEqual({ kind: 'set', chord: '' });
+    expect(keybindingWrite('CTRL+A', 'ctrl+a')).toEqual({ kind: 'reset' });
   });
 
   it('groups by category and filters', () => {
     const items = [
-      { CommandId: 'mux.save', Title: 'Save session', Category: 'Session', DefaultChord: 'ctrl+s', EffectiveChord: 'ctrl+s', Overridden: false },
-      { CommandId: 'mux.new', Title: 'New chat', Category: 'Session', DefaultChord: 'ctrl+n', EffectiveChord: null, Overridden: true },
-      { CommandId: 'mux.find', Title: 'Find', Category: 'Edit', DefaultChord: 'ctrl+f', EffectiveChord: 'ctrl+f', Overridden: false },
+      { commandId: 'mux.save', title: 'Save session', category: 'Session', defaultChord: 'ctrl+s', effectiveChord: 'ctrl+s', overridden: false },
+      { commandId: 'mux.new', title: 'New chat', category: 'Session', defaultChord: 'ctrl+n', effectiveChord: null, overridden: true },
+      { commandId: 'mux.find', title: 'Find', category: 'Edit', defaultChord: 'ctrl+f', effectiveChord: 'ctrl+f', overridden: false },
     ];
     expect(groupCommands(items, '').map((g) => [g.category, g.items.length])).toEqual([
       ['Session', 2],

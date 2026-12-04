@@ -9,13 +9,13 @@ import { Badge, Button, Empty, ErrorBox, KeyValues, ListRow, Loading, Notice, Sc
 import { collectionFor, SCREENS } from '@/lib/resources';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
-import type { MuxMcpValidation, MuxModelLoad, MuxPluginConfig } from '@/types/mux';
+import type { MuxMcpValidation, MuxModelLoad } from '@/types/mux';
 import { useTheme } from '@/theme/ThemeContext';
 import { font, radius, spacing } from '@/theme/palette';
 
 type McpState = { state: 'checking' } | { state: 'done'; result: MuxMcpValidation };
 
-/** Generic editor for a mux configuration collection (endpoints, MCP servers, prompts, subagents, hooks, commands, keybindings). */
+/** Generic editor for a mux configuration collection (endpoints, MCP servers, prompts, subagents, hooks, commands). */
 export default function ResourceScreen() {
   const { machineId, resource } = useLocalSearchParams<{ machineId: string; resource: string }>();
   const { t } = useTranslation();
@@ -24,12 +24,8 @@ export default function ResourceScreen() {
 
   const load = useCallback(async (): Promise<Item[]> => {
     if (!config) return [];
-    if (config.pluginPart) {
-      const plugin = await api.hooks();
-      return (plugin[config.pluginPart] ?? []) as Item[];
-    }
-    if (config.segment === 'endpoints') return ((await api.endpointsDetail()).Items ?? []) as unknown as Item[];
-    return (await api.collection(config.path)).Items ?? [];
+    if (config.segment === 'endpoints') return (await api.endpoints()) as unknown as Item[];
+    return api.records(config.path);
   }, [api, config]);
   const data = useAsync(load, [load]);
   const p = useTheme();
@@ -41,18 +37,24 @@ export default function ResourceScreen() {
   const isMcp = config?.segment === 'mcp';
 
   // MCP servers: test every server when the list opens, so each row shows whether it connects.
-  const testAll = useCallback((items: Item[]) => {
-    const names = items.map((i) => String(i.Name ?? '')).filter(Boolean);
-    void Promise.resolve().then(() => setMcp(Object.fromEntries(names.map((n) => [n, { state: 'checking' } as McpState]))));
-    for (const name of names) {
-      void api
-        .validateMcp(name)
-        .then((result) => setMcp((m) => ({ ...m, [name]: { state: 'done', result } })))
-        .catch((e: unknown) =>
-          setMcp((m) => ({ ...m, [name]: { state: 'done', result: { Name: name, Connected: false, ToolCount: 0, Error: e instanceof Error ? e.message : String(e) } } })),
-        );
-    }
-  }, [api]);
+  const testAll = useCallback(
+    (items: Item[]) => {
+      const names = items.map((i) => String(i.name ?? '')).filter(Boolean);
+      void Promise.resolve().then(() => setMcp(Object.fromEntries(names.map((n) => [n, { state: 'checking' } as McpState]))));
+      for (const name of names) {
+        void api
+          .validateMcp(name)
+          .then((result) => setMcp((m) => ({ ...m, [name]: { state: 'done', result } })))
+          .catch((e: unknown) =>
+            setMcp((m) => ({
+              ...m,
+              [name]: { state: 'done', result: { name, connected: false, toolCount: 0, error: e instanceof Error ? e.message : String(e) } },
+            })),
+          );
+      }
+    },
+    [api],
+  );
   useEffect(() => {
     if (isMcp && data.data) testAll(data.data);
   }, [isMcp, data.data, testAll]);
@@ -68,16 +70,17 @@ export default function ResourceScreen() {
     );
   }
 
-  const save = async (items: Item[]) => {
-    if (config.pluginPart) {
-      const current = await api.hooks();
-      const next: MuxPluginConfig = { ...current, [config.pluginPart]: items };
-      const saved = await api.saveHooks(next);
-      data.setData((saved[config.pluginPart] ?? []) as Item[]);
-      return;
-    }
-    const saved = await api.saveCollection(config.path, items);
-    data.setData(saved.Items ?? items);
+  // Records are addressed by id; mux also accepts the name, for a record a hand edit left without one.
+  const idOf = (item: Item) => String(item.id || item.name || '');
+  const isEndpoints = config.segment === 'endpoints';
+  const save = async (draft: Item, original: Item | null) => {
+    if (isEndpoints) await (original ? api.patchEndpoint(idOf(original), draft) : api.createEndpoint(draft));
+    else await (original ? api.replaceRecord(config.path, idOf(original), draft) : api.createRecord(config.path, draft));
+    await data.reload();
+  };
+  const remove = async (item: Item) => {
+    await (isEndpoints ? api.deleteEndpoint(idOf(item)) : api.deleteRecord(config.path, idOf(item)));
+    await data.reload();
   };
 
   const actions: RowAction[] = [];
@@ -86,30 +89,30 @@ export default function ResourceScreen() {
       label: t('mobile.manage.validate'),
       closesEditor: true,
       onPress: async (item) => {
-        const name = String(item.Name);
+        const name = String(item.name);
         setMcp((m) => ({ ...m, [name]: { state: 'checking' } }));
-        const result = await api.validateMcp(name);
+        const result = await api.validateMcp(idOf(item));
         setMcp((m) => ({ ...m, [name]: { state: 'done', result } }));
         setMcpDetails(result);
       },
     });
   }
-  if (config.segment === 'endpoints') {
+  if (isEndpoints) {
     actions.push({
       label: t('mobile.manage.setDefault'),
       onPress: async (item) => {
-        const list = (data.data ?? []).map((e) => ({ ...e, IsDefault: e.Name === item.Name }));
-        await save(list);
+        await api.setDefaultEndpoint(idOf(item));
+        await data.reload();
       },
     });
     actions.push({
       label: t('mobile.endpoint.validate'),
       closesEditor: true,
       onPress: async (item) => {
-        const name = String(item.Name);
+        const name = String(item.name);
         setValidation({ name, result: null });
         try {
-          setValidation({ name, result: await api.loadModel(name) });
+          setValidation({ name, result: await api.loadModel(idOf(item)) });
         } catch (e) {
           setValidation({ name, result: null, error: e instanceof Error ? e.message : String(e) });
         }
@@ -119,26 +122,27 @@ export default function ResourceScreen() {
       label: t('mobile.endpoint.duplicate'),
       closesEditor: true,
       onPress: async (item) => {
-        const names = new Set((data.data ?? []).map((e) => String(e.Name)));
-        let name = String(item.Name) + '-copy';
-        for (let i = 2; names.has(name); i++) name = String(item.Name) + '-copy-' + i;
-        await save([...(data.data ?? []), { ...JSON.parse(JSON.stringify(item)), Name: name, IsDefault: false }]);
-        Alert.alert(t('mobile.endpoint.duplicated', { name }), item.ApiKeySet ? t('mobile.endpoint.duplicatedKey') : '');
+        const names = new Set((data.data ?? []).map((e) => String(e.name)));
+        let name = String(item.name) + '-copy';
+        for (let i = 2; names.has(name); i++) name = String(item.name) + '-copy-' + i;
+        await api.duplicateEndpoint(idOf(item), name);
+        await data.reload();
+        Alert.alert(t('mobile.endpoint.duplicated', { name }), item.apiKeySet ? t('mobile.endpoint.duplicatedKey') : '');
       },
     });
     actions.push({
       label: t('mobile.manage.importModels'),
       closesEditor: true,
       onPress: async (item) => {
-        const name = String(item.Name);
+        const name = String(item.name);
         setImporting({ name, models: [], configured: [], picked: [] });
-        const r = await api.endpointModels(name);
-        if (!r.Success) {
-          setImporting({ name, models: [], configured: [], picked: [], error: r.ErrorMessage || t('mobile.manage.importFailed') });
+        const r = await api.endpointModels(idOf(item));
+        if (!r.success) {
+          setImporting({ name, models: [], configured: [], picked: [], error: r.errorMessage || t('mobile.manage.importFailed') });
           return;
         }
-        const ids = (r.Models ?? []).map((m) => (typeof m === 'string' ? m : m.Id ?? m.Name ?? '')).filter(Boolean);
-        const configured = (data.data ?? []).map((e) => String(e.Model ?? ''));
+        const ids = (r.models ?? []).filter(Boolean);
+        const configured = (data.data ?? []).map((e) => String(e.model ?? ''));
         setImporting({ name, models: ids, configured, picked: [] });
       },
     });
@@ -147,7 +151,8 @@ export default function ResourceScreen() {
     actions.push({
       label: t('mobile.manage.activate'),
       onPress: async (item) => {
-        await save((data.data ?? []).map((p) => ({ ...p, IsActive: p.Name === item.Name })));
+        await api.activatePrompt(idOf(item));
+        await data.reload();
       },
     });
   }
@@ -165,35 +170,33 @@ export default function ResourceScreen() {
         keyField={config.keyField}
         subtitle={config.subtitle}
         badges={(item) => [
-          ...(item.IsDefault ? [{ label: t('mobile.new.default'), tone: 'success' as const }] : []),
-          ...(item.IsActive ? [{ label: t('mobile.manage.active'), tone: 'success' as const }] : []),
-          ...(item.ApiKeySet || item.AuthSecretSet ? [{ label: t('mobile.manage.secretSet'), tone: 'info' as const }] : []),
+          ...(item.isDefault ? [{ label: t('mobile.new.default'), tone: 'success' as const }] : []),
+          ...(item.isActive ? [{ label: t('mobile.manage.active'), tone: 'success' as const }] : []),
+          ...(item.apiKeySet || item.authSecretSet ? [{ label: t('mobile.manage.secretSet'), tone: 'info' as const }] : []),
         ]}
         hints={config.hints}
         template={config.template}
-        addLabel={t('mobile.manage.addOne.' + (config.stringsFrom ?? config.segment))}
-        emptyLabel={t('mobile.manage.none.' + (config.stringsFrom ?? config.segment))}
+        addLabel={t('mobile.manage.addOne.' + config.segment)}
+        emptyLabel={t('mobile.manage.none.' + config.segment)}
         onSave={save}
-        onDelete={
-          config.deleteByName
-            ? async (item) => {
-                const r = await api.deleteNamed(config.path, String(item[config.keyField]));
-                if (config.segment === 'endpoints') data.setData(((await api.endpointsDetail()).Items ?? []) as unknown as Item[]);
-                else data.setData(r.Items ?? []);
-              }
-            : undefined
-        }
+        onDelete={remove}
         actions={actions}
         status={
           isMcp
             ? (item) => {
-                const st = mcp[String(item.Name)];
-                const color = !st || st.state === 'checking' ? p.warning : st.result.Connected ? p.success : p.danger;
+                const st = mcp[String(item.name)];
+                const color = !st || st.state === 'checking' ? p.warning : st.result.connected ? p.success : p.danger;
                 return (
                   <Pressable
                     onPress={() => (st?.state === 'done' ? setMcpDetails(st.result) : undefined)}
                     accessibilityRole="button"
-                    accessibilityLabel={!st || st.state === 'checking' ? t('mobile.mcp.checking') : st.result.Connected ? t('mobile.manage.validateOk') : t('mobile.manage.validateFailed')}
+                    accessibilityLabel={
+                      !st || st.state === 'checking'
+                        ? t('mobile.mcp.checking')
+                        : st.result.connected
+                          ? t('mobile.manage.validateOk')
+                          : t('mobile.manage.validateFailed')
+                    }
                     hitSlop={10}
                   >
                     <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />
@@ -206,14 +209,14 @@ export default function ResourceScreen() {
       />
       <Sheet visible={validation !== null} title={t('mobile.endpoint.validateTitle', { name: validation?.name ?? '' })} onClose={() => setValidation(null)}>
         {validation && !validation.result && !validation.error ? <Loading label={t('mobile.endpoint.validating')} /> : null}
-        {validation?.result?.Ok ? <Notice tone="success" text={t('mobile.endpoint.ready')} /> : null}
-        {validation?.result && !validation.result.Ok ? (
-          <Notice tone="danger" text={validation.result.Reachable ? t('mobile.endpoint.reachableNotReady') : t('mobile.endpoint.unreachable')} />
+        {validation?.result?.ok ? <Notice tone="success" text={t('mobile.endpoint.ready')} /> : null}
+        {validation?.result && !validation.result.ok ? (
+          <Notice tone="danger" text={validation.result.reachable ? t('mobile.endpoint.reachableNotReady') : t('mobile.endpoint.unreachable')} />
         ) : null}
-        {validation?.result?.Error || validation?.error ? (
+        {validation?.result?.error || validation?.error ? (
           <View style={{ backgroundColor: p.codeBg, borderRadius: radius.sm, padding: spacing.md }}>
             <T variant="mono" selectable style={{ fontSize: font.mono - 1 }}>
-              {validation.result?.Error || validation.error}
+              {validation.result?.error || validation.error}
             </T>
           </View>
         ) : null}
@@ -230,8 +233,8 @@ export default function ResourceScreen() {
                 disabled={importing.picked.length === 0}
                 onPress={async () => {
                   try {
-                    const saved = await api.importModels(importing.name, importing.picked);
-                    data.setData((saved.Items ?? []) as unknown as Item[]);
+                    await api.importModels(importing.name, importing.picked);
+                    await data.reload();
                     setImporting(null);
                   } catch (e) {
                     setImporting({ ...importing, error: e instanceof Error ? e.message : String(e) });
@@ -273,15 +276,15 @@ export default function ResourceScreen() {
       </Sheet>
       <Sheet
         visible={mcpDetails !== null}
-        title={mcpDetails?.Name ?? ''}
+        title={mcpDetails?.name ?? ''}
         onClose={() => setMcpDetails(null)}
         footer={
-          mcpDetails && (mcpDetails.Details || mcpDetails.Error) ? (
+          mcpDetails && (mcpDetails.details || mcpDetails.error) ? (
             <Button
               kind="secondary"
               title={copied ? t('common.copied') : t('mobile.mcp.copyDetails')}
               onPress={async () => {
-                await Clipboard.setStringAsync([mcpDetails.Error, mcpDetails.Details].filter(Boolean).join('\n\n'));
+                await Clipboard.setStringAsync([mcpDetails.error, mcpDetails.details].filter(Boolean).join('\n\n'));
                 setCopied(true);
                 setTimeout(() => setCopied(false), 1500);
               }}
@@ -291,40 +294,34 @@ export default function ResourceScreen() {
       >
         {mcpDetails ? (
           <>
-            <Notice tone={mcpDetails.Connected ? 'success' : 'danger'} text={mcpDetails.Connected ? t('mobile.manage.validateOk') : mcpDetails.Error || t('mobile.manage.validateFailed')} />
+            <Notice
+              tone={mcpDetails.connected ? 'success' : 'danger'}
+              text={mcpDetails.connected ? t('mobile.manage.validateOk') : mcpDetails.error || t('mobile.manage.validateFailed')}
+            />
             <KeyValues
               rows={[
-                [t('mobile.mcp.method'), mcpDetails.Method || '–'],
-                [t('mobile.mcp.tools'), String(mcpDetails.ToolCount ?? 0)],
-                [t('mobile.mcp.elapsed'), mcpDetails.ElapsedMs ? mcpDetails.ElapsedMs + ' ms' : '–'],
+                [t('mobile.mcp.method'), mcpDetails.method || '–'],
+                [t('mobile.mcp.tools'), String(mcpDetails.toolCount ?? 0)],
+                [t('mobile.mcp.elapsed'), mcpDetails.elapsedMs ? mcpDetails.elapsedMs + ' ms' : '–'],
               ]}
             />
-            {mcpDetails.Details ? (
+            {mcpDetails.details ? (
               <View style={{ backgroundColor: p.codeBg, borderRadius: radius.sm, padding: spacing.md }}>
                 <T variant="mono" selectable style={{ fontSize: font.mono - 1 }}>
-                  {mcpDetails.Details}
+                  {mcpDetails.details}
                 </T>
               </View>
             ) : null}
-            {(mcpDetails.Tools ?? []).length > 0 ? (
+            {(mcpDetails.tools ?? []).length > 0 ? (
               <View style={{ gap: spacing.xs }}>
                 <T variant="small" style={{ fontWeight: '600' }}>
                   {t('mobile.mcp.toolNames')}
                 </T>
-                {(mcpDetails.Tools ?? []).map((tool, i) => {
-                  const name = typeof tool === 'string' ? tool : tool.Name ?? '';
-                  const desc = typeof tool === 'string' ? '' : tool.Description ?? '';
-                  return (
-                    <View key={name + i}>
-                      <T variant="mono">{name}</T>
-                      {desc ? (
-                        <T variant="small" numberOfLines={2}>
-                          {desc}
-                        </T>
-                      ) : null}
-                    </View>
-                  );
-                })}
+                {(mcpDetails.tools ?? []).map((name, i) => (
+                  <T key={name + i} variant="mono">
+                    {name}
+                  </T>
+                ))}
               </View>
             ) : null}
           </>

@@ -7,9 +7,9 @@ export interface ToolLine {
   name: string;
   status: 'running' | 'ok' | 'fail' | string;
   elapsedMs?: number;
-  /** JSON arguments, when known (saved turns and mirrored runs). */
+  /** JSON arguments, when known. */
   arguments?: string;
-  /** The tool's output, when known (saved turns). */
+  /** The tool's full output, when known. */
   result?: string;
 }
 
@@ -29,13 +29,13 @@ export interface Turn {
   runId?: string;
   /** Local-only rich content rendered instead of `content` (the clickable help card). */
   card?: 'help';
-  /** On a user turn: what its `@path` mentions attached (the `attachments` chat event). */
+  /** On a user turn: what its `@path` mentions attached (the `attachments_resolved` chat event). */
   attachments?: MuxAttachments;
   /** The text mux saved, when it differs from what is shown (a prompt with its mentioned files appended). */
   sentContent?: string;
 }
 
-/** A pending tool approval, from the SSE `approval` event or a WebSocket `approval_requested` frame. */
+/** A pending tool approval, from an `approval_requested` frame (the chat stream event and the socket frame are the same). */
 export interface PendingApproval {
   runId: string;
   toolCallId: string;
@@ -53,72 +53,52 @@ export interface PendingApproval {
 export function turnsFromDetail(detail: MuxSessionDetail | null): Turn[] {
   if (!detail) return [];
   const turns: Turn[] = [];
-  detail.Messages.forEach((m: MuxChatMessage, index) => {
-    const role = (m.Role || 'assistant').toLowerCase();
+  detail.messages.forEach((m: MuxChatMessage, index) => {
+    const role = (m.role || 'assistant').toLowerCase();
     if (role === 'tool') {
       const last = turns[turns.length - 1];
       if (last && last.role === 'assistant') {
-        const line = last.tools.find((t) => t.id === m.ToolCallId);
+        const line = last.tools.find((t) => t.id === m.toolCallId);
         if (line) {
           line.status = 'ok';
-          line.result = m.Content ?? '';
+          line.result = m.content ?? '';
         }
       }
       return;
     }
     // mux saves a user prompt with its @mentioned files appended; show the prompt and an attachments line instead,
     // and keep the full text so the next turn's history still carries the files.
-    const mention = role === 'user' ? splitMentionBlock(m.Content ?? '') : null;
+    const mention = role === 'user' ? splitMentionBlock(m.content ?? '') : null;
     turns.push({
       key: 'm' + index,
       role: role === 'user' || role === 'system' ? role : 'assistant',
-      content: mention ? mention.text : (m.Content ?? ''),
-      sentContent: mention ? m.Content : undefined,
+      content: mention ? mention.text : (m.content ?? ''),
+      sentContent: mention ? m.content : undefined,
       attachments: mention?.attachments,
-      thinking: m.Reasoning ?? undefined,
-      tools: (m.ToolCalls ?? []).map((c) => ({ id: c.Id, name: c.Name, status: 'ok', arguments: c.Arguments })),
-      model: m.Model ?? undefined,
-      stats: m.Stats ?? undefined,
-      displayOnly: m.DisplayOnly,
+      thinking: m.reasoning ?? undefined,
+      tools: (m.toolCalls ?? []).map((c) => ({ id: c.id, name: c.name, status: 'ok', arguments: c.arguments })),
+      model: m.model ?? undefined,
+      stats: m.stats ?? undefined,
+      displayOnly: m.displayOnly,
     });
   });
   return turns;
 }
 
-/** Apply one chat-stream event to the streaming assistant turn (mutates and returns it). */
+/**
+ * Apply one chat-stream event to the streaming assistant turn (mutates and returns it). Run envelopes go through
+ * {@link applyRunFrame}, except a run's non-terminal `error` envelope: the run goes on, and when it produced no reply the
+ * stream ends with its own `error` event, as the machine's dashboard shows it.
+ */
 export function applyChatEvent(turn: Turn, event: ChatStreamEvent): Turn {
   switch (event.type) {
-    case 'token':
-      turn.content += event.text;
+    case 'run_frame':
+      if (event.frame.eventType !== 'error') applyRunFrame(turn, event.frame);
       break;
-    case 'thinking':
-      turn.thinking = (turn.thinking ?? '') + event.text;
-      break;
-    case 'tool': {
-      const existing = turn.tools.find((t) => t.id === event.tool.Id);
-      // Newer mux sends the arguments on the running event and the (possibly truncated) result on the finished one.
-      const result = event.tool.Result ? event.tool.Result + (event.tool.ResultTruncated ? '\n...' : '') : undefined;
-      if (existing) {
-        existing.status = event.tool.Status;
-        existing.elapsedMs = event.tool.ElapsedMs;
-        if (event.tool.Arguments) existing.arguments = event.tool.Arguments;
-        if (result !== undefined) existing.result = result;
-      } else {
-        turn.tools.push({
-          id: event.tool.Id,
-          name: event.tool.Name,
-          status: event.tool.Status,
-          elapsedMs: event.tool.ElapsedMs,
-          arguments: event.tool.Arguments ?? undefined,
-          result,
-        });
-      }
-      break;
-    }
-    case 'done':
-      turn.content = event.reply.Content || turn.content;
-      turn.model = event.reply.Model || turn.model;
-      turn.stats = event.reply.Stats ?? turn.stats;
+    case 'turn_completed':
+      turn.content = event.reply.content || turn.content;
+      turn.model = event.reply.model || turn.model;
+      turn.stats = event.reply.stats ?? turn.stats;
       turn.pending = false;
       break;
     case 'error':
@@ -126,7 +106,7 @@ export function applyChatEvent(turn: Turn, event: ChatStreamEvent): Turn {
       turn.error = true;
       turn.pending = false;
       break;
-    case 'canceled':
+    case 'run_canceled':
       turn.pending = false;
       break;
     default:
@@ -135,7 +115,14 @@ export function applyChatEvent(turn: Turn, event: ChatStreamEvent): Turn {
   return turn;
 }
 
-/** Apply one mirrored run frame (a run started elsewhere) to a live turn. Returns true when the run finished. */
+/** Display text of a tool's arguments or result: mux sends parsed JSON objects, or the raw text when it is not JSON. */
+export function toolText(value: unknown, indent?: number): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value, null, indent);
+}
+
+/** Apply one run envelope (a mirrored run, or the chat stream's own run) to a live turn. Returns true when the run finished. */
 export function applyRunFrame(turn: Turn, frame: MuxWsFrame): boolean {
   switch (frame.eventType) {
     case 'assistant_text':
@@ -147,19 +134,28 @@ export function applyRunFrame(turn: Turn, frame: MuxWsFrame): boolean {
     case 'tool_call_proposed': {
       // Replayed runs (after a reconnect) send the same proposal again: keep one line per tool call.
       const id = frame.toolCall?.id ?? '';
+      const args = toolText(frame.toolCall?.arguments);
       const existing = id ? turn.tools.find((t) => t.id === id) : undefined;
       if (existing) existing.status = 'running';
-      else turn.tools.push({ id, name: frame.toolCall?.name ?? '', status: 'running', arguments: frame.toolCall?.arguments });
+      else turn.tools.push({ id, name: frame.toolCall?.name ?? '', status: 'running', ...(args !== undefined ? { arguments: args } : {}) });
       return false;
     }
     case 'tool_call_completed': {
       const ok = frame.result?.success !== false;
+      const result = toolText(frame.result?.content, 2);
       const line = turn.tools.find((t) => t.id === frame.toolCallId);
       if (line) {
         line.status = ok ? 'ok' : 'fail';
         line.elapsedMs = frame.elapsedMs;
+        if (result !== undefined) line.result = result;
       } else {
-        turn.tools.push({ id: frame.toolCallId ?? '', name: frame.toolName ?? '', status: ok ? 'ok' : 'fail', elapsedMs: frame.elapsedMs });
+        turn.tools.push({
+          id: frame.toolCallId ?? '',
+          name: frame.toolName ?? '',
+          status: ok ? 'ok' : 'fail',
+          elapsedMs: frame.elapsedMs,
+          ...(result !== undefined ? { result } : {}),
+        });
       }
       return false;
     }
@@ -177,7 +173,7 @@ export function applyRunFrame(turn: Turn, frame: MuxWsFrame): boolean {
   }
 }
 
-/** Approval from a WebSocket frame, or null for any other frame. */
+/** Approval from an `approval_requested` frame (socket or chat stream), or null for any other frame. */
 export function approvalFromFrame(frame: MuxWsFrame, now: number): PendingApproval | null {
   if (frame.eventType !== 'approval_requested' || !frame.runId || !frame.toolCallId) return null;
   return {
@@ -198,10 +194,10 @@ export function secondsRemaining(approval: PendingApproval, now: number): number
 }
 
 /** Messages to send with the next turn, the way the local dashboard builds them (no pending or local-only turns). */
-export function historyForRequest(turns: Turn[]): { Role: string; Content: string; DisplayOnly?: boolean }[] {
+export function historyForRequest(turns: Turn[]): { role: string; content: string; displayOnly?: boolean }[] {
   return turns
     .filter((t) => !t.pending && !t.error && (t.role === 'user' || t.role === 'assistant' || (t.role === 'system' && t.displayOnly)))
-    .map((t) => (t.displayOnly ? { Role: t.role, Content: t.content, DisplayOnly: true } : { Role: t.role, Content: t.sentContent ?? t.content }));
+    .map((t) => (t.displayOnly ? { role: t.role, content: t.content, displayOnly: true } : { role: t.role, content: t.sentContent ?? t.content }));
 }
 
 /**
@@ -212,11 +208,11 @@ export function splitMentionBlock(content: string): { text: string; attachments:
   const start = content.lastIndexOf('<mentioned-files>');
   if (start < 0 || !content.trimEnd().endsWith('</mentioned-files>')) return null;
   const block = content.slice(start);
-  const attached: MuxAttachments['Attached'] = [];
+  const attached: MuxAttachments['attached'] = [];
   for (const m of block.matchAll(/<(file|directory) path="([^"]*)" (?:lines|entries)="(\d+)"/g)) {
-    attached.push({ Path: m[2], Kind: m[1], Lines: m[1] === 'file' ? Number(m[3]) : undefined });
+    attached.push({ path: m[2], kind: m[1], lines: m[1] === 'file' ? Number(m[3]) : undefined });
   }
-  return { text: content.slice(0, start).trimEnd(), attachments: { Attached: attached, Skipped: [], Notes: [], TotalBytes: 0 } };
+  return { text: content.slice(0, start).trimEnd(), attachments: { attached, skipped: [], notes: [], totalBytes: 0 } };
 }
 
 /** Parse a chat slash command. Built-in commands win over skills with the same name. */

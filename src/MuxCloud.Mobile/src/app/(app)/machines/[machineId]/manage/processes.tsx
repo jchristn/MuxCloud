@@ -25,7 +25,7 @@ export default function ProcessesScreen() {
   const { t, i18n } = useTranslation();
   const p = useTheme();
   const api = useMachineApi(machineId);
-  const list = useAsync(() => api.processes().then((r) => r.Items ?? []), [api]);
+  const list = useAsync(() => api.processes(), [api]);
   const [open, setOpen] = useState<MuxProcess | null>(null);
   const [output, setOutput] = useState<MuxProcessOutput | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -33,7 +33,7 @@ export default function ProcessesScreen() {
   const [copied, setCopied] = useState(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const items = list.data ?? [];
-  const running = items.filter((x) => x.Running).length;
+  const running = items.filter((x) => x.running).length;
   const reload = list.reload;
 
   // Keep the list fresh while any process runs.
@@ -44,8 +44,8 @@ export default function ProcessesScreen() {
   }, [running, reload]);
 
   // Follow the open process's output until it exits.
-  const openId = open?.Id;
-  const stillRunning = output ? output.Running : true;
+  const openId = open?.id;
+  const stillRunning = output ? output.running : true;
   useEffect(() => {
     if (!openId) return;
     let alive = true;
@@ -66,9 +66,9 @@ export default function ProcessesScreen() {
   const stop = async (x: MuxProcess) => {
     setError(null);
     try {
-      await api.stopProcess(x.Id);
+      await api.stopProcess(x.id);
       void list.reload();
-      if (open?.Id === x.Id) setOutput(await api.processOutput(x.Id));
+      if (open?.id === x.id) setOutput(await api.processOutput(x.id));
     } catch (e) {
       setError(e);
     }
@@ -83,7 +83,7 @@ export default function ProcessesScreen() {
         onPress: async () => {
           try {
             const r = await api.stopAllProcesses();
-            setMessage(t('mobile.processes.stopped', { count: r.Stopped ?? 0 }));
+            setMessage(t('mobile.processes.stopped', { count: r.stopped ?? 0 }));
             void list.reload();
           } catch (e) {
             setError(e);
@@ -96,7 +96,7 @@ export default function ProcessesScreen() {
     setError(null);
     try {
       const r = await api.clearProcesses();
-      setMessage(t('mobile.processes.cleared', { count: r.Removed ?? 0 }));
+      setMessage(t('mobile.processes.cleared', { count: r.removed ?? 0 }));
       void list.reload();
     } catch (e) {
       setError(e);
@@ -104,12 +104,12 @@ export default function ProcessesScreen() {
   };
 
   const status = (x: MuxProcess) =>
-    x.Running ? (
+    x.running ? (
       <Badge tone="success" label={t('mobile.processes.running')} />
-    ) : x.StoppedByUser ? (
+    ) : x.stoppedByUser ? (
       <Badge label={t('mobile.processes.stoppedByUser')} />
     ) : (
-      <Badge tone={x.ExitCode ? 'danger' : 'neutral'} label={t('mobile.processes.exited', { code: x.ExitCode ?? 0 })} />
+      <Badge tone={x.exitCode ? 'danger' : 'neutral'} label={t('mobile.processes.exited', { code: x.exitCode ?? 0 })} />
     );
 
   return (
@@ -118,7 +118,7 @@ export default function ProcessesScreen() {
       <T variant="muted">{t('mobile.processes.intro')}</T>
       <View style={{ flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' }}>
         <Button title={t('mobile.processes.stopAll')} kind="danger" disabled={running === 0} onPress={stopAll} />
-        <Button title={t('mobile.processes.clear')} kind="secondary" disabled={items.every((x) => x.Running)} onPress={() => void clear()} />
+        <Button title={t('mobile.processes.clear')} kind="secondary" disabled={items.every((x) => x.running)} onPress={() => void clear()} />
       </View>
       {message ? <Notice tone="success" text={message} /> : null}
       {isMissingRoute(list.error) ? <Notice tone="warning" text={t('mobile.common.unsupported')} /> : list.error ? <ErrorBox error={list.error} onRetry={() => void list.reload()} /> : null}
@@ -128,12 +128,12 @@ export default function ProcessesScreen() {
       <View style={{ marginHorizontal: -spacing.lg }}>
         {items.map((x) => (
           <ListRow
-            key={x.Id}
-            title={x.Name || x.Command}
+            key={x.id}
+            title={x.name || x.command}
             subtitle={[
-              x.Name ? x.Command : '',
-              formatRelativeTime(i18n.language, x.StartedUtc),
-              x.UnreadChars ? t('mobile.processes.unread', { count: x.UnreadChars }) : '',
+              x.name ? x.command : '',
+              formatRelativeTime(i18n.language, x.startedUtc),
+              x.unreadChars ? t('mobile.processes.unread', { count: x.unreadChars }) : '',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -149,17 +149,17 @@ export default function ProcessesScreen() {
 
       <Sheet
         visible={open !== null}
-        title={open?.Name || open?.Command || ''}
+        title={open?.name || open?.command || ''}
         onClose={() => setOpen(null)}
         footer={
           <>
-            {output?.Running ? <Button title={t('mobile.processes.stop')} kind="danger" onPress={() => open && void stop(open)} /> : null}
+            {output?.running ? <Button title={t('mobile.processes.stop')} kind="danger" onPress={() => open && void stop(open)} /> : null}
             <Button
               title={copied ? t('common.copied') : t('mobile.processes.copyOutput')}
               kind="secondary"
-              disabled={!output?.Text}
+              disabled={!output?.text}
               onPress={() => {
-                void Clipboard.setStringAsync(output?.Text ?? '');
+                void Clipboard.setStringAsync(output?.text ?? '');
                 setCopied(true);
               }}
             />
@@ -169,12 +169,12 @@ export default function ProcessesScreen() {
         {open ? (
           <KeyValues
             rows={[
-              [t('mobile.processes.command'), open.Command],
-              [t('mobile.memory.folder'), open.WorkingDirectory || '–'],
-              [t('mobile.processes.pid'), open.ProcessId ? String(open.ProcessId) : '–'],
+              [t('mobile.processes.command'), open.command],
+              [t('mobile.memory.folder'), open.workingDirectory || '–'],
+              [t('mobile.processes.pid'), open.processId ? String(open.processId) : '–'],
               [
                 t('mobile.turn.status'),
-                output ? (output.Running ? t('mobile.processes.running') : t('mobile.processes.exited', { code: output.ExitCode ?? 0 })) : '…',
+                output ? (output.running ? t('mobile.processes.running') : t('mobile.processes.exited', { code: output.exitCode ?? 0 })) : '…',
               ],
             ]}
           />
@@ -188,7 +188,7 @@ export default function ProcessesScreen() {
               contentContainerStyle={{ padding: spacing.md }}
             >
               <T variant="mono" selectable style={{ fontSize: font.mono - 1 }}>
-                {output.Text || t('mobile.processes.noOutput')}
+                {output.text || t('mobile.processes.noOutput')}
               </T>
             </ScrollView>
           </View>

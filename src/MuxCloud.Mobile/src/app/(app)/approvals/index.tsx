@@ -32,7 +32,7 @@ export default function Approvals() {
     const lists = await mapWithConcurrency(pendingMachines, 4, async (m) => {
       try {
         const runs = await muxApi(auth.client, m.id).runs();
-        return (runs.Items ?? []).filter((r) => !r.IsTerminal && /approval/i.test(r.Status)).map((run) => ({ machineId: m.id, machineName: m.name, run }));
+        return runs.filter((r) => !r.isTerminal && /approval/i.test(r.status)).map((run) => ({ machineId: m.id, machineName: m.name, run }));
       } catch {
         return [] as Waiting[];
       }
@@ -63,18 +63,20 @@ export default function Approvals() {
         <View style={{ gap: spacing.sm }}>
           {(waiting.data ?? []).map((w) => (
             <Card
-              key={w.machineId + '/' + w.run.RunId}
-              onPress={() => router.push({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId: w.machineId, sessionId: w.run.SessionId } })}
+              key={w.machineId + '/' + w.run.runId}
+              onPress={() =>
+                router.push({ pathname: '/machines/[machineId]/conversation/[sessionId]', params: { machineId: w.machineId, sessionId: w.run.sessionId } })
+              }
               accessibilityLabel={t('mobile.approvals.open', { name: w.machineName })}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
                 <T variant="title" style={{ flex: 1 }}>
                   {w.machineName}
                 </T>
-                {w.run.PendingQuestionCount ? <Badge tone="info" label={t('mobile.approvals.question')} /> : null}
-                {w.run.PendingQuestionCount && !w.run.PendingApprovalCount ? null : <Badge tone="warning" label={t('machines.statusApproval')} />}
+                {w.run.pendingQuestionCount ? <Badge tone="info" label={t('mobile.approvals.question')} /> : null}
+                {w.run.pendingQuestionCount && !w.run.pendingApprovalCount ? null : <Badge tone="warning" label={t('machines.statusApproval')} />}
               </View>
-              <T variant="small">{[w.run.EndpointName, w.run.Model, formatRelativeTime(i18n.language, w.run.StartedUtc)].filter(Boolean).join(' · ')}</T>
+              <T variant="small">{[w.run.endpointName, w.run.model, formatRelativeTime(i18n.language, w.run.startedUtc)].filter(Boolean).join(' · ')}</T>
             </Card>
           ))}
         </View>

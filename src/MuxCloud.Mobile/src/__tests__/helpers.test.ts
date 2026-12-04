@@ -7,22 +7,27 @@ import { routeForPush } from '@/push/devicesApi';
 import { isInsecureServer, normalizeServerUrl } from '@/storage/prefs';
 import type { MuxSessionSummary } from '@/types/mux';
 
-const session = (id: string, extra: Partial<MuxSessionSummary> = {}): MuxSessionSummary => ({ Id: id, Title: id, UpdatedUtc: '2026-11-17T00:00:0' + id.length + 'Z', ...extra });
+const session = (id: string, extra: Partial<MuxSessionSummary> = {}): MuxSessionSummary => ({
+  id: id,
+  title: id,
+  updatedUtc: '2026-11-17T00:00:0' + id.length + 'Z',
+  ...extra,
+});
 
 describe('conversation filters', () => {
   const list = [
-    session('alpha', { Labels: ['work'], Model: 'qwen3', UpdatedUtc: '2026-11-17T01:00:00Z' }),
-    session('beta', { Tags: [{ Key: 'repo', Value: 'mux' }], WorkingDirectory: '/src/mux', UpdatedUtc: '2026-11-17T03:00:00Z' }),
-    session('gamma', { Labels: ['work', 'urgent'], UpdatedUtc: '2026-11-17T02:00:00Z' }),
+    session('alpha', { labels: ['work'], model: 'qwen3', updatedUtc: '2026-11-17T01:00:00Z' }),
+    session('beta', { tags: [{ key: 'repo', value: 'mux' }], workingDirectory: '/src/mux', updatedUtc: '2026-11-17T03:00:00Z' }),
+    session('gamma', { labels: ['work', 'urgent'], updatedUtc: '2026-11-17T02:00:00Z' }),
   ];
   it('searches title, model, folder, labels, and tags, newest first', () => {
-    expect(filterSessions(list, '', '').map((s) => s.Id)).toEqual(['beta', 'gamma', 'alpha']);
-    expect(filterSessions(list, 'QWEN', '').map((s) => s.Id)).toEqual(['alpha']);
-    expect(filterSessions(list, '/src/mux', '').map((s) => s.Id)).toEqual(['beta']);
+    expect(filterSessions(list, '', '').map((s) => s.id)).toEqual(['beta', 'gamma', 'alpha']);
+    expect(filterSessions(list, 'QWEN', '').map((s) => s.id)).toEqual(['alpha']);
+    expect(filterSessions(list, '/src/mux', '').map((s) => s.id)).toEqual(['beta']);
   });
   it('filters by an exact label or key=value tag', () => {
-    expect(filterSessions(list, '', 'work').map((s) => s.Id)).toEqual(['gamma', 'alpha']);
-    expect(filterSessions(list, '', 'repo=mux').map((s) => s.Id)).toEqual(['beta']);
+    expect(filterSessions(list, '', 'work').map((s) => s.id)).toEqual(['gamma', 'alpha']);
+    expect(filterSessions(list, '', 'repo=mux').map((s) => s.id)).toEqual(['beta']);
     expect(facetsOf(list)).toEqual(['repo=mux', 'urgent', 'work']);
   });
 });
@@ -45,9 +50,9 @@ describe('chat helpers', () => {
       { key: '5', role: 'assistant', content: '', tools: [], pending: true },
     ];
     expect(historyForRequest(turns)).toEqual([
-      { Role: 'user', Content: 'hi' },
-      { Role: 'assistant', Content: 'hello' },
-      { Role: 'system', Content: 'Switched to endpoint b', DisplayOnly: true },
+      { role: 'user', content: 'hi' },
+      { role: 'assistant', content: 'hello' },
+      { role: 'system', content: 'Switched to endpoint b', displayOnly: true },
     ]);
   });
 });
@@ -57,6 +62,7 @@ describe('forms', () => {
     expect(humanize('ToolAutoApproveSeconds')).toBe('Tool auto approve seconds');
     expect(humanize('MaxTokens')).toBe('Max tokens');
     expect(humanize('BaseUrl')).toBe('Base url');
+    expect(humanize('toolAutoApproveSeconds')).toBe('Tool auto approve seconds');
   });
   it('builds an empty template from a sample', () => {
     expect(templateFrom({ Name: 'x', On: true, N: 3, Args: ['a'], Nested: { Key: 'k' }, Maybe: null })).toEqual({ Name: '', On: false, N: 0, Args: [], Nested: { Key: '' }, Maybe: null });
@@ -71,7 +77,7 @@ describe('forms', () => {
 
 describe('usage helpers', () => {
   it('picks metrics, scales bars, and buckets heat', () => {
-    expect(metricValue({ TotalTokens: 5, Calls: 2, CostUsd: 0.5 }, 'calls')).toBe(2);
+    expect(metricValue({ totalTokens: 5, calls: 2, costUsd: 0.5 }, 'calls')).toBe(2);
     expect(barFractions([0, 5, 10])).toEqual([0, 0.5, 1]);
     expect(barFractions([0, 0])).toEqual([0, 0]);
     expect([0, 1, 50, 100].map((v) => heatLevel(v, 100))).toEqual([0, 1, 2, 4]);

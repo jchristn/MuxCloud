@@ -17,9 +17,16 @@ export default function Skills() {
   const { t } = useTranslation();
   const p = useTheme();
   const api = useMachineApi(machineId);
-  const skills = useAsync(() => api.skills().then((r) => r.Items ?? []), [api]);
-  const categories = useAsync(() => api.skillCategories().then((r) => r.Known ?? []).catch(() => [] as string[]), [api]);
-  const packs = useAsync(() => api.skillPacks().then((r) => r.Items ?? []).catch(() => [] as MuxSkillPack[]), [api]);
+  const skills = useAsync(() => api.skills(), [api]);
+  const categories = useAsync(
+    () =>
+      api
+        .skillCategories()
+        .then((r) => r.known ?? [])
+        .catch(() => [] as string[]),
+    [api],
+  );
+  const packs = useAsync(() => api.skillPacks().catch(() => [] as MuxSkillPack[]), [api]);
   const [tab, setTab] = useState<'skills' | 'packs'>('skills');
   const [category, setCategory] = useState('');
   const [editing, setEditing] = useState<{ name: string; body: string; category: string; isNew: boolean } | null>(null);
@@ -29,13 +36,16 @@ export default function Skills() {
   const [scaffoldError, setScaffoldError] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const list = useMemo(() => (skills.data ?? []).filter((s) => !category || s.Category === category), [skills.data, category]);
-  const cats = useMemo(() => [...new Set([...(categories.data ?? []), ...(skills.data ?? []).map((s) => s.Category)])].filter(Boolean).sort(), [categories.data, skills.data]);
+  const list = useMemo(() => (skills.data ?? []).filter((s) => !category || s.category === category), [skills.data, category]);
+  const cats = useMemo(
+    () => [...new Set([...(categories.data ?? []), ...(skills.data ?? []).map((s) => s.category)])].filter(Boolean).sort(),
+    [categories.data, skills.data],
+  );
 
   const toggle = async (s: MuxSkill) => {
     try {
-      const r = await api.setSkillEnabled(s.Name, !s.Enabled);
-      skills.setData(r.Items ?? skills.data);
+      await api.setSkillEnabled(s.name, !s.enabled);
+      await skills.reload();
     } catch (e) {
       setError(e);
     }
@@ -43,8 +53,8 @@ export default function Skills() {
 
   const open = async (s: MuxSkill) => {
     try {
-      const d = await api.skill(s.Name);
-      setEditing({ name: d.Name, body: d.Body ?? '', category: d.CategoryOverridden ? d.Category : '', isNew: false });
+      const d = await api.skill(s.name);
+      setEditing({ name: d.name, body: d.body ?? '', category: d.categoryOverridden ? d.category : '', isNew: false });
     } catch (e) {
       setError(e);
     }
@@ -55,9 +65,9 @@ export default function Skills() {
     setBusy(true);
     setError(null);
     try {
-      const r = editing.isNew ? await api.createSkill(editing.name.trim(), editing.body) : await api.saveSkillBody(editing.name, editing.body);
+      if (editing.isNew) await api.createSkill(editing.name.trim(), editing.body);
+      else await api.saveSkillBody(editing.name, editing.body);
       if (!editing.isNew) await api.setSkillCategory(editing.name, editing.category.trim() || null);
-      skills.setData(r.Items ?? skills.data);
       setEditing(null);
       void skills.reload();
     } catch (e) {
@@ -83,7 +93,7 @@ export default function Skills() {
       setScaffoldError(t('mobile.skills.idInvalid'));
       return null;
     }
-    if ((skills.data ?? []).some((s) => s.Name === id)) {
+    if ((skills.data ?? []).some((s) => s.name === id)) {
       setScaffoldError(t('mobile.skills.idTaken', { id }));
       return null;
     }
@@ -97,8 +107,7 @@ export default function Skills() {
     setBusy(true);
     setScaffoldError(null);
     try {
-      const r = await api.createSkill(id, buildSkillMarkdown({ ...scaffold, id }));
-      skills.setData(r.Items ?? skills.data);
+      await api.createSkill(id, buildSkillMarkdown({ ...scaffold, id }));
       setScaffold(null);
       void skills.reload();
     } catch (e) {
@@ -126,9 +135,9 @@ export default function Skills() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const r = await api.deleteSkill(name);
-            skills.setData(r.Items ?? skills.data);
+            await api.deleteSkill(name);
             setEditing(null);
+            await skills.reload();
           } catch (e) {
             setError(e);
           }
@@ -148,9 +157,9 @@ export default function Skills() {
     if (!pack) return;
     setBusy(true);
     try {
-      if (install) await api.installPack(pack.Id, skill);
-      else await api.removePack(pack.Id, skill);
-      setPack(await api.skillPack(pack.Id));
+      if (install) await api.installPack(pack.id, skill);
+      else await api.removePack(pack.id, skill);
+      setPack(await api.skillPack(pack.id));
       void packs.reload();
       void skills.reload();
     } catch (e) {
@@ -174,15 +183,20 @@ export default function Skills() {
           <View style={{ marginHorizontal: -spacing.lg }}>
             {list.map((s) => (
               <ListRow
-                key={s.Name}
-                title={'/' + s.Name}
-                subtitle={[s.Description, s.Category].filter(Boolean).join(' · ')}
+                key={s.name}
+                title={'/' + s.name}
+                subtitle={[s.description, s.category].filter(Boolean).join(' · ')}
                 onPress={() => void open(s)}
                 trailing={
                   <View style={{ alignItems: 'flex-end', gap: spacing.xs }}>
-                    <Switch value={s.Enabled} onValueChange={() => void toggle(s)} accessibilityLabel={t('mobile.skills.enable', { name: s.Name })} trackColor={{ true: p.accent, false: p.line }} />
-                    {!s.Valid ? <Badge tone="danger" label={t('mobile.skills.invalid')} /> : null}
-                    {s.Mutating ? <Badge tone="warning" label={t('mobile.skills.mutating')} /> : null}
+                    <Switch
+                      value={s.enabled}
+                      onValueChange={() => void toggle(s)}
+                      accessibilityLabel={t('mobile.skills.enable', { name: s.name })}
+                      trackColor={{ true: p.accent, false: p.line }}
+                    />
+                    {!s.valid ? <Badge tone="danger" label={t('mobile.skills.invalid')} /> : null}
+                    {s.mutating ? <Badge tone="warning" label={t('mobile.skills.mutating')} /> : null}
                   </View>
                 }
               />
@@ -194,11 +208,16 @@ export default function Skills() {
           {packs.loading && !packs.data ? <Loading /> : null}
           {(packs.data ?? []).map((pk) => (
             <ListRow
-              key={pk.Id}
-              title={String(pk.Title || pk.Id)}
-              subtitle={[pk.Description, pk.Category].filter(Boolean).join(' · ')}
-              trailing={<Badge label={String(pk.InstalledCount ?? 0) + ' / ' + String(pk.SkillCount ?? 0)} tone={(pk.InstalledCount as number) > 0 ? 'success' : 'neutral'} />}
-              onPress={() => void openPack(pk.Id)}
+              key={pk.id}
+              title={String(pk.title || pk.id)}
+              subtitle={[pk.description, pk.category].filter(Boolean).join(' · ')}
+              trailing={
+                <Badge
+                  label={String(pk.installedCount ?? 0) + ' / ' + String(pk.skillCount ?? 0)}
+                  tone={(pk.installedCount ?? 0) > 0 ? 'success' : 'neutral'}
+                />
+              }
+              onPress={() => void openPack(pk.id)}
             />
           ))}
         </View>
@@ -281,22 +300,29 @@ export default function Skills() {
           </>
         ) : null}
       </Sheet>
-      <Sheet visible={pack !== null} title={String(pack?.Title || pack?.Id || '')} onClose={() => setPack(null)}>
+      <Sheet visible={pack !== null} title={String(pack?.title || pack?.id || '')} onClose={() => setPack(null)}>
         {pack ? (
           <>
-            <T variant="muted">{String(pack.Description ?? '')}</T>
+            <T variant="muted">{String(pack.description ?? '')}</T>
             <View style={{ flexDirection: 'row', gap: spacing.sm }}>
               <Button title={t('mobile.skills.installAll')} busy={busy} onPress={() => void packAction(true)} />
               <Button title={t('mobile.skills.removeAll')} kind="secondary" busy={busy} onPress={() => void packAction(false)} />
             </View>
             <Section title={t('mobile.manage.skills')}>
               <View style={{ marginHorizontal: -spacing.lg }}>
-                {(pack.Skills ?? []).map((sk) => (
+                {(pack.skills ?? []).map((sk) => (
                   <ListRow
-                    key={sk.Id}
-                    title={sk.Id}
-                    subtitle={sk.Description}
-                    trailing={<Button compact kind={sk.Installed ? 'secondary' : 'primary'} title={sk.Installed ? t('mobile.skills.remove') : t('mobile.skills.install')} onPress={() => void packAction(!sk.Installed, sk.Id)} />}
+                    key={sk.id}
+                    title={sk.id}
+                    subtitle={sk.description}
+                    trailing={
+                      <Button
+                        compact
+                        kind={sk.installed ? 'secondary' : 'primary'}
+                        title={sk.installed ? t('mobile.skills.remove') : t('mobile.skills.install')}
+                        onPress={() => void packAction(!sk.installed, sk.id)}
+                      />
+                    }
                   />
                 ))}
               </View>

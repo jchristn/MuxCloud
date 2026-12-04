@@ -19,14 +19,14 @@ export default function Manage() {
   const go = (resource: string) => router.push({ pathname: '/machines/[machineId]/manage/[resource]', params: { machineId, resource } });
   const kpi: [string, string, string][] = o
     ? [
-        [t('mobile.manage.endpoints'), String(o.Endpoints), 'endpoints'],
-        [t('mobile.manage.mcp'), String(o.McpServers), 'mcp'],
-        [t('mobile.manage.prompts'), String(o.Prompts), 'prompts'],
-        [t('mobile.manage.subagents'), String(o.Subagents), 'subagents'],
-        [t('mobile.manage.skills'), o.SkillsEnabled + ' / ' + o.SkillsTotal, 'skills'],
-        [t('mobile.manage.hooks'), String(o.Hooks + o.Commands), 'hooks'],
-        [t('mobile.manage.keybindings'), String(o.Keybindings), 'keybindings'],
-        [t('conversations.title'), String(o.Sessions), ''],
+        [t('mobile.manage.endpoints'), String(o.endpoints), 'endpoints'],
+        [t('mobile.manage.mcp'), String(o.mcpServers), 'mcp'],
+        [t('mobile.manage.prompts'), String(o.prompts), 'prompts'],
+        [t('mobile.manage.subagents'), String(o.subagents), 'subagents'],
+        [t('mobile.manage.skills'), o.skillsEnabled + ' / ' + o.skillsTotal, 'skills'],
+        [t('mobile.manage.hooks'), String(o.hooks + o.commands), 'hooks'],
+        [t('mobile.manage.keybindings'), String(o.keybindings), 'keybindings'],
+        [t('conversations.title'), String(o.sessions), ''],
       ]
     : [];
 
@@ -38,8 +38,8 @@ export default function Manage() {
       {overview.error ? <ErrorBox error={overview.error} onRetry={() => void overview.reload()} /> : null}
       {o ? (
         <>
-          {o.Notices.map((n, i) => (
-            <Notice key={i} tone={n.Level === 'warning' ? 'warning' : n.Level === 'success' ? 'success' : 'info'} text={n.Text} />
+          {o.notices.map((n, i) => (
+            <Notice key={i} tone={n.level === 'warning' ? 'warning' : n.level === 'success' ? 'success' : 'info'} text={n.text} />
           ))}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm }}>
             {kpi.map(([label, value, target]) => (
@@ -51,10 +51,10 @@ export default function Manage() {
           </View>
           <Section title={t('mobile.manage.defaultEndpoint')}>
             <Card onPress={() => go('endpoints')}>
-              {o.DefaultEndpoint ? (
+              {o.defaultEndpoint ? (
                 <>
-                  <T variant="title">{o.DefaultEndpoint}</T>
-                  <T variant="small">{[o.DefaultAdapter, o.DefaultModel].filter(Boolean).join(' · ')}</T>
+                  <T variant="title">{o.defaultEndpoint}</T>
+                  <T variant="small">{[o.defaultAdapter, o.defaultModel].filter(Boolean).join(' · ')}</T>
                 </>
               ) : (
                 <T variant="muted">{t('mobile.manage.noDefault')}</T>
@@ -64,11 +64,11 @@ export default function Manage() {
           <Section title={t('mobile.manage.environment')}>
             <KeyValues
               rows={[
-                [t('mobile.manage.version'), o.Version],
-                [t('mobile.manage.uptime'), o.Uptime],
-                [t('mobile.manage.activePrompt'), o.ActivePrompt || t('common.none')],
-                [t('mobile.manage.auth'), o.AuthEnabled ? t('common.enabled') : t('common.disabled')],
-                [t('mobile.manage.configDir'), o.ConfigDir],
+                [t('mobile.manage.version'), o.version],
+                [t('mobile.manage.uptime'), o.uptime],
+                [t('mobile.manage.activePrompt'), o.activePrompt || t('common.none')],
+                [t('mobile.manage.auth'), o.authEnabled ? t('common.enabled') : t('common.disabled')],
+                [t('mobile.manage.configDir'), o.configDir],
               ]}
             />
           </Section>
@@ -76,7 +76,7 @@ export default function Manage() {
       ) : null}
       <Section title={t('mobile.manage.configure')}>
         <View style={{ marginHorizontal: -spacing.lg }}>
-          {COLLECTIONS.filter((c) => !c.hidden).map((c) => (
+          {COLLECTIONS.map((c) => (
             <ListRow key={c.segment} title={t(c.titleKey)} subtitle={t(c.introKey)} onPress={() => go(c.segment)} />
           ))}
           {SCREENS.map((segment) => (
