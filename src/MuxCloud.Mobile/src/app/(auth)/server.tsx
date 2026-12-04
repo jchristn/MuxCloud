@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ApiClient, ApiError, healthApi } from '@dashboard/api';
 import { clientHeader } from '@/auth/clientVersion';
+import { upgradeStore, watchForUpgrade } from '@/auth/upgradeRequired';
 import { AuthFrame } from '@/components/AuthFrame';
 import { Button, ErrorBox, Field, Notice } from '@/components/ui';
 import { DEFAULT_SERVER_URL, isInsecureServer, normalizeServerUrl } from '@/storage/prefs';
@@ -24,7 +25,7 @@ export default function Server() {
     if (!normalized) return setProblem(t('mobile.server.invalid'));
     setBusy(true);
     try {
-      const health = await healthApi.get(new ApiClient({ baseUrl: normalized, authMode: 'bearer', client: clientHeader() }));
+      const health = await healthApi.get(new ApiClient({ baseUrl: normalized, authMode: 'bearer', client: clientHeader(), fetchImpl: watchForUpgrade((m) => upgradeStore.report(m)) }));
       if (!health || !/mux/i.test(String(health.product ?? ''))) return setProblem(t('mobile.server.notMuxCloud'));
       update({ serverUrl: normalized });
       router.back();

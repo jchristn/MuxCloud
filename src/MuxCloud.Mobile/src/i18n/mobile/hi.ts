@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'जानकारी', version: 'संस्करण', operator: 'संचालक', contact: 'संपर्क',
   },
   lock: { title: 'Mux लॉक है', unlock: 'अनलॉक करें', prompt: 'Mux अनलॉक करें' },
+  upgrade: { title: 'Mux ऐप अपडेट करें', body: 'ऐप का यह संस्करण अब इस Mux Cloud सर्वर के साथ काम नहीं करता। जारी रखने के लिए स्टोर से नवीनतम संस्करण इंस्टॉल करें।', serverSays: 'सर्वर का संदेश: {{message}}', openStore: 'स्टोर खोलें', machineTitle: 'इस मशीन पर mux अपडेट करें', machineBody: 'यह मशीन mux {{version}} चला रही है। इस ऐप को mux 3.0 या बाद का संस्करण चाहिए: मशीन पर mux अपडेट करें, फिर यह दोबारा कनेक्ट होगी।', machineBodyNoVersion: 'यह मशीन mux का पुराना संस्करण चला रही है। इस ऐप को mux 3.0 या बाद का संस्करण चाहिए: मशीन पर mux अपडेट करें, फिर यह दोबारा कनेक्ट होगी।', machineBadge: 'mux अपडेट करें' },
+  secure: { revokeSessionTitle: '{{device}} से साइन आउट करें?', revokeSessionBody: 'उस डिवाइस को फिर से साइन इन करना होगा।', turnOffTitle: 'दो-चरणीय साइन-इन बंद करें?', loadMore: 'और लोड करें' },
 };
 
 export const hi: MobileCatalog = mergeCatalog(base, hiParity);

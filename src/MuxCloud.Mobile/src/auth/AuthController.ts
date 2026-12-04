@@ -1,6 +1,8 @@
 import { ApiClient, ApiError, authApi, ticketsApi } from '@dashboard/api';
-import type { LoginResponse, User } from '@dashboard/types';
+import { loginOutcome } from '@dashboard/lib';
+import type { LoginResponse, MfaRequiredResponse, TenantSummary, User } from '@dashboard/types';
 import type { TokenSet, TokenStorage } from './tokens';
+import { watchForUpgrade } from './upgradeRequired';
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn';
 
@@ -9,6 +11,15 @@ export interface AuthState {
   serverUrl: string;
   user: User | null;
 }
+
+/**
+ * What a sign-in step asks for next: nothing (signed in), an MFA code (`finishMfa`), or a tenant (`selectTenant`).
+ * REST_API.md "POST /v3.0/api/auth/login".
+ */
+export type SignInStep =
+  | { kind: 'signedIn'; user: User }
+  | { kind: 'mfa'; mfaToken: string }
+  | { kind: 'tenant'; tenants: TenantSummary[]; selectionToken: string };
 
 export interface AuthControllerOptions {
   serverUrl: string;
@@ -19,6 +30,8 @@ export interface AuthControllerOptions {
   /** `X-Mux-Client` value, for example `mobile/3.0.0`. */
   client?: string;
   fetchImpl?: typeof fetch;
+  /** Called when any request is answered `426 ClientUpgradeRequired`, with the server's message. */
+  onUpgradeRequired?: (message: string | null) => void;
   /** Clock, injectable for tests. */
   now?: () => number;
 }
@@ -55,7 +68,7 @@ export class AuthController {
       },
       getLocale: options.getLocale,
       client: options.client,
-      fetchImpl: options.fetchImpl,
+      fetchImpl: options.onUpgradeRequired ? watchForUpgrade(options.onUpgradeRequired, options.fetchImpl) : options.fetchImpl,
     });
   }
 
@@ -87,16 +100,39 @@ export class AuthController {
     }
   }
 
-  async signIn(email: string, password: string): Promise<User> {
-    const response = await authApi.login(this.client, {
+  /**
+   * Sign in with email and password. An account with MFA on answers with an MFA step, and a user in several tenants
+   * with a tenant step; finish those with {@link finishMfa} and {@link selectTenant}.
+   */
+  async signIn(email: string, password: string): Promise<SignInStep> {
+    const response = await authApi.signIn(this.client, {
       email: email.trim(),
       password,
       client: 'mobile',
       deviceName: this.options.deviceName,
     });
-    await this.adopt(response);
-    this.setState({ status: 'signedIn', user: response.user });
-    return response.user;
+    return this.next(response);
+  }
+
+  /** Finish a sign-in that asked for MFA, with an authenticator code or a recovery code. */
+  async finishMfa(mfaToken: string, code: string): Promise<SignInStep> {
+    const response = await authApi.loginMfa(this.client, mfaToken, code.trim(), 'mobile', this.options.deviceName);
+    return this.next(response);
+  }
+
+  /** Finish a sign-in that asked which tenant to work in. */
+  async selectTenant(tenantId: string, selectionToken: string): Promise<SignInStep> {
+    const response = await authApi.selectTenant(this.client, tenantId, selectionToken, 'mobile', this.options.deviceName);
+    return this.next(response);
+  }
+
+  private async next(response: LoginResponse | MfaRequiredResponse): Promise<SignInStep> {
+    const outcome = loginOutcome(response);
+    if (outcome.kind === 'mfa') return { kind: 'mfa', mfaToken: outcome.mfaToken };
+    if (outcome.kind === 'tenant') return { kind: 'tenant', tenants: outcome.tenants, selectionToken: outcome.selectionToken };
+    await this.adopt(outcome.response);
+    this.setState({ status: 'signedIn', user: outcome.response.user });
+    return { kind: 'signedIn', user: outcome.response.user };
   }
 
   /** Revoke the session on the server (best effort) and forget the tokens. */

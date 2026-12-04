@@ -3,6 +3,7 @@ import * as Device from 'expo-device';
 import { AuthController, type AuthState } from '@/auth/AuthController';
 import { clientHeader } from '@/auth/clientVersion';
 import { secureTokenStorage } from '@/auth/tokens';
+import { upgradeStore, type UpgradeState } from '@/auth/upgradeRequired';
 import { currentLanguage } from '@/i18n/runtime';
 import { usePrefs } from './PrefsContext';
 
@@ -29,6 +30,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         deviceName: deviceName(),
         getLocale: () => currentLanguage(),
         client: clientHeader(),
+        onUpgradeRequired: (message) => upgradeStore.report(message),
       }),
     [prefs.serverUrl],
   );
@@ -47,4 +49,12 @@ export function useAuth(): AuthValue {
   const value = useContext(AuthContext);
   if (!value) throw new Error('useAuth must be used inside AuthProvider');
   return value;
+}
+
+const subscribeUpgrade = (listener: () => void) => upgradeStore.subscribe(listener);
+const upgradeSnapshot = () => upgradeStore.getState();
+
+/** The update-required state: set once any Mux Cloud request is answered `426 ClientUpgradeRequired`. */
+export function useUpgradeRequired(): UpgradeState {
+  return useSyncExternalStore(subscribeUpgrade, upgradeSnapshot);
 }

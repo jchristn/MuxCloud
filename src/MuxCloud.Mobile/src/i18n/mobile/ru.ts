@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'О приложении', version: 'Версия', operator: 'Оператор', contact: 'Контакты',
   },
   lock: { title: 'Mux заблокирован', unlock: 'Разблокировать', prompt: 'Разблокировать Mux' },
+  upgrade: { title: 'Обновите приложение Mux', body: 'Эта версия приложения больше не работает с этим сервером Mux Cloud. Установите последнюю версию из магазина, чтобы продолжить.', serverSays: 'Сообщение сервера: {{message}}', openStore: 'Открыть магазин', machineTitle: 'Обновите mux на этом компьютере', machineBody: 'На этом компьютере работает mux {{version}}. Этому приложению нужен mux 3.0 или новее: обновите mux на компьютере, и он подключится снова.', machineBodyNoVersion: 'На этом компьютере работает старая версия mux. Этому приложению нужен mux 3.0 или новее: обновите mux на компьютере, и он подключится снова.', machineBadge: 'Обновить mux' },
+  secure: { revokeSessionTitle: 'Выйти на {{device}}?', revokeSessionBody: 'На этом устройстве придется войти снова.', turnOffTitle: 'Отключить двухэтапный вход?', loadMore: 'Загрузить еще' },
 };
 
 export const ru: MobileCatalog = mergeCatalog(base, ruParity);

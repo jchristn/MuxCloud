@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'このアプリについて', version: 'バージョン', operator: '運営', contact: '連絡先',
   },
   lock: { title: 'Mux はロックされています', unlock: 'ロック解除', prompt: 'Mux のロックを解除' },
+  upgrade: { title: 'Mux アプリを更新してください', body: 'このバージョンのアプリは、この Mux Cloud サーバーでは使用できなくなりました。続行するには、ストアから最新バージョンをインストールしてください。', serverSays: 'サーバーからのメッセージ: {{message}}', openStore: 'ストアを開く', machineTitle: 'このマシンの mux を更新してください', machineBody: 'このマシンでは mux {{version}} が動作しています。このアプリには mux 3.0 以降が必要です。マシンの mux を更新すると再接続されます。', machineBodyNoVersion: 'このマシンでは古いバージョンの mux が動作しています。このアプリには mux 3.0 以降が必要です。マシンの mux を更新すると再接続されます。', machineBadge: 'mux を更新' },
+  secure: { revokeSessionTitle: '{{device}} からサインアウトしますか？', revokeSessionBody: 'そのデバイスでは再度サインインが必要になります。', turnOffTitle: '2 段階サインインをオフにしますか？', loadMore: 'さらに読み込む' },
 };
 
 export const ja: MobileCatalog = mergeCatalog(base, jaParity);

@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'Informazioni', version: 'Versione', operator: 'Gestito da', contact: 'Contatto',
   },
   lock: { title: 'Mux è bloccato', unlock: 'Sblocca', prompt: 'Sblocca Mux' },
+  upgrade: { title: 'Aggiorna l\'app Mux', body: 'Questa versione dell\'app non funziona più con questo server Mux Cloud. Installa l\'ultima versione dallo store per continuare.', serverSays: 'Messaggio del server: {{message}}', openStore: 'Apri lo store', machineTitle: 'Aggiorna mux su questa macchina', machineBody: 'Questa macchina esegue mux {{version}}. Questa app richiede mux 3.0 o successivo: aggiorna mux sulla macchina e si riconnetterà.', machineBodyNoVersion: 'Questa macchina esegue una versione vecchia di mux. Questa app richiede mux 3.0 o successivo: aggiorna mux sulla macchina e si riconnetterà.', machineBadge: 'Aggiorna mux' },
+  secure: { revokeSessionTitle: 'Disconnettere {{device}}?', revokeSessionBody: 'Quel dispositivo dovrà accedere di nuovo.', turnOffTitle: 'Disattivare l\'accesso in due passaggi?', loadMore: 'Carica altro' },
 };
 
 export const it: MobileCatalog = mergeCatalog(base, itParity);

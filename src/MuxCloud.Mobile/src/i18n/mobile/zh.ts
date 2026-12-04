@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: '关于', version: '版本', operator: '运营方', contact: '联系方式',
   },
   lock: { title: 'Mux 已锁定', unlock: '解锁', prompt: '解锁 Mux' },
+  upgrade: { title: '更新 Mux 应用', body: '此版本的应用已无法与此 Mux Cloud 服务器配合使用。请从应用商店安装最新版本以继续。', serverSays: '服务器消息：{{message}}', openStore: '打开应用商店', machineTitle: '更新此机器上的 mux', machineBody: '此机器运行的是 mux {{version}}。此应用需要 mux 3.0 或更高版本：更新机器上的 mux 后它会重新连接。', machineBodyNoVersion: '此机器运行的是旧版 mux。此应用需要 mux 3.0 或更高版本：更新机器上的 mux 后它会重新连接。', machineBadge: '更新 mux' },
+  secure: { revokeSessionTitle: '要退出 {{device}} 吗？', revokeSessionBody: '该设备需要重新登录。', turnOffTitle: '要关闭两步登录吗？', loadMore: '加载更多' },
 };
 
 export const zh: MobileCatalog = mergeCatalog(base, zhParity);
