@@ -72,6 +72,16 @@ namespace Test.Shared
         public int? CloseCode { get; private set; } = null;
 
         /// <summary>
+        /// Close reason the server sent, once closed; null before the close.
+        /// </summary>
+        public string? CloseReason { get; private set; } = null;
+
+        /// <summary>
+        /// Tunnel path to connect to; null (the default) uses <see cref="TunnelProtocol.TunnelPath"/>.
+        /// </summary>
+        public string? TunnelPath { get; set; } = null;
+
+        /// <summary>
         /// Completes when the socket closes.
         /// </summary>
         public Task Closed
@@ -121,7 +131,9 @@ namespace Test.Shared
         /// <returns>Task.</returns>
         public async Task ConnectAsync(CancellationToken token, Action<TunnelHelloPayload>? mutate = null, string? firstFrame = null)
         {
-            await _Socket.ConnectAsync(TunnelProtocol.ToTunnelUri(_BaseUrl), token).ConfigureAwait(false);
+            Uri uri = TunnelProtocol.ToTunnelUri(_BaseUrl);
+            if (TunnelPath != null) uri = new UriBuilder(uri) { Path = TunnelPath }.Uri;
+            await _Socket.ConnectAsync(uri, token).ConfigureAwait(false);
             string ts = TunnelProof.FormatTimestamp(DateTime.UtcNow);
             string nonce = TunnelProof.CreateNonce();
             TunnelHelloPayload hello = new TunnelHelloPayload
@@ -254,6 +266,7 @@ namespace Test.Shared
             }
 
             CloseCode = _Socket.CloseStatus.HasValue ? (int)_Socket.CloseStatus.Value : 1006;
+            CloseReason = _Socket.CloseStatusDescription ?? String.Empty;
             _Closed.TrySetResult();
         }
 

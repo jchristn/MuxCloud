@@ -28,6 +28,7 @@ namespace Test.Shared
                     EmailSuites.Email(),
                     HttpSuites.Http(),
                     TunnelSuites.Tunnel(),
+                    TunnelProtocolSuites.TunnelProtocol3(),
                     DeviceSuites.Devices(),
                     ContractSuites.Dashboard(),
                     VersionSuites.VersionConsistency(),

@@ -382,7 +382,9 @@ namespace MuxCloud.Server
             new AdminRoutes(this).Register(app);
             new RequestHistoryRoutes(this).Register(app);
 
-            app.WebSocket(TunnelProtocol.TunnelPath, new TunnelEndpoint(this).HandleAsync);
+            TunnelEndpoint tunnel = new TunnelEndpoint(this);
+            app.WebSocket(TunnelProtocol.TunnelPath, tunnel.HandleAsync);
+            app.WebSocket(TunnelEndpoint.LegacyPath, tunnel.HandleLegacyAsync);
             app.WebSocket("/v3.0/events", new EventsEndpoint(this).HandleAsync);
             app.WebSocket(RelayWebSocketHandler.Path, new RelayWebSocketHandler(this).HandleAsync);
             return app;
