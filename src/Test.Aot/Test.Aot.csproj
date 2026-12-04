@@ -3,13 +3,11 @@
   <!--
     Native AOT host. CI publishes it per OS (dotnet publish src/Test.Aot -c Release -r <rid> -o out/aot) and runs the
     native binary. It runs MuxCloudProtocolSuites.All, the suites for MuxCloud.Protocol, the AOT-compatible library;
-    README, AOT support, says why the server suites are not here. Native AOT publishes one framework at a time, so this
-    host targets only the newest one. Warnings, including every IL2xxx and IL3xxx trim and AOT warning, are errors.
+    README, AOT support, says why the server suites are not here. Warnings, including every IL2xxx and IL3xxx
+    trim and AOT warning, are errors.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks></TargetFrameworks>
-    <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <PublishAot>true</PublishAot>
     <InvariantGlobalization>true</InvariantGlobalization>

@@ -11,6 +11,7 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
 
 ### Breaking
 
+- .NET 8 is no longer a target; Mux and Mux Cloud build, test, and ship for .NET 10 only.
 - One version for everything: product 3.0.0, REST under `/v3.0/api`, sockets at `/v3.0/events` and `/v3.0/tunnel`, and
   tunnel protocol 3. Every `/v1.0` request gets `426 ClientUpgradeRequired` in the 2.x error shape, and machines on
   protocol 1 or 2 (or the 2.x tunnel path) are closed with `4426` and "Update mux to 3.0 to reconnect to Mux Cloud".
