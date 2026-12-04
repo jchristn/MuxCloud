@@ -349,6 +349,10 @@ Phase 2 notes (as built, 2026-12-03):
 - P2.13: the TUI and every desktop config window (prompts, subagents, MCP servers, plugins, search providers, pricing, keybindings) write one record per action; desktop windows also reload when their file changes (`ConfigWatchController.Track`). The TUI reloads through `TuiConfigWatch`. Adding an endpoint or MCP server with a name in use is refused rather than overwriting. An added active prompt profile or default search provider demotes the others. `SkillManager.SaveSkillIndex` still writes whole; skills are not a P2.12 config type.
 - P2.14: the watchers live in `Mux.Core` (`EndpointsFileWatcher`, `ConfigFileWatcher`, `ConfigChangeSubscription`); the local server forwards their events on `/v3.0/ws` to `all: true` subscribers. `config_changed` carries the section and file name, not item ids, until P3.2. Suppressing the sync engine's own writes is opt-in (`EndpointMutations.SuppressFileEvents`) and works only within the writing process.
 
+Phase 4 notes (as built):
+- P4.3: the API Explorer stays admin-only at `/admin/explorer`. Spanish uses "grupo" for team because "equipo" already means a machine. Playwright screenshot baselines exist for macOS only; Linux CI skips the visual comparison until one `--update-snapshots` run on Linux. Backend gaps listed in the dashboard's ROUTES.md: no member search, users sort only by email and created date, no MFA QR code.
+- P4.2 (dashboard): catalogs are split per area under each locale; `docs/I18N.md` holds the rules and glossary.
+
 Phase 3 notes (as built):
 - P3.13: the capability constant is `TunnelCapabilities.EndpointSync` ("endpoints.sync"), matching P6.1. `TunnelCapabilities.Base` holds the five relay capabilities and `OptIn` the gated ones; the relay advertises `Base` plus enabled opt-ins, and Mux advertises its explicit `CloudTunnelCapabilities.Implemented` list, with endpoint sync off until phase 6. The legacy `/v1.0/tunnel` path is `TunnelEndpoint.LegacyPath`. Tenant fields in the welcome wait for P3.8.
 - P3.11: suite id `SettingsAdmin` (file `SettingsAdminSuites.cs`). Field metadata covers 65 settings; a 400 carries per-field `errors` (`UnknownSetting`, `InvalidType`, `OutOfRange`, `InvalidValue`, `Required`, `EnvironmentOverridden`) through `SettingsErrorResponse` until P3.5's `ErrorResponse` replaces it. Docker mounts `muxcloud.json` read-write. Hand edits to the file are not watched.
@@ -359,6 +363,7 @@ Phase 3 notes (as built):
 - P3.8: `tenant_memberships` holds one `role` per membership; the role tables allow several later. Permissions also include `billing.read`, `billing.manage`, `devices.own`, `credentials.own`, and `system.admin`. Only team tenants (`POST /tenants`) take members, each with its own account on the free plan; personal tenants cannot be shared, transferred, left, or deleted. Removing a member keeps their machines in the tenant, but those machines are refused with 4403 on their next connect. Every cross-tenant administrator read writes an `authz.bypass` audit record. A `/tenants/{id}` route naming another tenant answers 404. Audit deletes need `audit.delete` (owners), and an audit record's `requestType` is the operation name. Invitations are accepted by id from the inbox; the email carries no token. TenancySuite is split into `Tenancy` and `TenancyScope`; the every-route sweep is `RouteCoverage` (P5.2), which also found and fixed request history being recorded under the user's personal tenant instead of the session's tenant.
 - P3.9: invitation expiry (7 days), 25 credentials per user per tenant, the 300 s signature skew, the 600 s nonce window, and 5-minute login step tokens are constants, not settings. Sign-in can answer `tenant_selection_required` or `202 MfaRequired`; the dashboard and mobile app handle these in phase 4 (their types are in place).
 - P3.13 tenant part: the welcome carries `tenantId` and `tenantName`; a machine whose enrolling user left the tenant, or whose tenant is disabled, is closed with 4403. Mux's `--tenant` and tenant display remain for phase 4.
+- P3.2 (MuxCloud): mobile and the dashboard's relay views parse only the Mux 3.0 machine contract (camelCase, `ErrorResponse`, paged lists, per-record writes, the 3.0 SSE names); mobile owns its own camelCase mux types. Session export on mobile offers Markdown or HTML.
 - P3.4: `docs/CONFORMANCE.md` section 1.4 lists three AUTH points no decision records yet: the local key in clear text when the user binds a non-loopback address without TLS, Mux's `/v3.0/api/session` in place of `/token` routes (D14 covers only Mux Cloud), and AUTH-9 and AUTH-12, now assigned to P3.1 and P5.1.
 
 ---
@@ -508,7 +513,7 @@ Mux Cloud keeps embedding the machine's dashboard through the relay. Detail: `mu
 
 **P4.2 Internationalization on every surface** (D10, Mux W7, MuxCloud W11):
 - One catalog source per product, with stable keys, 12 locales including `ja`, and `qps-ploc` and `qps-rtl` pseudo-locales.
-- ICU plurals and no concatenation.
+- Plurals by CLDR category (i18next suffix keys checked against `Intl.PluralRules`; ICU message syntax where a surface uses it) and no concatenation.
 - Shared formatters for dates, relative time, numbers, and bytes.
 - Server error codes localized in clients.
 - **TUI and CLI:** localized through a shared `Mux.Localization` library. `--json`, JSONL, and logs are excluded.
