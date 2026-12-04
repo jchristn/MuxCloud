@@ -755,7 +755,7 @@ Non-interactive use takes `--on-conflict keep-both|cloud|local`. The first machi
 | `sync.ack` | Cloud to machine, same `id` | `{ results[], lastSeq }` |
 | `sync.changed` | Cloud to machine | `{ lastSeq }`, a hint; the machine pulls |
 
-**P6.2 Schema, migration 5**, on all four providers:
+**P6.2 Schema, migration 6** (migration 5 became `users.locale` in P4.2), on all four providers:
 
 | Table | Typed columns |
 | --- | --- |
