@@ -301,15 +301,7 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public Task SettingsAsync(HttpContextBase ctx, RequestContext rc)
         {
-            Api.RequireAdmin(rc);
-            MuxCloudSettings copy = JsonSerializer.Deserialize<MuxCloudSettings>(JsonSerializer.Serialize(_Server.Settings, SettingsLoader.JsonOptions), SettingsLoader.JsonOptions) ?? new MuxCloudSettings();
-            copy.Auth.SigningKey = Mask(copy.Auth.SigningKey);
-            copy.Admin.Password = Mask(copy.Admin.Password);
-            copy.Database.Password = Mask(copy.Database.Password);
-            copy.Database.ConnectionString = Mask(copy.Database.ConnectionString);
-            copy.Email.Mailgun.ApiKey = Mask(copy.Email.Mailgun.ApiKey);
-            copy.Push.ExpoAccessToken = Mask(copy.Push.ExpoAccessToken);
-            return Api.SendJsonAsync(ctx, rc, 200, new AdminSettingsResponse { Settings = copy, EnvironmentOverrides = _Server.Settings.EnvironmentOverrides.ToList() });
+            return new SettingsHandler(_Server).GetAsync(ctx, rc);
         }
 
         /// <summary>
@@ -361,11 +353,6 @@ namespace MuxCloud.Server.Handlers
                 if (plan.Features.Any(f => f.FeatureKey == feature.Key)) throw ApiException.BadRequest("feature " + feature.Key + " is listed twice.");
                 plan.Features.Add(new PlanFeature { PlanId = plan.Id, FeatureKey = feature.Key, LimitValue = feature.Limit });
             }
-        }
-
-        private static string Mask(string value)
-        {
-            return String.IsNullOrEmpty(value) ? "(not set)" : "(set)";
         }
 
         #endregion
