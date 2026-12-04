@@ -116,6 +116,15 @@ namespace MuxCloud.Core.Settings
         }
 
         /// <summary>
+        /// Minimum client versions; a client below its minimum gets 426 ClientUpgradeRequired.
+        /// </summary>
+        public ClientSettings Clients
+        {
+            get { return _Clients; }
+            set { _Clients = value ?? new ClientSettings(); }
+        }
+
+        /// <summary>
         /// Setting paths currently overridden by environment variables (not persisted).
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore]
@@ -136,6 +145,7 @@ namespace MuxCloud.Core.Settings
         private RequestHistorySettings _RequestHistory = new RequestHistorySettings();
         private TelemetrySettings _Telemetry = new TelemetrySettings();
         private PushSettings _Push = new PushSettings();
+        private ClientSettings _Clients = new ClientSettings();
 
         #endregion
     }

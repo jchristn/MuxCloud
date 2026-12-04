@@ -11,6 +11,7 @@ import type {
   EntitlementOverrideRequest,
   Machine,
   Page,
+  PageQuery,
   Plan,
   PlanRequest,
   SettingsFieldInfo,
@@ -34,11 +35,11 @@ export const adminApi = {
   sendPasswordReset: (c: ApiClient, id: string) =>
     c.post<{ accepted: boolean }>(base + '/users/' + enc(id) + '/password-reset', {}),
   machines: (c: ApiClient, query?: AdminMachineQuery) => c.get<Page<Machine>>(base + '/machines', { query }),
-  plans: (c: ApiClient) => c.get<Plan[]>(base + '/plans'),
+  plans: (c: ApiClient, query?: PageQuery) => c.get<Page<Plan>>(base + '/plans', { query }),
   createPlan: (c: ApiClient, plan: PlanRequest) => c.post<Plan>(base + '/plans', plan),
   updatePlan: (c: ApiClient, id: string, plan: PlanRequest) => c.put<Plan>(base + '/plans/' + enc(id), plan),
-  overrides: (c: ApiClient, accountId: string) =>
-    c.get<EntitlementOverride[]>(base + '/accounts/' + enc(accountId) + '/overrides'),
+  overrides: (c: ApiClient, accountId: string, query?: PageQuery) =>
+    c.get<Page<EntitlementOverride>>(base + '/accounts/' + enc(accountId) + '/overrides', { query }),
   createOverride: (c: ApiClient, accountId: string, request: EntitlementOverrideRequest) =>
     c.post<EntitlementOverride>(base + '/accounts/' + enc(accountId) + '/overrides', request),
   deleteOverride: (c: ApiClient, accountId: string, id: string) =>

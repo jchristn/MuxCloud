@@ -86,7 +86,7 @@ namespace Test.Shared.Suites
                         TestAssert.True(feature.Active && Near(feature.CreatedUtc, _Created) && Near(feature.LastUpdateUtc, _Created), "plan feature takes the plan's creation time");
                         EntitlementOverride item = (await db.EntitlementOverrides.EnumerateForAccountAsync("acct_legacy", token).ConfigureAwait(false)).Single();
                         TestAssert.True(item.Active && Near(item.LastUpdateUtc, _Created), "override updated when created");
-                        AuditRecord record = (await db.Audit.EnumerateAsync(new AuditFilter { EventType = "legacy" }, new PageRequest(), token).ConfigureAwait(false)).Items.Single();
+                        AuditRecord record = (await db.Audit.EnumerateAsync(new AuditFilter { EventType = "legacy" }, new ListQuery(), token).ConfigureAwait(false)).Items.Single();
                         TestAssert.True(record.StatusCode == 0 && record.Method.Length == 0 && record.CorrelationId.Length == 0, "audit rows gain empty columns");
                     }
 
@@ -129,7 +129,7 @@ namespace Test.Shared.Suites
                         }
 
                         TestAssert.True(conflict != null && conflict.StatementIndex == 1 && conflict.RequiredRows == 1 && conflict.AffectedRows == 0, "stale compare-and-set conflicts");
-                        PagedResult<AuditRecord> marks = await db.Audit.EnumerateAsync(new AuditFilter { EventType = "mark" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> marks = await db.Audit.EnumerateAsync(new AuditFilter { EventType = "mark" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal("first", marks.Items.Single().Message, "the stale transaction's first statement was rolled back");
                         long value = await db.Executor.ScalarAsync("SELECT COUNT(*) FROM audit_records WHERE id = @id AND message = @m", new SqlParameters().Add("id", counter.Id).Add("m", "2"), token).ConfigureAwait(false);
                         TestAssert.Equal(1L, value, "counter kept the winning value");

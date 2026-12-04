@@ -38,10 +38,10 @@ namespace MuxCloud.Core.Services
         /// </summary>
         /// <param name="route">Route name, for example login.</param>
         /// <param name="sourceIp">Requester IP.</param>
-        /// <exception cref="ApiException">429 TooManyAttempts when the budget is spent.</exception>
+        /// <exception cref="RateLimitedException">429 TooManyAttempts when the budget is spent.</exception>
         public void Require(string route, string? sourceIp)
         {
-            if (!_Limiter.TryConsume(route + "|ip:" + (sourceIp ?? String.Empty), out int retry)) throw ApiException.TooManyAttempts(retry);
+            if (!_Limiter.TryConsume(route + "|ip:" + (sourceIp ?? String.Empty), out int retry)) throw new RateLimitedException(retry);
         }
 
         #endregion

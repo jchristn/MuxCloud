@@ -74,7 +74,7 @@ namespace MuxCloud.Server.Relay
         /// <param name="machineId">Machine identifier.</param>
         /// <param name="localPath">Machine-local path.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">401, 402, 404, 413, 503.</exception>
+        /// <exception cref="MuxCloudException">401, 402, 404, 413, 503.</exception>
         public async Task HandleAsync(HttpContextBase ctx, RequestContext rc, string machineId, string localPath)
         {
             rc.IsRelay = true;
@@ -85,13 +85,13 @@ namespace MuxCloud.Server.Relay
             string feature = rc.AuthScheme == AuthSchemeEnum.Cookie ? Constants.FeatureWebAccess : Constants.FeatureMobileAccess;
             await _Server.Entitlements.RequireAsync(principal.User.AccountId, feature, ctx.Token).ConfigureAwait(false);
             MachineTunnel? tunnel = _Server.Registry.Get(machine.Id);
-            if (tunnel == null || machine.RevokedUtc != null) throw new ApiException(503, "MachineOffline", machine.Name + " is offline.");
+            if (tunnel == null || machine.RevokedUtc != null) throw new ServiceUnavailableException(ErrorCodes.MachineOffline, machine.Name + " is offline.");
             long max = _Server.Settings.Tunnel.MaxRequestBodyBytes;
-            if (ctx.Request.ContentLength > max) throw new ApiException(413, "BodyTooLarge", "Relayed request bodies are limited to " + max + " bytes.");
+            if (ctx.Request.ContentLength > max) throw new PayloadTooLargeException(max, "Relayed request bodies are limited to " + max + " bytes.");
             byte[] body = ctx.Request.DataAsBytes ?? Array.Empty<byte>();
-            if (body.Length > max) throw new ApiException(413, "BodyTooLarge", "Relayed request bodies are limited to " + max + " bytes.");
+            if (body.Length > max) throw new PayloadTooLargeException(max, "Relayed request bodies are limited to " + max + " bytes.");
             RelayStream? stream = tunnel.TryOpenStream();
-            if (stream == null) throw new ApiException(503, "TooManyStreams", machine.Name + " is handling the maximum number of concurrent requests. Try again.");
+            if (stream == null) throw new ServiceUnavailableException(ErrorCodes.TooManyStreams, machine.Name + " is handling the maximum number of concurrent requests. Try again.");
 
             Stopwatch watch = Stopwatch.StartNew();
             int status = 502;
@@ -100,7 +100,7 @@ namespace MuxCloud.Server.Relay
                 HttpRequestPayload request = BuildRequest(ctx, rc, localPath, body);
                 if (!await tunnel.SendAsync(TunnelProtocol.CreateHttpRequest(stream.Id, request), ctx.Token).ConfigureAwait(false))
                 {
-                    throw new ApiException(503, "MachineOffline", machine.Name + " is offline.");
+                    throw new ServiceUnavailableException(ErrorCodes.MachineOffline, machine.Name + " is offline.");
                 }
 
                 status = await PumpAsync(ctx, rc, tunnel, stream).ConfigureAwait(false);
@@ -177,7 +177,7 @@ namespace MuxCloud.Server.Relay
                                 case TunnelMessageTypes.HttpResponseEnd:
                                     if (!started)
                                     {
-                                        await Api.SendErrorAsync(ctx, rc, 502, "LoopbackFailed", "The machine ended the response without starting it.").ConfigureAwait(false);
+                                        await Api.SendErrorAsync(ctx, rc, 502, ErrorCodes.LoopbackFailed, "The machine ended the response without starting it.").ConfigureAwait(false);
                                         return 502;
                                     }
 
@@ -202,7 +202,7 @@ namespace MuxCloud.Server.Relay
                     await CancelAsync(tunnel, stream).ConfigureAwait(false);
                     if (!started && !ctx.Token.IsCancellationRequested)
                     {
-                        await Api.SendErrorAsync(ctx, rc, 504, "Timeout", "The machine did not start responding within " + _Server.Settings.Tunnel.FirstByteTimeoutSeconds + " seconds.").ConfigureAwait(false);
+                        await Api.SendErrorAsync(ctx, rc, 504, ErrorCodes.Timeout, "The machine did not start responding within " + _Server.Settings.Tunnel.FirstByteTimeoutSeconds + " seconds.").ConfigureAwait(false);
                         return 504;
                     }
 
@@ -215,7 +215,7 @@ namespace MuxCloud.Server.Relay
                 }
             }
 
-            if (!started) await Api.SendErrorAsync(ctx, rc, 502, "LoopbackFailed", "The machine disconnected.").ConfigureAwait(false);
+            if (!started) await Api.SendErrorAsync(ctx, rc, 502, ErrorCodes.LoopbackFailed, "The machine disconnected.").ConfigureAwait(false);
             else await ctx.Response.SendChunk(Array.Empty<byte>(), true, ctx.Token).ConfigureAwait(false);
             return status;
         }
@@ -227,6 +227,13 @@ namespace MuxCloud.Server.Relay
             foreach (KeyValuePair<string, string> header in headers)
             {
                 if (String.Equals(header.Key, "Content-Type", StringComparison.OrdinalIgnoreCase)) continue;
+                if (String.Equals(header.Key, RequestContextFactory.RequestIdHeader, StringComparison.OrdinalIgnoreCase) || String.Equals(header.Key, RequestContextFactory.CorrelationIdHeader, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Parity: the machine's own request identifiers replace the cloud's.
+                    ctx.Response.Headers.Set(header.Key, header.Value);
+                    continue;
+                }
+
                 ctx.Response.Headers.Add(header.Key, header.Value);
             }
 
@@ -251,13 +258,13 @@ namespace MuxCloud.Server.Relay
         {
             switch (code)
             {
-                case TunnelErrorCodes.BadRequest: return "BadRequest";
-                case TunnelErrorCodes.BodyTooLarge: return "BodyTooLarge";
-                case TunnelErrorCodes.Timeout: return "Timeout";
-                case TunnelErrorCodes.PolicyDenied: return "Forbidden";
-                case TunnelErrorCodes.TooManyStreams: return "TooManyStreams";
-                case TunnelErrorCodes.MachineOffline: return "MachineOffline";
-                default: return "LoopbackFailed";
+                case TunnelErrorCodes.BadRequest: return ErrorCodes.BadRequest;
+                case TunnelErrorCodes.BodyTooLarge: return ErrorCodes.BodyTooLarge;
+                case TunnelErrorCodes.Timeout: return ErrorCodes.Timeout;
+                case TunnelErrorCodes.PolicyDenied: return ErrorCodes.Forbidden;
+                case TunnelErrorCodes.TooManyStreams: return ErrorCodes.TooManyStreams;
+                case TunnelErrorCodes.MachineOffline: return ErrorCodes.MachineOffline;
+                default: return ErrorCodes.LoopbackFailed;
             }
         }
 

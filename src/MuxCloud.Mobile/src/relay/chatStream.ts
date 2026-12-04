@@ -126,12 +126,13 @@ export function startChatStream(options: ChatStreamOptions): SseHandle {
   };
 }
 
-/** Error code and message from a Mux Cloud (`error`/`message`) or mux (`Error`/`Message`) error body. */
+/** Error code and message from a Mux Cloud `ErrorResponse` (`code`/`message`), a 2.x (`error`/`message`), or a mux
+ * (`Error`/`Message`) error body. */
 export function parseError(status: number, bodyText: string): { code: string; message: string } {
   if (status === 0) return { code: 'NetworkError', message: 'Could not reach Mux Cloud. Check your connection.' };
   try {
     const body = JSON.parse(bodyText) as Record<string, unknown>;
-    const code = String(body.error ?? body.Error ?? 'HttpError' + status);
+    const code = String(body.code ?? body.error ?? body.Error ?? 'HttpError' + status);
     const message = String(body.message ?? body.Message ?? 'HTTP ' + status);
     return { code, message };
   } catch {

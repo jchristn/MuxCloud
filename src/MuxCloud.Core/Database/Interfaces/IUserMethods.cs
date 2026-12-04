@@ -62,13 +62,13 @@ namespace MuxCloud.Core.Database.Interfaces
         Task DeleteAsync(string tenantId, string id, CancellationToken token = default);
 
         /// <summary>
-        /// Enumerate users, newest first (administrative).
+        /// Enumerate users (administrative). Default order newest first; sort fields: <see cref="ListSorts.Users"/>.
         /// </summary>
         /// <param name="emailContains">Case-insensitive email substring, or null.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of users.</returns>
-        Task<PagedResult<User>> EnumerateAsync(string? emailContains, PageRequest page, CancellationToken token = default);
+        Task<PagedResult<User>> EnumerateAsync(string? emailContains, ListQuery query, CancellationToken token = default);
 
         /// <summary>
         /// Count users.

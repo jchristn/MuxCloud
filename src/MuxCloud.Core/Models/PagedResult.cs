@@ -40,6 +40,15 @@ namespace MuxCloud.Core.Models
         [JsonPropertyName("totalCount")]
         public long TotalCount { get; set; } = 0;
 
+        /// <summary>
+        /// Number of pages at this page size; 0 when there are no items.
+        /// </summary>
+        [JsonPropertyName("totalPages")]
+        public long TotalPages
+        {
+            get { return PageSize <= 0 ? 0 : (TotalCount + PageSize - 1) / PageSize; }
+        }
+
         #endregion
 
         #region Private-Members

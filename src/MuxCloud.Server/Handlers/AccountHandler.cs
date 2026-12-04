@@ -2,6 +2,7 @@ namespace MuxCloud.Server.Handlers
 {
     using System;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Responses;
@@ -83,7 +84,7 @@ namespace MuxCloud.Server.Handlers
         public async Task SessionsAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            PagedResult<AuthSession> page = await _Server.Sessions.ListSessionsAsync(principal.User, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            PagedResult<AuthSession> page = await _Server.Sessions.ListSessionsAsync(principal.User, ListQueryParser.Parse(ctx, ListSorts.Sessions), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map((AuthSession s) => DtoMapper.ToDto(s, principal.Session.Id))).ConfigureAwait(false);
         }
 

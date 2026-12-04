@@ -64,13 +64,22 @@ namespace MuxCloud.Core.Database.Interfaces
         Task DeleteAsync(string tenantId, string id, CancellationToken token = default);
 
         /// <summary>
-        /// Enumerate machines, most recently updated first.
+        /// Enumerate machines with paging, sorting, and the online filter applied in SQL. The default order is online
+        /// first, then most recently seen, then name. Sort fields: <see cref="ListSorts.Machines"/>.
         /// </summary>
-        /// <param name="filter">Filter.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="filter">Filter, including the live connection set for the online filter and sort.</param>
+        /// <param name="query">Paging, sort, and creation-time range.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Page of machines.</returns>
-        Task<PagedResult<Machine>> EnumerateAsync(MachineFilter filter, PageRequest page, CancellationToken token = default);
+        /// <returns>Page of machines; the total counts every match before paging.</returns>
+        Task<PagedResult<Machine>> EnumerateAsync(MachineFilter filter, ListQuery query, CancellationToken token = default);
+
+        /// <summary>
+        /// Counts over the machines matching the filter's tenant and user, ignoring paging and the other filters.
+        /// </summary>
+        /// <param name="filter">Filter: tenant, user, and the live connection set.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Summary.</returns>
+        Task<MachineSummary> SummaryAsync(MachineFilter filter, CancellationToken token = default);
 
         /// <summary>
         /// Every machine of a user, including revoked ones.

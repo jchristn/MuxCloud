@@ -86,7 +86,7 @@ namespace Test.Shared.Suites
                         }
                     }
 
-                    TestAssert.Equal(version, Capture("src/MuxCloud.Dashboard/src/components/Shell.tsx", @"APP_VERSION\s*=\s*'([^']+)'"), "dashboard APP_VERSION");
+                    TestAssert.Equal(version, Capture("src/MuxCloud.Dashboard/src/appVersion.ts", @"APP_VERSION\s*=\s*'([^']+)'"), "dashboard APP_VERSION");
                     TestAssert.Equal(version, Capture("src/MuxCloud.Mobile/app.config.ts", @"const VERSION\s*=\s*'([^']+)'"), "mobile VERSION");
                     TestAssert.Equal(version, Capture("src/MuxCloud.Mobile/app.config.ts", @"const STORE_VERSION\s*=\s*'([^']+)'"), "mobile STORE_VERSION");
                     TestAssert.Equal(version, Capture("docker/compose.yaml", @"muxcloud-server:v(\d+\.\d+\.\d+)\}"), "compose default server image");

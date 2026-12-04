@@ -79,10 +79,12 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<PagedResult<User>> EnumerateAsync(string? emailContains, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<User>> EnumerateAsync(string? emailContains, ListQuery query, CancellationToken token = default)
         {
             WhereBuilder where = new WhereBuilder().Contains(new[] { "email_normalized" }, "q", emailContains);
-            return Paging.QueryAsync(_Db, "users" + where.Build(), UserRow.Columns, "created_utc DESC, id DESC", where.Parameters, page, UserRow.Map, token);
+            ArgumentNullException.ThrowIfNull(query);
+            ListSorts.Users.AddTimeRange(where, query);
+            return Paging.QueryAsync(_Db, "users" + where.Build(), UserRow.Columns, ListSorts.Users.OrderBy(query), where.Parameters, query, UserRow.Map, token);
         }
 
         /// <inheritdoc />

@@ -30,17 +30,17 @@ namespace MuxCloud.Core.Services.Implementations
         #region Public-Methods
 
         /// <inheritdoc />
-        /// <exception cref="ApiException">Always: 501 NotImplemented.</exception>
+        /// <exception cref="MuxCloudException">Always: 501 NotImplemented.</exception>
         public Task<string> CreateCheckoutAsync(Account account, User user, Plan plan, CancellationToken token = default)
         {
-            throw new ApiException(501, "NotImplemented", "Billing is not configured yet.");
+            throw new FeatureNotConfiguredException("Billing is not configured yet.");
         }
 
         /// <inheritdoc />
-        /// <exception cref="ApiException">Always: 501 NotImplemented.</exception>
+        /// <exception cref="MuxCloudException">Always: 501 NotImplemented.</exception>
         public Task<string> CreatePortalSessionAsync(Account account, CancellationToken token = default)
         {
-            throw new ApiException(501, "NotImplemented", "Billing is not configured yet.");
+            throw new FeatureNotConfiguredException("Billing is not configured yet.");
         }
 
         /// <inheritdoc />

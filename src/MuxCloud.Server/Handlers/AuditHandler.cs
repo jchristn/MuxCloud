@@ -5,6 +5,7 @@ namespace MuxCloud.Server.Handlers
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Responses;
@@ -40,15 +41,16 @@ namespace MuxCloud.Server.Handlers
         #region Public-Methods
 
         /// <summary>
-        /// GET /v3.0/api/audit: records, newest first, paged and filtered.
+        /// GET /v3.0/api/audit: a page of records, newest first by default, filtered and sorted per the list convention.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
+            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Audit);
             AuditFilter filter = Filter(ctx, rc);
-            PagedResult<AuditRecord> page = await _Server.Audit.EnumerateAsync(filter, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            PagedResult<AuditRecord> page = await _Server.Audit.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
             Dictionary<string, string> principals = await PrincipalsAsync(rc, page.Items, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map((AuditRecord r) => DtoMapper.ToDto(r, Principal(r, principals)))).ConfigureAwait(false);
         }
@@ -62,7 +64,7 @@ namespace MuxCloud.Server.Handlers
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
             string? tenantId = TenantScope.Resolve(rc, null);
-            AuditRecord record = await _Server.Audit.ReadAsync(tenantId, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Audit record");
+            AuditRecord record = await _Server.Audit.ReadAsync(tenantId, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Audit record");
             Dictionary<string, string> principals = await PrincipalsAsync(rc, new List<AuditRecord> { record }, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(record, Principal(record, principals))).ConfigureAwait(false);
         }
@@ -77,7 +79,7 @@ namespace MuxCloud.Server.Handlers
         {
             Api.RequireAdmin(rc);
             string? tenantId = TenantScope.Resolve(rc, Api.Query(ctx, "tenantId"));
-            if (!await _Server.Audit.DeleteAsync(tenantId, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false)) throw ApiException.NotFound("Audit record");
+            if (!await _Server.Audit.DeleteAsync(tenantId, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false)) throw new ResourceNotFoundException("Audit record");
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
@@ -93,7 +95,7 @@ namespace MuxCloud.Server.Handlers
             Api.RequireAdmin(rc);
             AuditFilter filter = Filter(ctx, rc);
             bool any = filter.TenantId != null || filter.EventType != null || filter.Result != null || filter.UserId != null || filter.SourceIp != null || filter.FromUtc.HasValue || filter.ToUtc.HasValue;
-            if (!any) throw ApiException.BadRequest("Give at least one filter: tenantId, eventType, result, userId, sourceIp, fromUtc, or toUtc.");
+            if (!any) throw new InvalidInputException("Give at least one filter: tenantId, eventType, result, userId, sourceIp, fromUtc, or toUtc.");
             int deleted = await _Server.Audit.DeleteByFilterAsync(filter, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new DeletedCountResponse { DeletedCount = deleted }).ConfigureAwait(false);
         }

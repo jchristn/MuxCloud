@@ -94,13 +94,13 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">403 when a cookie refresh comes from a disallowed origin.</exception>
+        /// <exception cref="MuxCloudException">403 when a cookie refresh comes from a disallowed origin.</exception>
         public async Task RefreshAsync(HttpContextBase ctx, RequestContext rc)
         {
             RefreshRequest request = Api.ReadJson<RefreshRequest>(ctx, rc);
             bool fromBody = !String.IsNullOrWhiteSpace(request.RefreshToken);
             string? token = fromBody ? request.RefreshToken : Cookies.Read(ctx.Request.RetrieveHeaderValue("Cookie"), Constants.RefreshCookieName);
-            if (!fromBody && !_Server.Origins.IsAllowed(rc.Origin)) throw new ApiException(403, "OriginNotAllowed", "Cookie refreshes must come from " + _Server.Settings.Server.PublicUrl + ".");
+            if (!fromBody && !_Server.Origins.IsAllowed(rc.Origin)) throw new AccessDeniedException(ErrorCodes.OriginNotAllowed, "Cookie refreshes must come from " + _Server.Settings.Server.PublicUrl + ".");
             LoginResult result = await _Server.Sessions.RefreshAsync(token, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await SendLoginAsync(ctx, rc, result, fromBody).ConfigureAwait(false);
         }

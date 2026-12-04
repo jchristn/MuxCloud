@@ -20,14 +20,14 @@ namespace MuxCloud.Server.Http
         /// <param name="rc">Request context.</param>
         /// <param name="requestedTenantId">tenantId from the query string, or null.</param>
         /// <returns>The tenant to filter by, or null for every tenant (administrators only).</returns>
-        /// <exception cref="ApiException">401 when anonymous; 403 when a user asks for another tenant.</exception>
+        /// <exception cref="MuxCloudException">401 when anonymous; 403 when a user asks for another tenant.</exception>
         public static string? Resolve(RequestContext rc, string? requestedTenantId)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             if (principal.User.IsAdmin) return String.IsNullOrEmpty(requestedTenantId) ? null : requestedTenantId;
             if (!String.IsNullOrEmpty(requestedTenantId) && !String.Equals(requestedTenantId, principal.User.TenantId, StringComparison.Ordinal))
             {
-                throw ApiException.Forbidden("You can only see records of your own tenant.");
+                throw new AccessDeniedException("You can only see records of your own tenant.") { Reason = "You can only see records of your own tenant.", RequiredPermission = "admin", TenantId = rc.Principal?.User.TenantId };
             }
 
             return principal.User.TenantId;

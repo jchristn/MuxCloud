@@ -155,6 +155,11 @@ namespace MuxCloud.Server
         public ConnectionRegistry Registry { get; } = new ConnectionRegistry();
 
         /// <summary>
+        /// Every registered REST route.
+        /// </summary>
+        public RouteTable Routes { get; } = new RouteTable();
+
+        /// <summary>
         /// Account event sockets.
         /// </summary>
         public EventHub Events { get; } = new EventHub();
@@ -393,7 +398,9 @@ namespace MuxCloud.Server
             settings.Telemetry.EnableTraces = Settings.Telemetry.EnableTraces;
             settings.Telemetry.PropagateContext = Settings.Telemetry.PropagateContext;
             Webserver app = new Webserver(settings, DefaultRouteAsync);
-            app.Routes.AuthenticateRequest = async (HttpContextBase ctx) => await RequestContextFactory.GetAsync(ctx, this).ConfigureAwait(false);
+            RequestPipeline pipeline = new RequestPipeline(this);
+            app.Routes.PreRouting = pipeline.PreRoutingAsync;
+            app.Routes.AuthenticateRequest = (HttpContextBase ctx) => pipeline.AuthenticateAsync(ctx, app.Routes.PostAuthentication);
             app.Routes.Preflight = PreflightAsync;
             app.Routes.PostRouting = PostRoutingAsync;
             ConfigureOpenApi(app);
@@ -464,14 +471,14 @@ namespace MuxCloud.Server
             }
 
             RequestContext context = await RequestContextFactory.GetAsync(ctx, this).ConfigureAwait(false);
-            await Api.SendErrorAsync(ctx, context, 404, "NotFound", "No route for " + ctx.Request.Method + " " + path + ".").ConfigureAwait(false);
+            await Api.SendErrorAsync(ctx, context, 404, MuxCloud.Core.Exceptions.ErrorCodes.NotFound, "No route for " + ctx.Request.Method + " " + path + ".").ConfigureAwait(false);
         }
 
         private async Task PreflightAsync(HttpContextBase ctx)
         {
             ApplyCors(ctx);
             ctx.Response.Headers.Add("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, HEAD");
-            ctx.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Api-Key");
+            ctx.Response.Headers.Add("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Api-Key, X-Mux-Client, X-Correlation-Id");
             ctx.Response.Headers.Add("Access-Control-Max-Age", "86400");
             ctx.Response.StatusCode = 204;
             await ctx.Response.Send(ctx.Token).ConfigureAwait(false);
@@ -503,6 +510,7 @@ namespace MuxCloud.Server
             ctx.Response.Headers.Add("Access-Control-Allow-Origin", origin);
             ctx.Response.Headers.Add("Access-Control-Allow-Credentials", "true");
             ctx.Response.Headers.Add("Vary", "Origin");
+            ctx.Response.Headers.Add("Access-Control-Expose-Headers", "X-Request-Id, X-Correlation-Id, Retry-After");
         }
 
         #endregion

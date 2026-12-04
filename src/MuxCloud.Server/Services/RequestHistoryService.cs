@@ -63,6 +63,7 @@ namespace MuxCloud.Server.Services
             if (!ShouldCapture(path, rc.IsRelay)) return;
             RequestHistoryEntry entry = new RequestHistoryEntry
             {
+                Id = rc.RequestId,
                 TenantId = rc.User?.TenantId ?? String.Empty,
                 UserId = rc.User?.Id ?? String.Empty,
                 Method = ctx.Request.Method.ToString(),

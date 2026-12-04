@@ -47,10 +47,11 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<PagedResult<AuditRecord>> EnumerateAsync(AuditFilter filter, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<AuditRecord>> EnumerateAsync(AuditFilter filter, ListQuery query, CancellationToken token = default)
         {
+            ArgumentNullException.ThrowIfNull(query);
             WhereBuilder where = Build(filter);
-            return Paging.QueryAsync(_Db, "audit_records" + where.Build(), AuditRecordRow.Columns, "created_utc DESC, id DESC", where.Parameters, page, AuditRecordRow.Map, token);
+            return Paging.QueryAsync(_Db, "audit_records" + where.Build(), AuditRecordRow.Columns, ListSorts.Audit.OrderBy(query), where.Parameters, query, AuditRecordRow.Map, token);
         }
 
         /// <inheritdoc />

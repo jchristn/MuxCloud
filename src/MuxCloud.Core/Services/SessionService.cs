@@ -78,24 +78,24 @@ namespace MuxCloud.Core.Services
         /// <param name="eventType">Audit event type.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>User.</returns>
-        /// <exception cref="ApiException">400, 401 InvalidCredentials, 403 AccountDisabled or EmailNotVerified, 429 TooManyAttempts.</exception>
+        /// <exception cref="MuxCloudException">400, 401 InvalidCredentials, 403 AccountDisabled or EmailNotVerified, 429 TooManyAttempts.</exception>
         public async Task<User> AuthenticateCredentialsAsync(string? email, string? password, string sourceIp, string eventType, CancellationToken token = default)
         {
             string normalized = AccountInput.NormalizeEmail(email);
-            if (normalized.Length == 0 || String.IsNullOrEmpty(password)) throw ApiException.BadRequest("email and password are required.");
+            if (normalized.Length == 0 || String.IsNullOrEmpty(password)) throw new InvalidInputException("email and password are required.") { DetailCode = "Required" };
             string emailKey = "email:" + normalized;
-            if (_LoginLimiter.IsLocked(emailKey, out int retry)) throw ApiException.TooManyAttempts(retry);
+            if (_LoginLimiter.IsLocked(emailKey, out int retry)) throw new RateLimitedException(retry);
             User? user = await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false);
             if (user == null || !PasswordHasher.Verify(password, user.PasswordHash, user.PasswordSalt, user.PasswordIterations))
             {
                 _LoginLimiter.RecordFailure(emailKey);
                 await _Audit.WriteAsync(eventType, "failure", user?.TenantId, user?.Id, "user", user?.Id, sourceIp, "invalid credentials", token).ConfigureAwait(false);
-                throw ApiException.InvalidCredentials();
+                throw AuthenticationRequiredException.InvalidCredentials();
             }
 
             _LoginLimiter.Reset(emailKey);
-            if (!user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) throw new ApiException(403, "AccountDisabled", "This account is disabled.");
-            if (_Settings.Auth.RequireEmailVerification && user.EmailVerifiedUtc == null) throw new ApiException(403, "EmailNotVerified", "Verify your email address before signing in.");
+            if (!user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) throw new AccessDeniedException(ErrorCodes.AccountDisabled, "This account is disabled.");
+            if (_Settings.Auth.RequireEmailVerification && user.EmailVerifiedUtc == null) throw new AccessDeniedException(ErrorCodes.EmailNotVerified, "Verify your email address before signing in.");
             if (user.PasswordIterations != _Hasher.Iterations || user.PasswordAlgorithm != Constants.PasswordAlgorithm)
             {
                 _Hasher.Hash(password!, out string hash, out string salt);
@@ -128,7 +128,7 @@ namespace MuxCloud.Core.Services
         /// <param name="userAgent">Requester user agent.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Tokens and session.</returns>
-        /// <exception cref="ApiException">See <see cref="AuthenticateCredentialsAsync"/>.</exception>
+        /// <exception cref="MuxCloudException">See <see cref="AuthenticateCredentialsAsync"/>.</exception>
         public async Task<LoginResult> LoginAsync(LoginRequest request, string sourceIp, string userAgent, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(request);
@@ -148,10 +148,10 @@ namespace MuxCloud.Core.Services
         /// <param name="sourceIp">Requester IP.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>New tokens.</returns>
-        /// <exception cref="ApiException">401 InvalidToken.</exception>
+        /// <exception cref="MuxCloudException">401 InvalidToken.</exception>
         public async Task<LoginResult> RefreshAsync(string? refreshToken, string sourceIp, CancellationToken token = default)
         {
-            if (String.IsNullOrWhiteSpace(refreshToken)) throw ApiException.InvalidToken(401, "A refresh token is required.");
+            if (String.IsNullOrWhiteSpace(refreshToken)) throw AuthenticationRequiredException.InvalidToken("A refresh token is required.");
             string hash = SecretHash.Sha256Hex(refreshToken);
             DateTime now = DateTime.UtcNow;
             AuthSession? session = await _Db.Sessions.ReadByRefreshHashAsync(hash, token).ConfigureAwait(false);
@@ -167,12 +167,12 @@ namespace MuxCloud.Core.Services
                     await _Audit.WriteAsync("auth.refresh", "denied", reused.TenantId, reused.UserId, "session", reused.Id, sourceIp, "refresh token reuse; session revoked", token).ConfigureAwait(false);
                 }
 
-                throw ApiException.InvalidToken(401, "The refresh token is invalid.");
+                throw AuthenticationRequiredException.InvalidToken("The refresh token is invalid.");
             }
 
-            if (session.RevokedUtc != null || !session.Active || session.RefreshExpiresUtc <= now) throw ApiException.InvalidToken(401, "The session has ended. Sign in again.");
+            if (session.RevokedUtc != null || !session.Active || session.RefreshExpiresUtc <= now) throw AuthenticationRequiredException.InvalidToken("The session has ended. Sign in again.");
             User? user = await _Db.Users.ReadAsync(session.TenantId, session.UserId, token).ConfigureAwait(false);
-            if (user == null || !user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) throw ApiException.InvalidToken(401, "The session has ended. Sign in again.");
+            if (user == null || !user.Active || !await Status.IsActiveAsync(user.TenantId, user.AccountId, token).ConfigureAwait(false)) throw AuthenticationRequiredException.InvalidToken("The session has ended. Sign in again.");
             string newRefresh = SecretHash.CreateToken(Constants.RefreshTokenPrefix);
             session.PreviousRefreshTokenHash = session.RefreshTokenHash;
             session.RefreshTokenHash = SecretHash.Sha256Hex(newRefresh);
@@ -252,12 +252,12 @@ namespace MuxCloud.Core.Services
         /// <param name="sessionId">Session.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404 when the session is not the user's.</exception>
+        /// <exception cref="MuxCloudException">404 when the session is not the user's.</exception>
         public async Task RevokeSessionAsync(User user, string sessionId, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
             AuthSession? session = await _Db.Sessions.ReadAsync(sessionId, token).ConfigureAwait(false);
-            if (session == null || session.UserId != user.Id || session.TenantId != user.TenantId) throw ApiException.NotFound("Session");
+            if (session == null || session.UserId != user.Id || session.TenantId != user.TenantId) throw new ResourceNotFoundException("Session");
             await RevokeSessionAsync(session, "revoked by user", null, token).ConfigureAwait(false);
         }
 
@@ -265,13 +265,13 @@ namespace MuxCloud.Core.Services
         /// A user's active sessions.
         /// </summary>
         /// <param name="user">User.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of sessions.</returns>
-        public Task<PagedResult<AuthSession>> ListSessionsAsync(User user, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<AuthSession>> ListSessionsAsync(User user, ListQuery query, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return _Db.Sessions.EnumerateActiveAsync(user.TenantId, user.Id, DateTime.UtcNow, page, token);
+            return _Db.Sessions.EnumerateActiveAsync(user.TenantId, user.Id, DateTime.UtcNow, query, token);
         }
 
         #endregion

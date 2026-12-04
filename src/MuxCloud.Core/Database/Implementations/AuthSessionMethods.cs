@@ -86,14 +86,16 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<PagedResult<AuthSession>> EnumerateActiveAsync(string tenantId, string userId, DateTime nowUtc, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<AuthSession>> EnumerateActiveAsync(string tenantId, string userId, DateTime nowUtc, ListQuery query, CancellationToken token = default)
         {
             WhereBuilder where = new WhereBuilder()
                 .Add("tenant_id = @tenant_id", "tenant_id", tenantId)
                 .Add("user_id = @user_id", "user_id", userId)
                 .Add("revoked_utc IS NULL")
                 .Add("refresh_expires_utc > @now", "now", nowUtc);
-            return Paging.QueryAsync(_Db, "auth_sessions" + where.Build(), AuthSessionRow.Columns, "created_utc DESC, id DESC", where.Parameters, page, AuthSessionRow.Map, token);
+            ArgumentNullException.ThrowIfNull(query);
+            ListSorts.Sessions.AddTimeRange(where, query);
+            return Paging.QueryAsync(_Db, "auth_sessions" + where.Build(), AuthSessionRow.Columns, ListSorts.Sessions.OrderBy(query), where.Parameters, query, AuthSessionRow.Map, token);
         }
 
         /// <inheritdoc />

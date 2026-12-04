@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { machinesApi } from '../../api';
@@ -20,7 +20,7 @@ import { usePersistentState } from '../../hooks/usePersistentState';
 import { useLocale } from '../../i18n/runtime';
 import { formatDateTime, formatNumber, formatRelativeTime } from '../../lib/format';
 import { applyMachineEvent, machineTotals } from '../../lib/machines';
-import type { Machine, Page } from '../../types';
+import type { Machine, MachineSummary, Page } from '../../types';
 import { AddMachineModal } from './AddMachineModal';
 import { ConnectionsModal } from './ConnectionsModal';
 import { RenameMachineModal } from './RenameMachineModal';
@@ -47,12 +47,40 @@ export function MachinesPage() {
   const [pageNumber, setPageNumber] = useState(1);
   const [pageSize, setPageSize] = usePersistentState('muxcloud.table.machines.pageSize', 25);
   const [data, setData] = useState<Page<Machine> | null>(null);
+  const [summary, setSummary] = useState<MachineSummary | null>(null);
+  const summaryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<unknown>(null);
   const [dialog, setDialog] = useState<Dialog | null>(params.get('add') ? { kind: 'add' } : null);
   const name = useDebounced(search.trim(), 300);
 
+  // The KPIs count every machine, not just this page, so they come from the summary route. Events refresh it at most
+  // twice a second.
+  const loadSummary = useCallback(async () => {
+    try {
+      setSummary(await machinesApi.summary(api));
+    } catch {
+      setSummary(null);
+    }
+  }, []);
+
+  const refreshSummary = useCallback(() => {
+    if (summaryTimer.current) return;
+    summaryTimer.current = setTimeout(() => {
+      summaryTimer.current = null;
+      void loadSummary();
+    }, 500);
+  }, [loadSummary]);
+
+  useEffect(
+    () => () => {
+      if (summaryTimer.current) clearTimeout(summaryTimer.current);
+    },
+    [],
+  );
+
   const load = useCallback(async () => {
+    void loadSummary();
     setLoading(true);
     setError(null);
     try {
@@ -70,7 +98,7 @@ export function MachinesPage() {
     } finally {
       setLoading(false);
     }
-  }, [pageNumber, pageSize, name, state, includeRevoked]);
+  }, [pageNumber, pageSize, name, state, includeRevoked, loadSummary]);
 
   useEffect(() => {
     void load();
@@ -80,6 +108,7 @@ export function MachinesPage() {
 
   useAccountEvents((event) => {
     if (event.type === 'server.connected' || event.type === 'ping' || event.type === 'subscription.updated') return;
+    refreshSummary();
     const current = data;
     if (!current) return;
     if (event.type === 'machine.removed') {
@@ -119,7 +148,13 @@ export function MachinesPage() {
       current ? { ...current, items: current.items.map((m) => (m.id === machine.id ? machine : m)) } : current,
     );
 
-  const totals = machineTotals(data?.items ?? []);
+  const pageTotals = machineTotals(data?.items ?? []);
+  const totals = summary ?? {
+    total: data?.totalCount ?? 0,
+    online: pageTotals.online,
+    activeRuns: pageTotals.activeRuns,
+    awaitingApproval: pageTotals.awaitingApproval,
+  };
   const n = (v: number) => formatNumber(locale, v);
 
   const lastSeen = (m: Machine) =>
@@ -273,7 +308,7 @@ export function MachinesPage() {
       ) : (
         <>
           <div className="kpis">
-            <Kpi label={t('machines.kpiTotal')} value={n(data?.totalCount ?? 0)} />
+            <Kpi label={t('machines.kpiTotal')} value={n(totals.total)} />
             <Kpi
               label={t('machines.kpiOnline')}
               value={n(totals.online)}

@@ -506,6 +506,7 @@ export const ja: Catalog = {
       requestHistory: 'リクエスト履歴',
       telemetry: 'テレメトリ',
       push: 'プッシュ通知',
+      clients: 'クライアントのバージョン',
     },
     values: {
       sqlite: 'SQLite',
@@ -588,6 +589,9 @@ export const ja: Catalog = {
       push_expoAccessToken: 'Expo アクセストークン',
       push_expoUrl: 'Expo プッシュ URL',
       push_maxDevicesPerUser: 'ユーザーあたりのデバイス数',
+      clients_minimumWebVersion: 'Web ダッシュボードの最低バージョン',
+      clients_minimumMobileVersion: 'モバイルアプリの最低バージョン',
+      clients_minimumUnidentifiedVersion: '識別できないクライアントの最低バージョン',
     },
   },
   requests: {
@@ -755,6 +759,8 @@ export const ja: Catalog = {
     NetworkError: 'Mux Cloud に接続できません。接続を確認してください。',
     InvalidJson: 'サーバーからダッシュボードで読み取れない応答が返されました。',
     Aborted: 'リクエストはキャンセルされました。',
+    ClientUpgradeRequired: 'このバージョンは古くなっています。続行するには再読み込みまたは更新してください。',
+    requestId: 'リクエスト ID: {{id}}',
   },
   pageTitles: {
     login: 'サインイン',

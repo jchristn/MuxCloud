@@ -84,9 +84,9 @@ namespace MuxCloud.Server.Relay
                 string feature = rc.AuthScheme == AuthSchemeEnum.Cookie ? Constants.FeatureWebAccess : Constants.FeatureMobileAccess;
                 await _Server.Entitlements.RequireAsync(rc.Principal.User.AccountId, feature, ctx.Token).ConfigureAwait(false);
             }
-            catch (ApiException e)
+            catch (MuxCloudException e)
             {
-                await CloseAsync(session, e.StatusCode == 404 ? 4404 : 4402, e.Message).ConfigureAwait(false);
+                await CloseAsync(session, e is ResourceNotFoundException ? 4404 : 4402, e.Message).ConfigureAwait(false);
                 return;
             }
 

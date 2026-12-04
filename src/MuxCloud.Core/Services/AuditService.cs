@@ -127,15 +127,15 @@ namespace MuxCloud.Core.Services
         }
 
         /// <summary>
-        /// Search records, newest first. Set <see cref="AuditFilter.TenantId"/> to stay within a tenant.
+        /// Search records. Default order newest first. Set <see cref="AuditFilter.TenantId"/> to stay within a tenant.
         /// </summary>
         /// <param name="filter">Filter.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging and sort.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of records.</returns>
-        public Task<PagedResult<AuditRecord>> EnumerateAsync(AuditFilter filter, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<AuditRecord>> EnumerateAsync(AuditFilter filter, ListQuery query, CancellationToken token = default)
         {
-            return _Db.Audit.EnumerateAsync(filter, page, token);
+            return _Db.Audit.EnumerateAsync(filter, query, token);
         }
 
         /// <summary>

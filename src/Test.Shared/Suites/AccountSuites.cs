@@ -10,6 +10,7 @@ namespace Test.Shared.Suites
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Services;
+    using MuxCloud.Server.Http;
     using Touchstone.Core;
 
     /// <summary>
@@ -34,7 +35,7 @@ namespace Test.Shared.Suites
                     {
                         User user = await f.Signups.SignupAsync(new SignupRequest { Email = "Ada@Example.com", Password = "correct horse battery", AcceptTerms = true }, "203.0.113.1", token).ConfigureAwait(false);
                         TestAssert.True(user.EmailVerifiedUtc == null, "unverified");
-                        ApiException? blocked = await Catch(() => f.Sessions.LoginAsync(new LoginRequest { Email = "ada@example.com", Password = "correct horse battery" }, "1.1.1.1", "ua", token)).ConfigureAwait(false);
+                        MuxCloudException? blocked = await Catch(() => f.Sessions.LoginAsync(new LoginRequest { Email = "ada@example.com", Password = "correct horse battery" }, "1.1.1.1", "ua", token)).ConfigureAwait(false);
                         TestAssert.Equal("EmailNotVerified", blocked?.ErrorCode, "unverified login refused");
                         await f.Signups.VerifyEmailAsync(RecordingNotifier.TokenFrom(f.Notifier.LastVerificationLink), token).ConfigureAwait(false);
                         LoginResult login = await f.Sessions.LoginAsync(new LoginRequest { Email = " ADA@example.com ", Password = "correct horse battery", Client = "mobile" }, "1.1.1.1", "ua", token).ConfigureAwait(false);
@@ -46,7 +47,7 @@ namespace Test.Shared.Suites
                         EffectiveEntitlements ent = await f.Entitlements.GetAsync(user.AccountId, token).ConfigureAwait(false);
                         TestAssert.Equal("free", ent.PlanCode, "free plan");
                         TestAssert.True(ent.Features.All(x => x.Enabled && x.Limit == null), "everything enabled");
-                        ApiException? dup = await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "ada@EXAMPLE.com", Password = "correct horse battery", AcceptTerms = true }, "1.1.1.1", token)).ConfigureAwait(false);
+                        MuxCloudException? dup = await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "ada@EXAMPLE.com", Password = "correct horse battery", AcceptTerms = true }, "1.1.1.1", token)).ConfigureAwait(false);
                         TestAssert.Equal("EmailInUse", dup?.ErrorCode, "duplicate email");
                     }
                 }),
@@ -54,9 +55,9 @@ namespace Test.Shared.Suites
                 {
                     using (CoreFixture f = await CoreFixture.CreateAsync(token).ConfigureAwait(false))
                     {
-                        TestAssert.Equal(400, (await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "not-an-email", Password = "long enough pw", AcceptTerms = true }, "ip", token)).ConfigureAwait(false))?.StatusCode, "bad email");
-                        TestAssert.Equal(400, (await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "a@b.co", Password = "short", AcceptTerms = true }, "ip", token)).ConfigureAwait(false))?.StatusCode, "short password");
-                        TestAssert.Equal(400, (await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "a@b.co", Password = "long enough pw", AcceptTerms = false }, "ip", token)).ConfigureAwait(false))?.StatusCode, "terms");
+                        TestAssert.Equal(400, Status(await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "not-an-email", Password = "long enough pw", AcceptTerms = true }, "ip", token)).ConfigureAwait(false)), "bad email");
+                        TestAssert.Equal(400, Status(await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "a@b.co", Password = "short", AcceptTerms = true }, "ip", token)).ConfigureAwait(false)), "short password");
+                        TestAssert.Equal(400, Status(await Catch(() => f.Signups.SignupAsync(new SignupRequest { Email = "a@b.co", Password = "long enough pw", AcceptTerms = false }, "ip", token)).ConfigureAwait(false)), "terms");
                     }
                 }),
                 Cases.Async(suite, "RefreshRotationAndReuse", "Refresh rotates, and replaying an old refresh token revokes the session", async (CancellationToken token) =>
@@ -67,10 +68,10 @@ namespace Test.Shared.Suites
                         LoginResult second = await f.Sessions.RefreshAsync(first.RefreshToken, "ip", token).ConfigureAwait(false);
                         TestAssert.True(second.RefreshToken != first.RefreshToken, "rotated");
                         TestAssert.True(await f.Sessions.ValidateAccessTokenAsync(second.AccessToken, token).ConfigureAwait(false) != null, "new access token works");
-                        ApiException? reuse = await Catch(() => f.Sessions.RefreshAsync(first.RefreshToken, "ip", token)).ConfigureAwait(false);
-                        TestAssert.Equal(401, reuse?.StatusCode, "old refresh refused");
+                        MuxCloudException? reuse = await Catch(() => f.Sessions.RefreshAsync(first.RefreshToken, "ip", token)).ConfigureAwait(false);
+                        TestAssert.Equal(401, Status(reuse), "old refresh refused");
                         TestAssert.True(await f.Sessions.ValidateAccessTokenAsync(second.AccessToken, token).ConfigureAwait(false) == null, "session revoked after reuse");
-                        TestAssert.Equal(401, (await Catch(() => f.Sessions.RefreshAsync(second.RefreshToken, "ip", token)).ConfigureAwait(false))?.StatusCode, "current refresh also dead");
+                        TestAssert.Equal(401, Status(await Catch(() => f.Sessions.RefreshAsync(second.RefreshToken, "ip", token)).ConfigureAwait(false)), "current refresh also dead");
                     }
                 }),
                 Cases.Async(suite, "Lockout", "Repeated wrong passwords lock the email with 429", async (CancellationToken token) =>
@@ -82,8 +83,8 @@ namespace Test.Shared.Suites
                             TestAssert.Equal("InvalidCredentials", (await Catch(() => f.Sessions.LoginAsync(new LoginRequest { Email = TestSettings.AdminEmail, Password = "wrong password" }, "ip", "ua", token)).ConfigureAwait(false))?.ErrorCode, "attempt " + i);
                         }
 
-                        ApiException? locked = await Catch(() => f.Sessions.LoginAsync(new LoginRequest { Email = TestSettings.AdminEmail, Password = TestSettings.AdminPassword }, "ip", "ua", token)).ConfigureAwait(false);
-                        TestAssert.Equal(429, locked?.StatusCode, "locked even with the right password");
+                        MuxCloudException? locked = await Catch(() => f.Sessions.LoginAsync(new LoginRequest { Email = TestSettings.AdminEmail, Password = TestSettings.AdminPassword }, "ip", "ua", token)).ConfigureAwait(false);
+                        TestAssert.Equal(429, Status(locked), "locked even with the right password");
                         TestAssert.True(locked!.RetryAfterSeconds > 0, "retry after");
                     }
                 }),
@@ -96,7 +97,7 @@ namespace Test.Shared.Suites
                         await f.Passwords.ForgotPasswordAsync("nobody@example.com", "ip", token).ConfigureAwait(false);
                         string resetToken = RecordingNotifier.TokenFrom(f.Notifier.LastResetLink);
                         await f.Passwords.ResetPasswordAsync(resetToken, "brand new password", token).ConfigureAwait(false);
-                        TestAssert.Equal(400, (await Catch(() => f.Passwords.ResetPasswordAsync(resetToken, "another password!", token)).ConfigureAwait(false))?.StatusCode, "single use");
+                        TestAssert.Equal(400, Status(await Catch(() => f.Passwords.ResetPasswordAsync(resetToken, "another password!", token)).ConfigureAwait(false)), "single use");
                         TestAssert.True(await f.Sessions.ValidateAccessTokenAsync(before.AccessToken, token).ConfigureAwait(false) == null, "old session revoked");
                         await f.Sessions.LoginAsync(new LoginRequest { Email = TestSettings.AdminEmail, Password = "brand new password" }, "ip", "ua", token).ConfigureAwait(false);
                         TestAssert.True(f.Notifier.Sent.Any(x => x.StartsWith("password-changed|", StringComparison.Ordinal)), "password changed notice");
@@ -129,16 +130,16 @@ namespace Test.Shared.Suites
                         TestAssert.True(again.Reenrolled && again.Machine.Id == first.Machine.Id && again.Secret != first.Secret, "re-enroll rotates");
                         User admin = (await f.Db.Users.ReadByEmailAsync(TestSettings.AdminEmail, token).ConfigureAwait(false))!;
                         await f.Db.EntitlementOverrides.CreateAsync(new EntitlementOverride { AccountId = admin.AccountId, FeatureKey = Constants.FeatureMachinesMax, LimitValue = 1 }, token).ConfigureAwait(false);
-                        ApiException? capped = await Catch(() => f.Machines.EnrollAsync(new EnrollRequest { Email = TestSettings.AdminEmail, Password = TestSettings.AdminPassword, MachineName = "laptop", Fingerprint = "fedcba9876543210fedc" }, "ip", token)).ConfigureAwait(false);
-                        TestAssert.Equal(402, capped?.StatusCode, "machines.max");
-                        TestAssert.Equal(401, (await Catch(() => f.Machines.EnrollAsync(new EnrollRequest { Email = TestSettings.AdminEmail, Password = "wrong", MachineName = "x", Fingerprint = "fedcba9876543210fedc" }, "ip", token)).ConfigureAwait(false))?.StatusCode, "bad password");
+                        MuxCloudException? capped = await Catch(() => f.Machines.EnrollAsync(new EnrollRequest { Email = TestSettings.AdminEmail, Password = TestSettings.AdminPassword, MachineName = "laptop", Fingerprint = "fedcba9876543210fedc" }, "ip", token)).ConfigureAwait(false);
+                        TestAssert.Equal(402, Status(capped), "machines.max");
+                        TestAssert.Equal(401, Status(await Catch(() => f.Machines.EnrollAsync(new EnrollRequest { Email = TestSettings.AdminEmail, Password = "wrong", MachineName = "x", Fingerprint = "fedcba9876543210fedc" }, "ip", token)).ConfigureAwait(false)), "bad password");
                         List<string> revokedIds = new List<string>();
                         f.Machines.MachineRevoked += (object? sender, MachineRevokedEventArgs e) => revokedIds.Add(e.MachineId);
                         Machine revoked = await f.Machines.RevokeAsync(admin, first.Machine.Id, token).ConfigureAwait(false);
                         TestAssert.True(revoked.RevokedUtc != null && f.Machines.GetSecret(revoked) == null, "revoked");
                         TestAssert.Equal(first.Machine.Id, revokedIds.SingleOrDefault(), "revoked event");
-                        ApiException? other = await Catch(() => f.Machines.ReadForUserAsync(new User { Id = "usr_x", TenantId = admin.TenantId }, first.Machine.Id, token)).ConfigureAwait(false);
-                        TestAssert.Equal(404, other?.StatusCode, "other user sees 404");
+                        MuxCloudException? other = await Catch(() => f.Machines.ReadForUserAsync(new User { Id = "usr_x", TenantId = admin.TenantId }, first.Machine.Id, token)).ConfigureAwait(false);
+                        TestAssert.Equal(404, Status(other), "other user sees 404");
                     }
                 })
             });
@@ -148,14 +149,19 @@ namespace Test.Shared.Suites
 
         #region Private-Methods
 
-        private static async Task<ApiException?> Catch(Func<Task> action)
+        private static int Status(MuxCloudException? e)
+        {
+            return e == null ? 0 : ErrorMapper.StatusCode(e);
+        }
+
+        private static async Task<MuxCloudException?> Catch(Func<Task> action)
         {
             try
             {
                 await action().ConfigureAwait(false);
                 return null;
             }
-            catch (ApiException e)
+            catch (MuxCloudException e)
             {
                 return e;
             }

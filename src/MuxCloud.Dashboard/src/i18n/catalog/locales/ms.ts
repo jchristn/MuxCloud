@@ -511,6 +511,7 @@ export const ms: Catalog = {
       requestHistory: 'Sejarah permintaan',
       telemetry: 'Telemetri',
       push: 'Pemberitahuan tolak',
+      clients: 'Versi klien',
     },
     values: {
       sqlite: 'SQLite',
@@ -593,6 +594,9 @@ export const ms: Catalog = {
       push_expoAccessToken: 'Token akses Expo',
       push_expoUrl: 'URL tolak Expo',
       push_maxDevicesPerUser: 'Peranti setiap pengguna',
+      clients_minimumWebVersion: 'Versi papan pemuka web terendah',
+      clients_minimumMobileVersion: 'Versi aplikasi mudah alih terendah',
+      clients_minimumUnidentifiedVersion: 'Versi terendah untuk klien tidak dikenal pasti',
     },
   },
   requests: {
@@ -760,6 +764,8 @@ export const ms: Catalog = {
     NetworkError: 'Tidak dapat mencapai Mux Cloud. Semak sambungan anda.',
     InvalidJson: 'Pelayan menghantar respons yang tidak dapat dibaca oleh papan pemuka.',
     Aborted: 'Permintaan telah dibatalkan.',
+    ClientUpgradeRequired: 'Versi ini sudah lapuk. Muat semula atau kemas kini untuk meneruskan.',
+    requestId: 'ID permintaan: {{id}}',
   },
   pageTitles: {
     login: 'Log masuk',

@@ -44,7 +44,7 @@ namespace MuxCloud.Server.Http
         /// <typeparam name="T">Request type.</typeparam>
         /// <param name="body">Body text.</param>
         /// <returns>Value.</returns>
-        /// <exception cref="ApiException">400 when the body is missing or not valid JSON for the type.</exception>
+        /// <exception cref="MuxCloudException">400 when the body is missing or not valid JSON for the type.</exception>
         public static T Deserialize<T>(string? body) where T : class, new()
         {
             if (String.IsNullOrWhiteSpace(body)) return new T();
@@ -54,7 +54,7 @@ namespace MuxCloud.Server.Http
             }
             catch (JsonException e)
             {
-                throw ApiException.BadRequest("The request body is not valid JSON: " + e.Message);
+                throw new InvalidInputException("The request body is not valid JSON: " + e.Message) { DetailCode = "InvalidJson" };
             }
         }
 

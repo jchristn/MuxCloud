@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Handlers
     using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Enums;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
@@ -46,8 +47,8 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task PlansAsync(HttpContextBase ctx, RequestContext rc)
         {
-            List<Plan> plans = await _Server.Database.Plans.EnumerateAsync(false, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, plans.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<Plan> plans = await _Server.Database.Plans.EnumerateAsync(false, ListQueryParser.Parse(ctx, ListSorts.Plans), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, plans.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -90,13 +91,13 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404 for an unknown plan, 501 while billing is not configured.</exception>
+        /// <exception cref="MuxCloudException">404 for an unknown plan, 501 while billing is not configured.</exception>
         public async Task CheckoutAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             CheckoutRequest request = Api.ReadJson<CheckoutRequest>(ctx, rc);
-            Plan plan = await _Server.Database.Plans.ReadByCodeAsync(request.PlanCode ?? String.Empty, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Plan");
-            Account account = await _Server.Database.Accounts.ReadAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Account");
+            Plan plan = await _Server.Database.Plans.ReadByCodeAsync(request.PlanCode ?? String.Empty, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Plan");
+            Account account = await _Server.Database.Accounts.ReadAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Account");
             string url = await _Server.Billing.CreateCheckoutAsync(account, principal.User, plan, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new UrlResponse { Url = url }).ConfigureAwait(false);
         }
@@ -107,11 +108,11 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">501 while billing is not configured.</exception>
+        /// <exception cref="MuxCloudException">501 while billing is not configured.</exception>
         public async Task PortalAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Account account = await _Server.Database.Accounts.ReadAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Account");
+            Account account = await _Server.Database.Accounts.ReadAsync(principal.User.AccountId, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Account");
             string url = await _Server.Billing.CreatePortalSessionAsync(account, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, new UrlResponse { Url = url }).ConfigureAwait(false);
         }
@@ -122,14 +123,14 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404 for a provider that is not configured, 400 for a rejected delivery.</exception>
+        /// <exception cref="MuxCloudException">404 for a provider that is not configured, 400 for a rejected delivery.</exception>
         public async Task WebhookAsync(HttpContextBase ctx, RequestContext rc)
         {
             string provider = Api.PathValue(ctx, "/v3.0/api/billing/webhooks/{provider}", "provider");
-            if (!_Server.Billing.IsConfigured || !String.Equals(provider, _Server.Billing.Name, StringComparison.OrdinalIgnoreCase)) throw ApiException.NotFound("Billing provider");
+            if (!_Server.Billing.IsConfigured || !String.Equals(provider, _Server.Billing.Name, StringComparison.OrdinalIgnoreCase)) throw new ResourceNotFoundException("Billing provider");
             string body = ctx.Request.DataAsString ?? String.Empty;
             string signature = ctx.Request.RetrieveHeaderValue("Stripe-Signature") ?? ctx.Request.RetrieveHeaderValue("X-Signature") ?? String.Empty;
-            if (!await _Server.Billing.HandleWebhookAsync(body, signature, ctx.Token).ConfigureAwait(false)) throw ApiException.BadRequest("The webhook delivery was rejected.");
+            if (!await _Server.Billing.HandleWebhookAsync(body, signature, ctx.Token).ConfigureAwait(false)) throw new InvalidInputException("The webhook delivery was rejected.");
             _Server.Entitlements.InvalidateAll();
             await Api.SendJsonAsync(ctx, rc, 200, new AcceptedResponse()).ConfigureAwait(false);
         }

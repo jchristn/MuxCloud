@@ -67,13 +67,14 @@ namespace MuxCloud.Server.Services
         /// <param name="rc">Request context.</param>
         /// <param name="e">Failure.</param>
         /// <returns>True when audited.</returns>
-        public static bool IsAudited(RequestContext rc, ApiException e)
+        public static bool IsAudited(RequestContext rc, MuxCloudException e)
         {
             ArgumentNullException.ThrowIfNull(rc);
             ArgumentNullException.ThrowIfNull(e);
-            if (e.ErrorCode == "InvalidCredentials") return false;
-            if (e.StatusCode == 401 || e.StatusCode == 403 || e.StatusCode == 429) return true;
-            return e.StatusCode == 404 && rc.Principal != null && rc.PathTemplate.Contains('{', StringComparison.Ordinal);
+            if (e.ErrorCode == ErrorCodes.InvalidCredentials) return false;
+            int status = ErrorMapper.StatusCode(e);
+            if (status == 401 || status == 403 || status == 429) return true;
+            return status == 404 && rc.Principal != null && rc.PathTemplate.Contains('{', StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -83,7 +84,7 @@ namespace MuxCloud.Server.Services
         /// <param name="rc">Request context.</param>
         /// <param name="e">Failure.</param>
         /// <returns>Task.</returns>
-        public async Task RecordAsync(HttpContextBase ctx, RequestContext rc, ApiException e)
+        public async Task RecordAsync(HttpContextBase ctx, RequestContext rc, MuxCloudException e)
         {
             ArgumentNullException.ThrowIfNull(ctx);
             if (!IsAudited(rc, e)) return;
@@ -95,13 +96,14 @@ namespace MuxCloud.Server.Services
                 return;
             }
 
+            int status = ErrorMapper.StatusCode(e);
             string message = e.Message;
             if (_Suppressed.TryRemove(ip, out int suppressed) && suppressed > 0) message += " (" + suppressed + " more denials from this address were not recorded)";
             AuthenticatedPrincipal? principal = rc.Principal;
             string path = ctx.Request.Url.RawWithoutQuery ?? String.Empty;
             AuditRecord record = new AuditRecord
             {
-                EventType = e.StatusCode == 429 ? RateLimitedEvent : DeniedEvent,
+                EventType = status == 429 ? RateLimitedEvent : DeniedEvent,
                 Result = "denied",
                 Reason = e.ErrorCode,
                 TenantId = principal?.User.TenantId ?? String.Empty,
@@ -110,17 +112,17 @@ namespace MuxCloud.Server.Services
                 PrincipalType = principal == null ? "Anonymous" : (principal.User.IsAdmin ? "Administrator" : "User"),
                 AuthScheme = rc.AuthScheme.ToString(),
                 AuthnResult = principal != null ? "Success" : (CredentialPresented(ctx) ? "Invalid" : "NotFound"),
-                AuthzResult = e.StatusCode == 403 ? "DeniedImplicit" : (e.StatusCode == 404 ? "NotFound" : String.Empty),
+                AuthzResult = status == 403 ? "DeniedImplicit" : (status == 404 ? "NotFound" : String.Empty),
                 RequiredPermission = RequiredPermission(rc, e),
                 SourceIp = ip,
                 UserAgent = rc.UserAgent,
                 RequestId = rc.RequestId,
-                CorrelationId = ctx.Request.RetrieveHeaderValue("X-Correlation-Id") ?? rc.RequestId,
-                TraceId = TraceId(ctx.Request.RetrieveHeaderValue("traceparent")),
+                CorrelationId = rc.CorrelationId,
+                TraceId = rc.TraceId,
                 Method = ctx.Request.Method.ToString(),
                 Path = path,
                 RequestType = String.IsNullOrEmpty(rc.PathTemplate) ? path : rc.PathTemplate,
-                StatusCode = e.StatusCode,
+                StatusCode = status,
                 Message = message
             };
             await _Audit.WriteAsync(record, CancellationToken.None).ConfigureAwait(false);
@@ -136,19 +138,13 @@ namespace MuxCloud.Server.Services
             return Cookies.Read(ctx.Request.RetrieveHeaderValue("Cookie"), Constants.SessionCookieName) != null;
         }
 
-        private static string RequiredPermission(RequestContext rc, ApiException e)
+        private static string RequiredPermission(RequestContext rc, MuxCloudException e)
         {
-            if (e.StatusCode == 401) return "authenticated";
-            if (e.StatusCode == 403 && rc.PathTemplate.StartsWith("/v3.0/api/admin", StringComparison.Ordinal)) return "admin";
+            if (e is AccessDeniedException denied && !String.IsNullOrEmpty(denied.RequiredPermission)) return denied.RequiredPermission;
+            int status = ErrorMapper.StatusCode(e);
+            if (status == 401) return "authenticated";
+            if (status == 403 && rc.PathTemplate.StartsWith("/v3.0/api/admin", StringComparison.Ordinal)) return "admin";
             return String.Empty;
-        }
-
-        // W3C traceparent: version-traceid-parentid-flags; the trace identifier is the second field.
-        private static string TraceId(string? traceparent)
-        {
-            if (String.IsNullOrWhiteSpace(traceparent)) return String.Empty;
-            string[] parts = traceparent.Trim().Split('-');
-            return parts.Length >= 4 && parts[1].Length == 32 ? parts[1] : String.Empty;
         }
 
         #endregion

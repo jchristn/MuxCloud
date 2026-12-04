@@ -128,7 +128,7 @@ namespace MuxCloud.Server.Services
         /// <param name="body">Update body in the shape of the settings object.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>The validated update; check <see cref="SettingsUpdate.IsValid"/>.</returns>
-        /// <exception cref="ApiException">409 SettingsNotWritable when the file is missing or read only.</exception>
+        /// <exception cref="ConflictException">409 SettingsNotWritable when the file is missing or read only.</exception>
         public async Task<SettingsUpdate> UpdateAsync(JsonElement body, CancellationToken token)
         {
             await _Lock.WaitAsync(token).ConfigureAwait(false);
@@ -142,14 +142,14 @@ namespace MuxCloud.Server.Services
                 }
 
                 if (!update.IsValid || update.Changes.Count == 0) return update;
-                if (String.IsNullOrWhiteSpace(FilePath)) throw new ApiException(409, "SettingsNotWritable", "This server was started without a settings file, so settings cannot be saved.");
+                if (String.IsNullOrWhiteSpace(FilePath)) throw new ConflictException(ErrorCodes.SettingsNotWritable, "This server was started without a settings file, so settings cannot be saved.");
                 try
                 {
                     SettingsUpdater.Persist(FilePath, update);
                 }
                 catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is InvalidDataException)
                 {
-                    throw new ApiException(409, "SettingsNotWritable", "The settings file could not be written (" + e.Message + "). Mount it read-write to change settings here.");
+                    throw new ConflictException(ErrorCodes.SettingsNotWritable, "The settings file could not be written (" + e.Message + "). Mount it read-write to change settings here.");
                 }
 
                 lock (_StateLock)

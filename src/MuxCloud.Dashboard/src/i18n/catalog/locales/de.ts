@@ -515,6 +515,7 @@ export const de: Catalog = {
       requestHistory: 'Anfrageverlauf',
       telemetry: 'Telemetrie',
       push: 'Push-Benachrichtigungen',
+      clients: 'Client-Versionen',
     },
     values: {
       sqlite: 'SQLite',
@@ -597,6 +598,9 @@ export const de: Catalog = {
       push_expoAccessToken: 'Expo-Zugriffstoken',
       push_expoUrl: 'Expo-Push-URL',
       push_maxDevicesPerUser: 'Geräte pro Benutzer',
+      clients_minimumWebVersion: 'Niedrigste Web-Dashboard-Version',
+      clients_minimumMobileVersion: 'Niedrigste Version der Mobil-App',
+      clients_minimumUnidentifiedVersion: 'Niedrigste Version für nicht identifizierte Clients',
     },
   },
   requests: {
@@ -764,6 +768,8 @@ export const de: Catalog = {
     NetworkError: 'Mux Cloud ist nicht erreichbar. Prüfe deine Verbindung.',
     InvalidJson: 'Der Server hat eine Antwort gesendet, die das Dashboard nicht lesen konnte.',
     Aborted: 'Die Anfrage wurde abgebrochen.',
+    ClientUpgradeRequired: 'Diese Version ist veraltet. Lade neu oder aktualisiere, um fortzufahren.',
+    requestId: 'Anfrage-ID: {{id}}',
   },
   pageTitles: {
     login: 'Anmelden',

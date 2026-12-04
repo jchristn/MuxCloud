@@ -1,6 +1,7 @@
 namespace MuxCloud.Server.Handlers
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Text.Json;
     using System.Threading.Tasks;
@@ -69,12 +70,12 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400 without a body; 409 SettingsNotWritable.</exception>
+        /// <exception cref="MuxCloudException">400 without a body, 400 ValidationFailed with per-field errors; 409 SettingsNotWritable.</exception>
         public async Task UpdateAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
             string body = ctx.Request.DataAsString ?? String.Empty;
-            if (String.IsNullOrWhiteSpace(body)) throw ApiException.BadRequest("A settings object is required.");
+            if (String.IsNullOrWhiteSpace(body)) throw new InvalidInputException("A settings object is required.");
             SettingsUpdate update;
             using (JsonDocument document = JsonDocument.Parse(body))
             {
@@ -84,8 +85,8 @@ namespace MuxCloud.Server.Handlers
             if (!update.IsValid)
             {
                 string message = update.Errors.Count == 1 ? update.Errors[0].Message : update.Errors.Count + " settings are invalid.";
-                await Api.SendJsonAsync(ctx, rc, 400, new SettingsErrorResponse { Message = message, Errors = update.Errors }).ConfigureAwait(false);
-                return;
+                List<FieldError> errors = update.Errors.Select(e => new FieldError { Field = e.Field, Code = e.Code, Message = e.Message }).ToList();
+                throw new InvalidInputException(ErrorCodes.ValidationFailed, message) { Errors = errors };
             }
 
             if (update.Changes.Count > 0)
@@ -106,11 +107,11 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">409 RestartUnavailable when the host cannot restart the server.</exception>
+        /// <exception cref="ConflictException">409 RestartUnavailable when the host cannot restart the server.</exception>
         public async Task RestartAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
-            if (!_Server.RuntimeSettings.RestartAvailable) throw new ApiException(409, "RestartUnavailable", "This server's host cannot restart it. Restart it from the command line or your orchestrator.");
+            if (!_Server.RuntimeSettings.RestartAvailable) throw new ConflictException(ErrorCodes.RestartUnavailable, "This server's host cannot restart it. Restart it from the command line or your orchestrator.");
             await _Server.Audit.WriteAsync("admin.restart", "success", admin.User.TenantId, admin.User.Id, "server", _Server.Settings.Server.NodeId, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
             _Server.Log("restart requested by " + admin.User.Id);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse { Accepted = true }).ConfigureAwait(false);

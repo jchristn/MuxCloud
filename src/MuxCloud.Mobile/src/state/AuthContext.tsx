@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import * as Device from 'expo-device';
 import { AuthController, type AuthState } from '@/auth/AuthController';
+import { clientHeader } from '@/auth/clientVersion';
 import { secureTokenStorage } from '@/auth/tokens';
 import { currentLanguage } from '@/i18n/runtime';
 import { usePrefs } from './PrefsContext';
@@ -27,6 +28,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         storage: secureTokenStorage,
         deviceName: deviceName(),
         getLocale: () => currentLanguage(),
+        client: clientHeader(),
       }),
     [prefs.serverUrl],
   );

@@ -247,7 +247,7 @@ export function PlansPage() {
     setLoading(true);
     setError(null);
     try {
-      setPlans((await adminApi.plans(api)) ?? []);
+      setPlans((await adminApi.plans(api, { pageSize: 1000 }))?.items ?? []);
     } catch (e) {
       setError(e);
     } finally {

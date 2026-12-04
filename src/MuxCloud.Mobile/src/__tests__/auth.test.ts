@@ -17,9 +17,10 @@ describe('AuthController', () => {
   it('signs in as a mobile client and persists the tokens per server', async () => {
     const storage = memoryTokenStorage();
     const { impl, calls } = fakeFetch({ 'POST /v3.0/api/auth/login': [{ status: 200, body: login(1) }] });
-    const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl, deviceName: 'Test phone' });
+    const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl, deviceName: 'Test phone', client: 'mobile/3.0.0' });
     await auth.signIn(' ada@example.com ', 'pw');
     expect(calls[0].body).toEqual({ email: 'ada@example.com', password: 'pw', client: 'mobile', deviceName: 'Test phone' });
+    expect(calls[0].headers['X-Mux-Client']).toBe('mobile/3.0.0');
     expect(auth.getState()).toMatchObject({ status: 'signedIn', user: { id: 'usr_1' } });
     expect(await storage.load(SERVER)).toMatchObject({ accessToken: 'mca_1', refreshToken: 'mcr_1' });
     expect(await storage.load('https://other.example')).toBeNull();
@@ -29,7 +30,7 @@ describe('AuthController', () => {
     const storage = memoryTokenStorage();
     await storage.save(SERVER, { accessToken: 'mca_1', refreshToken: 'mcr_1' });
     const { impl, calls } = fakeFetch({
-      'GET /v3.0/api/auth/me': [{ status: 401, body: { error: 'InvalidToken' } }, { status: 200, body: { user, sessionId: 'ses_1', entitlements: {} } }],
+      'GET /v3.0/api/auth/me': [{ status: 401, body: { code: 'InvalidToken' } }, { status: 200, body: { user, sessionId: 'ses_1', entitlements: {} } }],
       'POST /v3.0/api/auth/refresh': [{ status: 200, body: login(2) }],
     });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
@@ -57,8 +58,8 @@ describe('AuthController', () => {
     const storage = memoryTokenStorage();
     await storage.save(SERVER, { accessToken: 'a', refreshToken: 'r' });
     const { impl } = fakeFetch({
-      'GET /v3.0/api/auth/me': [{ status: 401, body: { error: 'InvalidToken' } }],
-      'POST /v3.0/api/auth/refresh': [{ status: 401, body: { error: 'InvalidToken' } }],
+      'GET /v3.0/api/auth/me': [{ status: 401, body: { code: 'InvalidToken' } }],
+      'POST /v3.0/api/auth/refresh': [{ status: 401, body: { code: 'InvalidToken' } }],
     });
     const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
     await auth.restore();

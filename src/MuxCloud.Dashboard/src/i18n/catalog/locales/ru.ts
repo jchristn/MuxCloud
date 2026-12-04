@@ -505,6 +505,7 @@ export const ru: Catalog = {
       requestHistory: 'История запросов',
       telemetry: 'Телеметрия',
       push: 'Push-уведомления',
+      clients: 'Версии клиентов',
     },
     values: {
       sqlite: 'SQLite',
@@ -587,6 +588,9 @@ export const ru: Catalog = {
       push_expoAccessToken: 'Токен доступа Expo',
       push_expoUrl: 'URL push Expo',
       push_maxDevicesPerUser: 'Устройств на пользователя',
+      clients_minimumWebVersion: 'Минимальная версия веб-панели',
+      clients_minimumMobileVersion: 'Минимальная версия мобильного приложения',
+      clients_minimumUnidentifiedVersion: 'Минимальная версия для неопознанных клиентов',
     },
   },
   requests: {
@@ -754,6 +758,8 @@ export const ru: Catalog = {
     NetworkError: 'Не удаётся связаться с Mux Cloud. Проверьте подключение.',
     InvalidJson: 'Сервер прислал ответ, который панель не смогла прочитать.',
     Aborted: 'Запрос отменён.',
+    ClientUpgradeRequired: 'Эта версия устарела. Перезагрузите или обновите, чтобы продолжить.',
+    requestId: 'ID запроса: {{id}}',
   },
   pageTitles: {
     login: 'Вход',

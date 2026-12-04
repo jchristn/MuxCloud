@@ -38,12 +38,12 @@ export function BillingPage() {
       const [sub, ent, list] = await Promise.all([
         billingApi.subscription(api),
         billingApi.entitlements(api),
-        billingApi.plans(api),
+        billingApi.plans(api, { pageSize: 1000 }),
       ]);
       setSubscription(sub);
       setLocalEntitlements(ent);
       setEntitlements(ent);
-      setPlans(list ?? []);
+      setPlans(list?.items ?? []);
     } catch (e) {
       setError(e);
     } finally {

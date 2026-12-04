@@ -28,14 +28,15 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<MachineConnection> UpdateAsync(MachineConnection connection, CancellationToken token = default);
 
         /// <summary>
-        /// Enumerate a machine's connections, newest first.
+        /// Enumerate a machine's connections. Default order most recent first; sort fields:
+        /// <see cref="ListSorts.Connections"/>; the time range applies to the connection time.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>
         /// <param name="machineId">Machine identifier.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of connections.</returns>
-        Task<PagedResult<MachineConnection>> EnumerateAsync(string tenantId, string machineId, PageRequest page, CancellationToken token = default);
+        Task<PagedResult<MachineConnection>> EnumerateAsync(string tenantId, string machineId, ListQuery query, CancellationToken token = default);
 
         /// <summary>
         /// Delete a machine's connection history.

@@ -506,6 +506,7 @@ export const es: Catalog = {
       requestHistory: 'Historial de solicitudes',
       telemetry: 'Telemetría',
       push: 'Notificaciones push',
+      clients: 'Versiones de cliente',
     },
     values: {
       sqlite: 'SQLite',
@@ -588,6 +589,9 @@ export const es: Catalog = {
       push_expoAccessToken: 'Token de acceso de Expo',
       push_expoUrl: 'URL de push de Expo',
       push_maxDevicesPerUser: 'Dispositivos por usuario',
+      clients_minimumWebVersion: 'Versión mínima del panel web',
+      clients_minimumMobileVersion: 'Versión mínima de la app móvil',
+      clients_minimumUnidentifiedVersion: 'Versión mínima para clientes sin identificar',
     },
   },
   requests: {
@@ -755,6 +759,8 @@ export const es: Catalog = {
     NetworkError: 'No se pudo contactar con Mux Cloud. Revisa tu conexión.',
     InvalidJson: 'El servidor envió una respuesta que el panel no pudo leer.',
     Aborted: 'La solicitud se canceló.',
+    ClientUpgradeRequired: 'Esta versión está desactualizada. Recarga o actualiza para continuar.',
+    requestId: 'ID de solicitud: {{id}}',
   },
   pageTitles: {
     login: 'Iniciar sesión',

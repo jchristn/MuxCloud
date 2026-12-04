@@ -56,6 +56,16 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<List<Device>> ListForUserAsync(string tenantId, string userId, CancellationToken token = default);
 
         /// <summary>
+        /// Enumerate a user's devices. Default order newest first; sort fields: <see cref="ListSorts.Devices"/>.
+        /// </summary>
+        /// <param name="tenantId">Tenant identifier.</param>
+        /// <param name="userId">User identifier.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page of devices.</returns>
+        Task<PagedResult<Device>> EnumerateAsync(string tenantId, string userId, ListQuery query, CancellationToken token = default);
+
+        /// <summary>
         /// Delete a device.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>

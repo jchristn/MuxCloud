@@ -506,6 +506,7 @@ export const en = {
       requestHistory: 'Request history',
       telemetry: 'Telemetry',
       push: 'Push notifications',
+      clients: 'Client versions',
     },
     values: {
       sqlite: 'SQLite',
@@ -588,6 +589,9 @@ export const en = {
       push_expoAccessToken: 'Expo access token',
       push_expoUrl: 'Expo push URL',
       push_maxDevicesPerUser: 'Devices per user',
+      clients_minimumWebVersion: 'Lowest web dashboard version',
+      clients_minimumMobileVersion: 'Lowest mobile app version',
+      clients_minimumUnidentifiedVersion: 'Lowest version for unidentified clients',
     },
   },
   requests: {
@@ -754,6 +758,8 @@ export const en = {
     NetworkError: 'Could not reach Mux Cloud. Check your connection.',
     InvalidJson: 'The server sent a response the dashboard could not read.',
     Aborted: 'The request was canceled.',
+    ClientUpgradeRequired: 'This version is out of date. Reload or update to continue.',
+    requestId: 'Request ID: {{id}}',
   },
   pageTitles: {
     login: 'Sign in',

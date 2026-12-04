@@ -75,7 +75,7 @@ namespace Test.Shared.Suites
                             for (int i = 0; i < 8; i++) TestAssert.Equal(HttpStatusCode.Unauthorized, (await anon.GetAsync("/v3.0/api/account", token).ConfigureAwait(false)).StatusCode, "refused " + i);
                         }
 
-                        PagedResult<AuditRecord> rows = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "authorization.denied" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> rows = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "authorization.denied" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal(3L, rows.TotalCount, "three recorded, five suppressed");
                     }
                 }),
@@ -158,9 +158,9 @@ namespace Test.Shared.Suites
                             TestAssert.Equal(HttpStatusCode.Created, signup.StatusCode, "each route has its own budget");
                         }
 
-                        PagedResult<AuditRecord> rows = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "rate_limit.exceeded" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> rows = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "rate_limit.exceeded" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.True(rows.TotalCount == 1 && rows.Items[0].StatusCode == 429 && rows.Items[0].Path == "/v3.0/api/auth/login", "429 audited");
-                        PagedResult<AuditRecord> denied = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "authorization.denied" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> denied = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "authorization.denied" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal(0L, denied.TotalCount, "wrong passwords are audited by sign-in, not as denials");
                     }
                 })

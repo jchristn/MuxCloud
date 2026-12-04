@@ -61,7 +61,7 @@ namespace Test.Shared.Suites
                             HttpResponseMessage list = await a.GetAsync("/v3.0/api/devices", token).ConfigureAwait(false);
                             string listBody = await list.Content.ReadAsStringAsync(token).ConfigureAwait(false);
                             TestAssert.True(listBody.Contains(created.Id, StringComparison.Ordinal) && !listBody.Contains("ExponentPushToken", StringComparison.Ordinal), "list without tokens");
-                            TestAssert.Equal(0, (await ServerFixture.ReadAsync<List<DeviceDto>>(await e.GetAsync("/v3.0/api/devices", token).ConfigureAwait(false), token).ConfigureAwait(false)).Count, "other user sees none");
+                            TestAssert.Equal(0L, (await ServerFixture.ReadAsync<PagedResult<DeviceDto>>(await e.GetAsync("/v3.0/api/devices", token).ConfigureAwait(false), token).ConfigureAwait(false)).TotalCount, "other user sees none");
                             TestAssert.Equal(HttpStatusCode.NotFound, (await e.DeleteAsync("/v3.0/api/devices/" + created.Id, token).ConfigureAwait(false)).StatusCode, "other user cannot delete");
                             TestAssert.Equal(HttpStatusCode.NoContent, (await a.DeleteAsync("/v3.0/api/devices/" + created.Id, token).ConfigureAwait(false)).StatusCode, "owner deletes");
                             TestAssert.Equal(HttpStatusCode.Unauthorized, (await f.BearerClient(null).GetAsync("/v3.0/api/devices", token).ConfigureAwait(false)).StatusCode, "anonymous refused");

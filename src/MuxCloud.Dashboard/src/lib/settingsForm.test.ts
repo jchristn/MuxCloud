@@ -110,7 +110,8 @@ describe('settingsForm', () => {
 
   it('maps server field errors to catalog keys', () => {
     const error = new ApiError(400, 'ValidationFailed', '2 settings are invalid.', null, {
-      error: 'ValidationFailed',
+      code: 'ValidationFailed',
+      requestId: 'req_settings',
       errors: [
         { field: 'Auth.AccessTokenMinutes', code: 'OutOfRange', message: 'x' },
         { field: 'email.provider', code: 'SomethingNew', message: 'y' },

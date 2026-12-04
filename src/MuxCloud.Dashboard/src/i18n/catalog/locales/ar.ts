@@ -498,6 +498,7 @@ export const ar: Catalog = {
       requestHistory: 'سجل الطلبات',
       telemetry: 'القياس عن بُعد',
       push: 'الإشعارات الفورية',
+      clients: 'إصدارات العملاء',
     },
     values: {
       sqlite: 'SQLite',
@@ -580,6 +581,9 @@ export const ar: Catalog = {
       push_expoAccessToken: 'رمز وصول Expo',
       push_expoUrl: 'عنوان URL لإشعارات Expo',
       push_maxDevicesPerUser: 'الأجهزة لكل مستخدم',
+      clients_minimumWebVersion: 'أدنى إصدار للوحة الويب',
+      clients_minimumMobileVersion: 'أدنى إصدار لتطبيق الجوال',
+      clients_minimumUnidentifiedVersion: 'أدنى إصدار للعملاء غير المعرّفين',
     },
   },
   requests: {
@@ -745,6 +749,8 @@ export const ar: Catalog = {
     NetworkError: 'تعذّر الوصول إلى Mux Cloud. تحقق من اتصالك.',
     InvalidJson: 'أرسل الخادم استجابة لم تتمكن اللوحة من قراءتها.',
     Aborted: 'تم إلغاء الطلب.',
+    ClientUpgradeRequired: 'هذا الإصدار قديم. أعد التحميل أو حدّث للمتابعة.',
+    requestId: 'معرّف الطلب: {{id}}',
   },
   pageTitles: {
     login: 'تسجيل الدخول',

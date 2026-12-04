@@ -53,6 +53,16 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
+        public Task<PagedResult<EntitlementOverride>> EnumerateAsync(string accountId, ListQuery query, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            WhereBuilder where = new WhereBuilder();
+            where.Add("account_id = @account_id", "account_id", accountId);
+            ListSorts.Overrides.AddTimeRange(where, query);
+            return Paging.QueryAsync(_Db, "entitlement_overrides" + where.Build(), EntitlementOverrideRow.Columns, ListSorts.Overrides.OrderBy(query), where.Parameters, query, EntitlementOverrideRow.Map, token);
+        }
+
+        /// <inheritdoc />
         public async Task<bool> DeleteAsync(string accountId, string id, CancellationToken token = default)
         {
             int rows = await _Db.ExecuteAsync("DELETE FROM entitlement_overrides WHERE account_id = @a AND id = @id", new SqlParameters().Add("a", accountId).Add("id", id), token).ConfigureAwait(false);

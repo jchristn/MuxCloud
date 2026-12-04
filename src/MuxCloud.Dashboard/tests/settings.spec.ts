@@ -76,7 +76,8 @@ test('server field errors show next to their fields', async ({ page }) => {
   await mockSettings(page, settingsResponse(), () => ({
     status: 400,
     body: {
-      error: 'ValidationFailed',
+      code: 'ValidationFailed',
+      requestId: 'req_settings',
       message: '2 settings are invalid.',
       errors: [
         { field: 'server.publicUrl', code: 'InvalidValue', message: 'server.publicUrl must be an absolute URL.' },
@@ -119,7 +120,7 @@ test('restart-mode changes are marked pending and the server can be restarted', 
 test('a read-only settings file disables the form', async ({ page }) => {
   await mockSettings(page, settingsResponse({ writable: false, restartAvailable: false }), () => ({
     status: 409,
-    body: { error: 'SettingsNotWritable', message: 'read only' },
+    body: { code: 'SettingsNotWritable', message: 'read only', requestId: 'req_settings' },
   }));
   await page.goto('/admin/settings');
   await expect(page.getByText('The settings file is read only or missing')).toBeVisible();

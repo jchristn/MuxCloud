@@ -99,7 +99,8 @@ namespace Test.Shared.Suites
                         TestAssert.Equal(HttpStatusCode.BadRequest, response.StatusCode, "invalid update status");
                         using (JsonDocument doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token).ConfigureAwait(false)))
                         {
-                            TestAssert.Equal("ValidationFailed", doc.RootElement.GetProperty("error").GetString(), "error code");
+                            TestAssert.Equal("ValidationFailed", doc.RootElement.GetProperty("code").GetString(), "error code");
+                            TestAssert.True(doc.RootElement.GetProperty("requestId").GetString()!.StartsWith("req_", StringComparison.Ordinal), "request id");
                             Dictionary<string, string> errors = doc.RootElement.GetProperty("errors").EnumerateArray().ToDictionary(e => e.GetProperty("field").GetString()!, e => e.GetProperty("code").GetString()!);
                             TestAssert.Equal("OutOfRange", errors["auth.accessTokenMinutes"], "below minimum");
                             TestAssert.Equal("InvalidType", errors["auth.minimumPasswordLength"], "wrong type");
@@ -176,7 +177,7 @@ namespace Test.Shared.Suites
 
                         LoginResponse fresh = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
                         TestAssert.True(fresh.AccessTokenExpiresUtc < DateTime.UtcNow.AddMinutes(31), "new sessions use the live token lifetime");
-                        PagedResult<AuditRecord> audit = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "admin.settings.update" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> audit = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "admin.settings.update" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.True(audit.Items.Count == 1 && (audit.Items[0].Message ?? String.Empty).Contains("rest.port", StringComparison.Ordinal), "update audited with the changed paths");
 
                         HttpResponseMessage unchanged = await a.PutAsync("/v3.0/api/admin/settings", Body(body), token).ConfigureAwait(false);
@@ -244,7 +245,7 @@ namespace Test.Shared.Suites
                         TestAssert.True(await TestWait.UntilAsync(() => Volatile.Read(ref raised) == 1, token).ConfigureAwait(false), "restart raised");
                         await Task.Delay(400, token).ConfigureAwait(false);
                         TestAssert.Equal(1, Volatile.Read(ref raised), "raised once");
-                        PagedResult<AuditRecord> audit = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "admin.restart" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> audit = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = "admin.restart" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.True(audit.Items.Count >= 1, "restart audited");
                     }
                 }),

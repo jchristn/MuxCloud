@@ -14,6 +14,7 @@ export function ErrorBanner({ error, onRetry, title }: { error: unknown; onRetry
         <span className="banner-title">{title ?? message}</span>
         {title ? <span>{message}</span> : null}
         {text.key === 'errors.generic' && text.detail ? <span className="small">{text.detail}</span> : null}
+        {text.requestId ? <span className="small muted">{t('errors.requestId', { id: text.requestId })}</span> : null}
         {onRetry ? (
           <div>
             <button type="button" className="btn btn-sm" onClick={onRetry}>

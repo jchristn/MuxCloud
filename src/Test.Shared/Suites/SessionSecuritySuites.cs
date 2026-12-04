@@ -10,6 +10,7 @@ namespace Test.Shared.Suites
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Services;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Server.Http;
     using Touchstone.Core;
 
     /// <summary>
@@ -95,7 +96,7 @@ namespace Test.Shared.Suites
                         LoginResult second = await f.Sessions.LoginAsync(new LoginRequest { Email = "cy@example.com", Password = _Password }, "1.1.1.1", "ua", token).ConfigureAwait(false);
                         await f.Sessions.RevokeSessionAsync(first.Session, "signed out", "1.1.1.1", token).ConfigureAwait(false);
                         await f.Sessions.RevokeSessionAsync(user, second.Session.Id, token).ConfigureAwait(false);
-                        PagedResult<AuditRecord> revokes = await f.Db.Audit.EnumerateAsync(new AuditFilter { EventType = "session.revoke", TenantId = user.TenantId }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> revokes = await f.Db.Audit.EnumerateAsync(new AuditFilter { EventType = "session.revoke", TenantId = user.TenantId }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal(2L, revokes.TotalCount, "two revocations audited");
                         TestAssert.True(revokes.Items.Any(r => r.ResourceId == first.Session.Id && r.Message == "signed out" && r.SourceIp == "1.1.1.1"), "sign-out record");
                         TestAssert.True(!(await f.Db.Sessions.ReadAsync(first.Session.Id, token).ConfigureAwait(false))!.Active, "revoked session inactive");
@@ -114,12 +115,12 @@ namespace Test.Shared.Suites
                         TestAssert.True(back != null && back.StatusCode == 403 && back.Method == "GET" && back.Path == "/p" && back.SourceIp == "9.9.9.9", "new columns round trip");
                         TestAssert.True(await audit.ReadAsync("ten_b", a1.Id, token).ConfigureAwait(false) == null, "another tenant reads nothing");
                         TestAssert.True(await audit.ReadAsync(null, b1.Id, token).ConfigureAwait(false) != null, "control plane reads any tenant");
-                        TestAssert.Equal(1L, (await audit.EnumerateAsync(new AuditFilter { TenantId = "ten_a", Result = "denied" }, new PageRequest(), token).ConfigureAwait(false)).TotalCount, "result filter");
+                        TestAssert.Equal(1L, (await audit.EnumerateAsync(new AuditFilter { TenantId = "ten_a", Result = "denied" }, new ListQuery(), token).ConfigureAwait(false)).TotalCount, "result filter");
                         TestAssert.True(!await audit.DeleteAsync("ten_b", a2.Id, token).ConfigureAwait(false), "delete never crosses tenants");
                         TestAssert.True(await audit.DeleteAsync("ten_a", a2.Id, token).ConfigureAwait(false), "delete within tenant");
                         TestAssert.Equal(1, await audit.DeleteOlderThanAsync(DateTime.UtcNow.AddDays(-30), token).ConfigureAwait(false), "retention cutoff");
                         TestAssert.Equal(1, await audit.DeleteByFilterAsync(new AuditFilter { TenantId = "ten_b", EventType = "x.one" }, token).ConfigureAwait(false), "delete by filter");
-                        TestAssert.Equal(0L, (await audit.EnumerateAsync(new AuditFilter { EventType = "x.one" }, new PageRequest(), token).ConfigureAwait(false)).TotalCount, "all gone");
+                        TestAssert.Equal(0L, (await audit.EnumerateAsync(new AuditFilter { EventType = "x.one" }, new ListQuery(), token).ConfigureAwait(false)).TotalCount, "all gone");
                     }
                 })
             });
@@ -140,20 +141,20 @@ namespace Test.Shared.Suites
         {
             TestAssert.True(await f.Sessions.ValidateAccessTokenAsync(login.AccessToken, token).ConfigureAwait(false) == null, "access token refused with the " + what + " disabled");
             TestAssert.True(await f.Sessions.ValidateSessionAsync(user.TenantId, user.Id, login.Session.Id, token).ConfigureAwait(false) == null, "session refused with the " + what + " disabled");
-            ApiException? refresh = await CatchAsync(() => f.Sessions.RefreshAsync(login.RefreshToken, "1.1.1.1", token)).ConfigureAwait(false);
-            TestAssert.Equal(401, refresh?.StatusCode, "refresh refused with the " + what + " disabled");
-            ApiException? signIn = await CatchAsync(() => f.Sessions.LoginAsync(new LoginRequest { Email = user.Email, Password = _Password }, "1.1.1.1", "ua", token)).ConfigureAwait(false);
+            MuxCloudException? refresh = await CatchAsync(() => f.Sessions.RefreshAsync(login.RefreshToken, "1.1.1.1", token)).ConfigureAwait(false);
+            TestAssert.Equal(401, refresh == null ? 0 : ErrorMapper.StatusCode(refresh), "refresh refused with the " + what + " disabled");
+            MuxCloudException? signIn = await CatchAsync(() => f.Sessions.LoginAsync(new LoginRequest { Email = user.Email, Password = _Password }, "1.1.1.1", "ua", token)).ConfigureAwait(false);
             TestAssert.Equal("AccountDisabled", signIn?.ErrorCode, "sign in refused with the " + what + " disabled");
         }
 
-        private static async Task<ApiException?> CatchAsync(Func<Task> action)
+        private static async Task<MuxCloudException?> CatchAsync(Func<Task> action)
         {
             try
             {
                 await action().ConfigureAwait(false);
                 return null;
             }
-            catch (ApiException e)
+            catch (MuxCloudException e)
             {
                 return e;
             }

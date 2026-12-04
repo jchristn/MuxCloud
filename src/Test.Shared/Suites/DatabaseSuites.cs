@@ -81,7 +81,7 @@ namespace Test.Shared.Suites
                         await f.Db.Users.UpdateAsync(back, token).ConfigureAwait(false);
                         TestAssert.Equal("Augusta", (await f.Db.Users.ReadAsync("ten_a", user.Id, token).ConfigureAwait(false))!.FirstName, "updated");
                         TestAssert.True(await f.Db.Users.ReadAsync("ten_other", user.Id, token).ConfigureAwait(false) == null, "wrong tenant reads nothing");
-                        PagedResult<User> page = await f.Db.Users.EnumerateAsync("EXAMPLE", new PageRequest { PageSize = 10 }, token).ConfigureAwait(false);
+                        PagedResult<User> page = await f.Db.Users.EnumerateAsync("EXAMPLE", new ListQuery { PageSize = 10 }, token).ConfigureAwait(false);
                         TestAssert.Equal(1L, page.TotalCount, "case-insensitive search");
                         await f.Db.Users.DeleteAsync("ten_a", user.Id, token).ConfigureAwait(false);
                         TestAssert.True(await f.Db.Users.ReadAsync(user.Id, token).ConfigureAwait(false) == null, "deleted");
@@ -94,7 +94,7 @@ namespace Test.Shared.Suites
                         Machine a = await f.Db.Machines.CreateAsync(new Machine { TenantId = "ten_a", UserId = "usr_a", Name = "alpha", Fingerprint = "fp-a-0000000000000" }, token).ConfigureAwait(false);
                         Machine b = await f.Db.Machines.CreateAsync(new Machine { TenantId = "ten_b", UserId = "usr_b", Name = "beta", Fingerprint = "fp-b-0000000000000" }, token).ConfigureAwait(false);
                         TestAssert.True(await f.Db.Machines.ReadAsync("ten_a", b.Id, token).ConfigureAwait(false) == null, "tenant a cannot read b");
-                        PagedResult<Machine> mine = await f.Db.Machines.EnumerateAsync(new MachineFilter { TenantId = "ten_a", UserId = "usr_a" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<Machine> mine = await f.Db.Machines.EnumerateAsync(new MachineFilter { TenantId = "ten_a", UserId = "usr_a" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal(1L, mine.TotalCount, "one machine for a");
                         TestAssert.Equal(a.Id, mine.Items[0].Id, "a's machine");
                         await f.Db.Machines.UpdateStatusAsync(a.Id, 2, 1, false, "2.0.0", DateTime.UtcNow, token).ConfigureAwait(false);
@@ -115,7 +115,7 @@ namespace Test.Shared.Suites
                         TestAssert.Equal(s1.Id, (await f.Db.Sessions.ReadByPreviousRefreshHashAsync("h0", token).ConfigureAwait(false))!.Id, "previous hash");
                         int revoked = await f.Db.Sessions.RevokeAllForUserAsync("t", "u", s2.Id, "test", DateTime.UtcNow, token).ConfigureAwait(false);
                         TestAssert.Equal(1, revoked, "one revoked");
-                        PagedResult<AuthSession> active = await f.Db.Sessions.EnumerateActiveAsync("t", "u", DateTime.UtcNow, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<AuthSession> active = await f.Db.Sessions.EnumerateActiveAsync("t", "u", DateTime.UtcNow, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal(s2.Id, active.Items.Single().Id, "exception kept");
                     }
                 }),
@@ -143,10 +143,10 @@ namespace Test.Shared.Suites
                         DateTime now = DateTime.UtcNow;
                         await f.Db.RequestHistory.CreateAsync(new RequestHistoryEntry { Method = "GET", Path = "/v3.0/api/machines", StatusCode = 200, DurationMs = 2, CreatedUtc = now.AddMinutes(-2), RequestBody = "x" }, token).ConfigureAwait(false);
                         await f.Db.RequestHistory.CreateAsync(new RequestHistoryEntry { Method = "POST", Path = "/v3.0/api/auth/login", StatusCode = 401, DurationMs = 4, CreatedUtc = now.AddMinutes(-1) }, token).ConfigureAwait(false);
-                        PagedResult<RequestHistoryEntry> gets = await f.Db.RequestHistory.EnumerateAsync(new RequestHistoryFilter { Method = "get" }, new PageRequest(), token).ConfigureAwait(false);
+                        PagedResult<RequestHistoryEntry> gets = await f.Db.RequestHistory.EnumerateAsync(new RequestHistoryFilter { Method = "get" }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.Equal(1L, gets.TotalCount, "method filter");
                         TestAssert.Equal(String.Empty, gets.Items[0].RequestBody, "list omits bodies");
-                        TestAssert.Equal(1L, (await f.Db.RequestHistory.EnumerateAsync(new RequestHistoryFilter { PathContains = "LOGIN" }, new PageRequest(), token).ConfigureAwait(false)).TotalCount, "path filter");
+                        TestAssert.Equal(1L, (await f.Db.RequestHistory.EnumerateAsync(new RequestHistoryFilter { PathContains = "LOGIN" }, new ListQuery(), token).ConfigureAwait(false)).TotalCount, "path filter");
                         DateTime from = now.AddMinutes(-5).AddSeconds(-30);
                         List<RequestHistoryBucket> buckets = await f.Db.RequestHistory.SummarizeAsync(new RequestHistoryFilter(), from, now.AddMinutes(1), 60, token).ConfigureAwait(false);
                         TestAssert.Equal(2L, buckets.Sum(b => b.SuccessCount + b.FailureCount), "SQL summary counts every row");
@@ -185,7 +185,7 @@ namespace Test.Shared.Suites
                         }
 
                         await Task.WhenAll(tasks).ConfigureAwait(false);
-                        PagedResult<AuditRecord> page = await f.Db.Audit.EnumerateAsync(new AuditFilter { EventType = "test" }, new PageRequest { PageSize = 100 }, token).ConfigureAwait(false);
+                        PagedResult<AuditRecord> page = await f.Db.Audit.EnumerateAsync(new AuditFilter { EventType = "test" }, new ListQuery { PageSize = 100 }, token).ConfigureAwait(false);
                         TestAssert.Equal(50L, page.TotalCount, "all rows");
                     }
                 })

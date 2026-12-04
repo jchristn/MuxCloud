@@ -16,6 +16,8 @@ namespace MuxCloud.Core.Database.Implementations
     {
         #region Private-Members
 
+        private const string NoneOnline = "1 = 0";
+
         private readonly DatabaseExecutor _Db;
 
         #endregion
@@ -80,15 +82,38 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<PagedResult<Machine>> EnumerateAsync(MachineFilter filter, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<Machine>> EnumerateAsync(MachineFilter filter, ListQuery query, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(filter);
+            ArgumentNullException.ThrowIfNull(query);
             WhereBuilder where = new WhereBuilder();
             if (!String.IsNullOrEmpty(filter.TenantId)) where.Add("tenant_id = @tenant_id", "tenant_id", filter.TenantId);
             if (!String.IsNullOrEmpty(filter.UserId)) where.Add("user_id = @user_id", "user_id", filter.UserId);
             if (!filter.IncludeRevoked) where.Add("revoked_utc IS NULL");
             where.Contains(new[] { "name", "hostname" }, "q", filter.NameContains);
-            return Paging.QueryAsync(_Db, "machines" + where.Build(), MachineRow.Columns, "last_update_utc DESC, id DESC", where.Parameters, page, MachineRow.Map, token);
+            string online = OnlinePredicate(filter.OnlineIds);
+            if (filter.Online == true) where.Add(online);
+            if (filter.Online == false) where.Add("NOT (" + online + ")");
+            ListSorts.Machines.AddTimeRange(where, query);
+            return Paging.QueryAsync(_Db, "machines" + where.Build(), MachineRow.Columns, OrderBy(query, online), where.Parameters, query, MachineRow.Map, token);
+        }
+
+        /// <inheritdoc />
+        public Task<MachineSummary> SummaryAsync(MachineFilter filter, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(filter);
+            WhereBuilder where = new WhereBuilder();
+            if (!String.IsNullOrEmpty(filter.TenantId)) where.Add("tenant_id = @tenant_id", "tenant_id", filter.TenantId);
+            if (!String.IsNullOrEmpty(filter.UserId)) where.Add("user_id = @user_id", "user_id", filter.UserId);
+            string live = "revoked_utc IS NULL AND " + OnlinePredicate(filter.OnlineIds);
+            string sql = "SELECT"
+                + " SUM(CASE WHEN revoked_utc IS NULL THEN 1 ELSE 0 END) AS total_count,"
+                + " SUM(CASE WHEN " + live + " THEN 1 ELSE 0 END) AS online_count,"
+                + " SUM(CASE WHEN revoked_utc IS NOT NULL THEN 1 ELSE 0 END) AS revoked_count,"
+                + " SUM(CASE WHEN " + live + " THEN active_runs ELSE 0 END) AS active_runs,"
+                + " SUM(CASE WHEN " + live + " THEN awaiting_approval ELSE 0 END) AS awaiting_approval"
+                + " FROM machines" + where.Build();
+            return SummaryQueryAsync(sql, where.Parameters, token);
         }
 
         /// <inheritdoc />
@@ -141,6 +166,70 @@ namespace MuxCloud.Core.Database.Implementations
             }
 
             await _Db.ExecuteAsync(sql + " WHERE id = @id", p, token).ConfigureAwait(false);
+        }
+
+        #endregion
+
+        #region Private-Methods
+
+        private static string OnlinePredicate(IReadOnlyCollection<string>? onlineIds)
+        {
+            // Identifiers are inlined as literals because a parameter list would exceed SQL Server's 2100-parameter limit
+            // on a large node. Each must be a PrettyId of letters, digits, and underscores; anything else is dropped.
+            if (onlineIds == null || onlineIds.Count == 0) return NoneOnline;
+            List<string> literals = new List<string>();
+            foreach (string id in onlineIds)
+            {
+                if (String.IsNullOrEmpty(id) || id.Length > 64) continue;
+                bool safe = true;
+                foreach (char c in id)
+                {
+                    if (!Char.IsAsciiLetterOrDigit(c) && c != '_')
+                    {
+                        safe = false;
+                        break;
+                    }
+                }
+
+                if (safe) literals.Add("'" + id + "'");
+            }
+
+            return literals.Count == 0 ? NoneOnline : "id IN (" + String.Join(", ", literals) + ")";
+        }
+
+        private static string OrderBy(ListQuery query, string online)
+        {
+            string expression = "CASE WHEN " + online + " THEN 1 ELSE 0 END";
+            if (!String.IsNullOrEmpty(query.SortBy) && !String.Equals(ListSorts.Machines.Column(query.SortBy), ListSorts.OnlineExpression, StringComparison.Ordinal))
+            {
+                return ListSorts.Machines.OrderBy(query);
+            }
+
+            // With nothing online the online term is constant, which SQL Server refuses in ORDER BY, so it is left out.
+            string rest = "CASE WHEN last_seen_utc IS NULL THEN 1 ELSE 0 END ASC, last_seen_utc DESC, LOWER(name) ASC, id ASC";
+            if (online == NoneOnline) return rest;
+            return expression + " " + ListSorts.Machines.Direction(query) + ", " + rest;
+        }
+
+        private async Task<MachineSummary> SummaryQueryAsync(string sql, SqlParameters parameters, CancellationToken token)
+        {
+            MachineSummary? summary = await _Db.QueryFirstAsync(sql, parameters, (System.Data.Common.DbDataReader reader) => new MachineSummary
+            {
+                Total = Count(reader, "total_count"),
+                Online = Count(reader, "online_count"),
+                Revoked = Count(reader, "revoked_count"),
+                ActiveRuns = Count(reader, "active_runs"),
+                AwaitingApproval = Count(reader, "awaiting_approval")
+            }, token).ConfigureAwait(false);
+            MachineSummary result = summary ?? new MachineSummary();
+            result.Offline = Math.Max(0, result.Total - result.Online);
+            return result;
+        }
+
+        private static long Count(System.Data.Common.DbDataReader reader, string column)
+        {
+            int ordinal = reader.GetOrdinal(column);
+            return reader.IsDBNull(ordinal) ? 0 : Convert.ToInt64(reader.GetValue(ordinal), System.Globalization.CultureInfo.InvariantCulture);
         }
 
         #endregion

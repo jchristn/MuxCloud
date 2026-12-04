@@ -22,13 +22,14 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<AuditRecord> CreateAsync(AuditRecord record, CancellationToken token = default);
 
         /// <summary>
-        /// Enumerate records, newest first.
+        /// Enumerate records. Default order newest first; sort fields: <see cref="ListSorts.Audit"/>. The time range comes
+        /// from the filter.
         /// </summary>
         /// <param name="filter">Filter.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging and sort.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of records.</returns>
-        Task<PagedResult<AuditRecord>> EnumerateAsync(AuditFilter filter, PageRequest page, CancellationToken token = default);
+        Task<PagedResult<AuditRecord>> EnumerateAsync(AuditFilter filter, ListQuery query, CancellationToken token = default);
 
         /// <summary>
         /// Read a record in any tenant (control plane).

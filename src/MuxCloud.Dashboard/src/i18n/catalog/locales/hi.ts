@@ -500,6 +500,7 @@ export const hi: Catalog = {
       requestHistory: 'अनुरोध इतिहास',
       telemetry: 'टेलीमेट्री',
       push: 'पुश सूचनाएँ',
+      clients: 'क्लाइंट संस्करण',
     },
     values: {
       sqlite: 'SQLite',
@@ -582,6 +583,9 @@ export const hi: Catalog = {
       push_expoAccessToken: 'Expo एक्सेस टोकन',
       push_expoUrl: 'Expo पुश URL',
       push_maxDevicesPerUser: 'प्रति उपयोगकर्ता डिवाइस',
+      clients_minimumWebVersion: 'वेब डैशबोर्ड का न्यूनतम संस्करण',
+      clients_minimumMobileVersion: 'मोबाइल ऐप का न्यूनतम संस्करण',
+      clients_minimumUnidentifiedVersion: 'अज्ञात क्लाइंट का न्यूनतम संस्करण',
     },
   },
   requests: {
@@ -748,6 +752,8 @@ export const hi: Catalog = {
     NetworkError: 'Mux Cloud तक नहीं पहुँच सके। अपना कनेक्शन जाँचें।',
     InvalidJson: 'सर्वर ने ऐसी प्रतिक्रिया भेजी जिसे डैशबोर्ड पढ़ नहीं सका।',
     Aborted: 'अनुरोध रद्द कर दिया गया।',
+    ClientUpgradeRequired: 'यह संस्करण पुराना है। जारी रखने के लिए रीलोड या अपडेट करें।',
+    requestId: 'अनुरोध ID: {{id}}',
   },
   pageTitles: {
     login: 'साइन इन',

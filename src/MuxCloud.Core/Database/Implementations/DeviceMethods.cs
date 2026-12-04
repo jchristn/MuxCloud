@@ -74,6 +74,17 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
+        public Task<PagedResult<Device>> EnumerateAsync(string tenantId, string userId, ListQuery query, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            WhereBuilder where = new WhereBuilder();
+            where.Add("tenant_id = @tenant_id", "tenant_id", tenantId);
+            where.Add("user_id = @user_id", "user_id", userId);
+            ListSorts.Devices.AddTimeRange(where, query);
+            return Paging.QueryAsync(_Db, "devices" + where.Build(), DeviceRow.Columns, ListSorts.Devices.OrderBy(query), where.Parameters, query, DeviceRow.Map, token);
+        }
+
+        /// <inheritdoc />
         public async Task<bool> DeleteAsync(string tenantId, string id, CancellationToken token = default)
         {
             int rows = await _Db.ExecuteAsync("DELETE FROM devices WHERE tenant_id = @tenant_id AND id = @id", new SqlParameters().Add("tenant_id", tenantId).Add("id", id), token).ConfigureAwait(false);

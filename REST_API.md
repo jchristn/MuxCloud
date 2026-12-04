@@ -10,8 +10,10 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | Versioning | Every REST route is under `/v3.0/api/`. There is no second route tree. |
 | Format | JSON request and response bodies, `Content-Type: application/json`, camelCase names, UTC ISO 8601 timestamps. Null properties are omitted. |
 | IDs | PrettyId k-sortable strings with a type prefix: `usr_`, `ten_`, `acct_`, `ses_`, `mch_`, `mcn_`, `dev_`, `pln_`, `sub_`, `eno_`, `aud_`, `req_`. |
-| Errors | `{ "error": "<Code>", "message": "<human readable>" }`. `error` is a stable code clients can localize. |
-| Paging | List routes take `pageNumber` (1-based, default 1) and `pageSize` (default 25, minimum 1, maximum 1000) and return `{ "items": [...], "pageNumber": 1, "pageSize": 25, "totalCount": 248 }`. |
+| Errors | `ErrorResponse`: `{ "code": "<Code>", "message": "<human readable>", "requestId": "req_...", "errors": [...] }`. `code` is a stable code clients localize; `message` is English fallback text. See [Errors](#errors). |
+| Request ids | Every response carries `X-Request-Id` (the `req_` id in error bodies and request history). A caller may send `X-Correlation-Id` (1 to 128 letters, digits, and `.-_:`); it is echoed in the response header, else the request id is. A W3C `traceparent` header sets the trace id used in logs. |
+| Client version | Clients send `X-Mux-Client: web/<version>` or `mobile/<version>`. See [Client versions](#client-versions). |
+| Lists | Every list route returns a page, `{ "items": [...], "pageNumber": 1, "pageSize": 25, "totalCount": 248, "totalPages": 10 }`, and takes the [list parameters](#lists). |
 | OpenAPI | `GET /openapi.json` (document) and `GET /swagger` (browser UI). |
 
 ### Status codes
@@ -22,18 +24,85 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | 201 | Created |
 | 202 | Accepted (the request was queued, or a privacy-preserving answer that reveals nothing, for example "if that email exists, we sent a link") |
 | 204 | No content |
-| 400 | `BadRequest`: validation failed. `message` names the field. |
-| 401 | `Unauthorized`, `InvalidCredentials`, or `InvalidToken` |
+| 400 | `BadRequest`: validation failed. `field`, `detailCode`, and `errors` name the field. |
+| 401 | `Unauthorized`, `InvalidCredentials`, or `InvalidToken`. Every authenticated route answers an anonymous caller with `401 Unauthorized` before its handler runs. |
 | 402 | `EntitlementExceeded`: the account's plan does not allow this (for example `machines.max`) |
 | 403 | `Forbidden`, `EmailNotVerified`, `OriginNotAllowed`, or `AccountDisabled` |
 | 404 | `NotFound`. Resources in another account are also reported as `NotFound`, never as `Forbidden`. |
 | 409 | `Conflict` or `EmailInUse` |
 | 413 | `BodyTooLarge` (relay) |
+| 426 | `ClientUpgradeRequired`: the client is older than the server accepts, or the request used a 2.x `/v1.0` path |
 | 429 | `TooManyAttempts`, with a `Retry-After` header in seconds |
 | 501 | `NotImplemented` (billing checkout and portal while no billing provider is configured) |
 | 503 | `MachineOffline` or `TooManyStreams` (relay) |
 | 504 | `Timeout` (relay) |
 | 500 | `InternalServerError` |
+
+### Errors
+
+Every failed call returns an `ErrorResponse`. Members that do not apply are omitted.
+
+```json
+{
+  "code": "BadRequest",
+  "message": "password must be at least 10 characters.",
+  "requestId": "req_2xH8mN0pQ4rS6tU8vW0yZ1",
+  "field": "password",
+  "detailCode": "TooShort",
+  "args": { "min": "10" },
+  "errors": [ { "field": "password", "code": "TooShort", "message": "password must be at least 10 characters.", "args": { "min": "10" } } ]
+}
+```
+
+| Member | Meaning |
+| --- | --- |
+| `code` | Stable error code from the status table above. Clients translate it. |
+| `message` | English text with context, shown when the client has no translation. |
+| `requestId` | The request id, equal to the `X-Request-Id` header. Quote it when reporting a problem. |
+| `errors` | Per-field validation errors (`field`, `code`, `message`, optional `args`). 400 only. |
+| `field`, `detailCode`, `args` | The field the error is about, a finer stable code under `code` (for example `TooShort`, `TooLong`, `Required`, `Invalid`, `InvalidJson`, `MachineNotFound`), and values for the localized text. |
+| `retryAfterSeconds` | Seconds before retrying, equal to the `Retry-After` header (429). |
+| `reason`, `requiredScope`, `requiredPermission`, `requestType`, `tenantId`, `resourceId` | Denial context on 403 (AUTHENTICATION.md). Each is present only when the server determined it, and the body never lists the permissions the caller does hold. |
+
+The 2.x shape `{ "error", "message" }` is used only for the `426` answer to `/v1.0` requests (see [Client versions](#client-versions)).
+
+### Lists
+
+Every list route accepts these query parameters beside its own filters. Filters apply before paging, so `totalCount` and `totalPages` count every match.
+
+| Query | Description |
+| --- | --- |
+| `pageNumber` | 1-based page, default 1 |
+| `pageSize` | Default 25. Values outside 1 to 1000 are clamped. |
+| `sortBy` | A field from the route's sort list below, case-insensitive. Anything else is `400 BadRequest` with `field: "sortBy"`, `detailCode: "UnsupportedSort"`, and `args.allowed`. |
+| `sortDir` | `asc` or `desc`, case-insensitive. Default per route. Empty values sort last in both directions, and the id breaks ties. |
+| `fromUtc`, `toUtc` | ISO 8601 range on the route's time field, `fromUtc` inclusive, `toUtc` exclusive. `toUtc` must be after `fromUtc`. |
+
+A malformed number, boolean, or timestamp in any query parameter is `400 BadRequest` naming the parameter in `field`.
+
+| Route | Sort fields (default first) | Time field |
+| --- | --- | --- |
+| `GET /v3.0/api/machines`, `GET /v3.0/api/admin/machines` | `online` (desc: online first, then most recently seen, then name), `name`, `hostname`, `lastSeenUtc`, `createdUtc` | `createdUtc` |
+| `GET /v3.0/api/machines/{id}/connections` | `connectedUtc` (desc), `disconnectedUtc` | `connectedUtc` |
+| `GET /v3.0/api/devices` | `createdUtc` (desc), `name`, `platform` | `createdUtc` |
+| `GET /v3.0/api/account/sessions` | `createdUtc` (desc), `lastUsedUtc` | `createdUtc` |
+| `GET /v3.0/api/billing/plans`, `GET /v3.0/api/admin/plans` | `priceCents` (asc), `code`, `name`, `createdUtc` | `createdUtc` |
+| `GET /v3.0/api/admin/users` | `createdUtc` (desc), `email`, `lastLoginUtc` | `createdUtc` |
+| `GET /v3.0/api/admin/accounts/{accountId}/overrides` | `createdUtc` (asc), `featureKey`, `expiresUtc` | `createdUtc` |
+| `GET /v3.0/api/audit` | `createdUtc` (desc), `eventType`, `result`, `sourceIp` | `createdUtc` |
+| `GET /v3.0/api/request-history` | `createdUtc` (desc), `durationMs`, `statusCode`, `path` | `createdUtc` |
+
+Name sorts ignore case.
+
+### Client versions
+
+The web dashboard sends `X-Mux-Client: web/<version>` and the mobile app sends `X-Mux-Client: mobile/<version>` on every REST call. A request without the header counts as an unidentified 2.0.0 client. The settings `Clients.MinimumWebVersion`, `Clients.MinimumMobileVersion`, and `Clients.MinimumUnidentifiedVersion` (all empty by default, so nothing is retired) set the lowest accepted versions. A client below its minimum gets `426 ClientUpgradeRequired` with `args.client` and `args.minimumVersion`. Health, the machine routes (`enroll` and `sign-out`), the relay, WebSockets (browsers cannot set headers on them), and the dashboard files are never checked.
+
+Every request to a `/v1.0` path (REST, events, enroll, sign-out) gets `426` in the 2.x shape that 2.x clients already display:
+
+```json
+{ "error": "ClientUpgradeRequired", "message": "This version of Mux Cloud needs a newer client. Update the Mux Cloud app, reload the dashboard, or update mux to 3.0." }
+```
 
 ## Authentication
 
@@ -322,14 +391,14 @@ Response: `204`. No email is sent, because the owner asked for it. Signing in ag
 
 ### `GET /v3.0/api/machines`
 
-Authenticated. Returns the current user's machines, most recently seen first.
+Authenticated. Returns a page of the current user's machines, online first, then most recently seen, then by name.
 
 | Query | Description |
 | --- | --- |
-| `online` | `true` or `false` to filter by state |
+| `online` | `true` or `false` to filter by state, before paging |
 | `name` | Case-insensitive substring filter on the name or host name |
 | `includeRevoked` | `true` to include revoked machines (default `false`) |
-| `pageNumber`, `pageSize` | Paging |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | [List parameters](#lists) |
 
 ```json
 200
@@ -356,8 +425,18 @@ Authenticated. Returns the current user's machines, most recently seen first.
   ],
   "pageNumber": 1,
   "pageSize": 25,
-  "totalCount": 1
+  "totalCount": 1,
+  "totalPages": 1
 }
+```
+
+### `GET /v3.0/api/machines/summary`
+
+Authenticated. Counts over all of the current user's machines, whatever the list's page and filters, for dashboard totals. `total`, `online`, and `offline` count machines that are not revoked; `activeRuns` and `awaitingApproval` add up the last status of online machines.
+
+```json
+200
+{ "total": 3, "online": 1, "offline": 2, "revoked": 1, "activeRuns": 2, "awaitingApproval": 1 }
 ```
 
 ### `GET /v3.0/api/machines/{id}`
@@ -410,7 +489,8 @@ Connection history, newest first, paged.
   ],
   "pageNumber": 1,
   "pageSize": 25,
-  "totalCount": 3
+  "totalCount": 3,
+  "totalPages": 1
 }
 ```
 
@@ -420,7 +500,7 @@ Connection history, newest first, paged.
 
 | Route | Auth | Response |
 | --- | --- | --- |
-| `GET /v3.0/api/billing/plans` | Anonymous | `200 [ plan ]`, public active plans only |
+| `GET /v3.0/api/billing/plans` | Anonymous | `200` page of plans, public active plans only, cheapest first |
 | `GET /v3.0/api/billing/subscription` | Authenticated | `200` subscription object, or `200 null` when the account has none |
 | `GET /v3.0/api/billing/entitlements` | Authenticated | `200` entitlements object |
 | `POST /v3.0/api/billing/checkout` | Authenticated | `{ "planCode": "pro" }`. Returns `200 { "url": "..." }` from the billing provider. `501 NotImplemented` while no provider is configured (2.0.0). |
@@ -543,7 +623,7 @@ Register this device for push notifications.
 
 ### `GET /v3.0/api/devices`
 
-`200` with the user's devices, newest first, in the same shape (no tokens).
+`200` with a page of the user's devices, newest first, in the same shape (no tokens).
 
 ### `DELETE /v3.0/api/devices/{id}`
 
@@ -576,11 +656,11 @@ Every admin route requires a user with `isAdmin: true`. Anyone else gets `403 Fo
 | `DELETE /v3.0/api/admin/users/{id}` | Deletes the user and their account. `409 Conflict` for the protected seed admin. |
 | `PUT /v3.0/api/admin/users/{id}/password` | `{ "password": "..." }` sets the user's password (same length rules as signup). Sends no email. Revokes all of the user's sessions and refresh tokens; when an administrator sets their own password, the session making the call stays signed in. Returns `204`. Audited as `admin.user.password.set`. |
 | `POST /v3.0/api/admin/users/{id}/password-reset` | Emails the user the standard password reset link (valid one hour) and changes nothing else. Returns `202 { "accepted": true }`; `409 Conflict` when the user is disabled. Audited as `admin.user.password.reset`. |
-| `GET /v3.0/api/admin/machines` | Paged machines across all accounts. Filter with `online`, `name`, and `userId`. |
-| `GET /v3.0/api/admin/plans` | All plans, including inactive and private ones |
+| `GET /v3.0/api/admin/machines` | Paged machines across all accounts. Filter with `online`, `name`, `userId`, and `includeRevoked`; filters apply before paging. |
+| `GET /v3.0/api/admin/plans` | Paged plans, including inactive and private ones |
 | `POST /v3.0/api/admin/plans` | Create a plan: `{ "code": "pro", "name": "Pro", "priceCents": 900, "currency": "usd", "interval": "month", "active": true, "public": true, "features": [ { "key": "machines.max", "limit": 10 } ] }` |
 | `PUT /v3.0/api/admin/plans/{id}` | Update a plan. The same body as create. |
-| `GET /v3.0/api/admin/accounts/{accountId}/overrides` | Entitlement overrides for an account |
+| `GET /v3.0/api/admin/accounts/{accountId}/overrides` | Paged entitlement overrides for an account |
 | `POST /v3.0/api/admin/accounts/{accountId}/overrides` | `{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }` returns `201` with the override |
 | `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}` | `204` |
 | `GET /v3.0/api/admin/settings` | Saved server settings with secrets shown as `"(set)"` or `"(not set)"`, plus field metadata and status. See [Runtime settings](#runtime-settings). |
@@ -669,12 +749,13 @@ Live fields: `server.trustForwardedHeaders`; `auth.accessTokenMinutes`, `auth.ad
 - Secrets sent as `"(set)"`, `"(not set)"`, or `null` are left unchanged. Any other value replaces the secret, and the response never echoes it.
 - A field set by an environment variable may only be sent with its current value; any other value is an `EnvironmentOverridden` error.
 - Unchanged values are skipped. `createdUtc` is ignored.
-- Nothing changes when any field is invalid. The error body is the standard error plus `errors`:
+- Nothing changes when any field is invalid. The answer is the standard [error body](#errors) with code `ValidationFailed` and one entry per field in `errors`:
 
 ```json
 {
-  "error": "ValidationFailed",
+  "code": "ValidationFailed",
   "message": "2 settings are invalid.",
+  "requestId": "req_...",
   "errors": [
     { "field": "auth.accessTokenMinutes", "code": "OutOfRange", "message": "auth.accessTokenMinutes must be between 15 and 60." },
     { "field": "email.provider", "code": "InvalidValue", "message": "email.provider must be one of disabled, file, mailgun." }
@@ -694,7 +775,7 @@ Audit records are tenant-scoped. A signed-in user sees only their own tenant's r
 
 | Route | Description |
 | --- | --- |
-| `GET /v3.0/api/audit` | Paged audit records, newest first. Filters: `tenantId`, `eventType`, `result`, `userId`, `sourceIp`, `fromUtc`, `toUtc`. |
+| `GET /v3.0/api/audit` | Paged audit records, newest first, with the [list parameters](#lists). Filters: `tenantId`, `eventType`, `result`, `userId`, `sourceIp`, `fromUtc`, `toUtc`. |
 | `GET /v3.0/api/audit/{id}` | One audit record |
 | `DELETE /v3.0/api/audit/{id}` | Administrators. `204`. |
 | `DELETE /v3.0/api/audit` | Administrators. Delete by the same filters; at least one is required (`400` otherwise). Returns `200 { "deletedCount": 42 }`. |
@@ -739,7 +820,7 @@ Request history is tenant-scoped the same way as audit: a signed-in user sees, s
 
 | Route | Description |
 | --- | --- |
-| `GET /v3.0/api/request-history` | Paged list without bodies. Filters: `tenantId`, `method`, `statusCode`, `pathContains`, `fromUtc`, `toUtc`, `userId`. |
+| `GET /v3.0/api/request-history` | Paged list without bodies. Filters: `tenantId`, `method`, `statusCode` (exact), `statusMin` and `statusMax` (inclusive), `failed` (`true` for 400 and above, `false` for below), `minDurationMs` and `maxDurationMs` (inclusive), `requestId` (the `X-Request-Id` the request was answered with), `pathContains`, `fromUtc`, `toUtc`, `userId`. |
 | `GET /v3.0/api/request-history/summary?fromUtc=&toUtc=&bucketMinutes=` | `{ "totalCount", "totalSuccess", "totalFailure", "averageDurationMs", "buckets": [ { "bucketStartUtc", "bucketEndUtc", "successCount", "failureCount", "averageDurationMs" } ] }`. Counted in the database; empty buckets are filled in (at most 2000). Accepts the list filters. |
 | `GET /v3.0/api/request-history/{id}` | Full entry, including captured (truncated, redacted) bodies for non-relay routes |
 | `DELETE /v3.0/api/request-history/{id}` | `204` |

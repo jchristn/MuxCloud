@@ -492,6 +492,7 @@ export const zh: Catalog = {
       requestHistory: '请求历史',
       telemetry: '遥测',
       push: '推送通知',
+      clients: '客户端版本',
     },
     values: {
       sqlite: 'SQLite',
@@ -574,6 +575,9 @@ export const zh: Catalog = {
       push_expoAccessToken: 'Expo 访问令牌',
       push_expoUrl: 'Expo 推送地址',
       push_maxDevicesPerUser: '每位用户的设备数',
+      clients_minimumWebVersion: 'Web 控制台最低版本',
+      clients_minimumMobileVersion: '移动应用最低版本',
+      clients_minimumUnidentifiedVersion: '未识别客户端的最低版本',
     },
   },
   requests: {
@@ -739,6 +743,8 @@ export const zh: Catalog = {
     NetworkError: '无法连接 Mux Cloud，请检查网络连接。',
     InvalidJson: '服务器返回了控制台无法读取的响应。',
     Aborted: '请求已取消。',
+    ClientUpgradeRequired: '此版本已过时。请重新加载或更新后继续。',
+    requestId: '请求 ID：{{id}}',
   },
   pageTitles: {
     login: '登录',

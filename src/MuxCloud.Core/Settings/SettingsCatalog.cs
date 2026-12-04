@@ -178,7 +178,11 @@ namespace MuxCloud.Core.Settings
                 Flag("push.enabled", Live, s => s.Push.Enabled, (s, v) => s.Push.Enabled = v, "Send mobile push notifications.", "MUXCLOUD_PUSH_ENABLED"),
                 Secret("push.expoAccessToken", Live, s => s.Push.ExpoAccessToken, (s, v) => s.Push.ExpoAccessToken = v, "Expo access token, needed only with Expo enhanced push security.", SettingsTextFormatEnum.Any, "MUXCLOUD_EXPO_ACCESS_TOKEN"),
                 Text("push.expoUrl", Live, s => s.Push.ExpoUrl, (s, v) => s.Push.ExpoUrl = v, "Expo push send endpoint.", SettingsTextFormatEnum.Url, null),
-                Number("push.maxDevicesPerUser", Live, 1, 1000, s => s.Push.MaxDevicesPerUser, (s, v) => s.Push.MaxDevicesPerUser = (int)v, "Most devices one user may register.", null)
+                Number("push.maxDevicesPerUser", Live, 1, 1000, s => s.Push.MaxDevicesPerUser, (s, v) => s.Push.MaxDevicesPerUser = (int)v, "Most devices one user may register.", null),
+
+                Text("clients.minimumWebVersion", Live, s => s.Clients.MinimumWebVersion, (s, v) => s.Clients.MinimumWebVersion = v, "Lowest web dashboard version accepted (X-Mux-Client web/...); older ones get 426. Empty accepts every version.", SettingsTextFormatEnum.Any, null),
+                Text("clients.minimumMobileVersion", Live, s => s.Clients.MinimumMobileVersion, (s, v) => s.Clients.MinimumMobileVersion = v, "Lowest mobile app version accepted (X-Mux-Client mobile/...); older ones get 426. Empty accepts every version.", SettingsTextFormatEnum.Any, null),
+                Text("clients.minimumUnidentifiedVersion", Live, s => s.Clients.MinimumUnidentifiedVersion, (s, v) => s.Clients.MinimumUnidentifiedVersion = v, "Lowest version assumed acceptable for clients without X-Mux-Client (counted as 2.0.0). Empty accepts them.", SettingsTextFormatEnum.Any, null)
             };
         }
 

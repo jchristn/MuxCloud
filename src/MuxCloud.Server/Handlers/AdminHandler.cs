@@ -6,6 +6,7 @@ namespace MuxCloud.Server.Handlers
     using System.Text.Json;
     using System.Threading.Tasks;
     using MuxCloud.Core;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
@@ -70,7 +71,7 @@ namespace MuxCloud.Server.Handlers
         public async Task UsersAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            PagedResult<User> page = await _Server.Database.Users.EnumerateAsync(Api.Query(ctx, "email"), Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            PagedResult<User> page = await _Server.Database.Users.EnumerateAsync(Api.Query(ctx, "email"), ListQueryParser.Parse(ctx, ListSorts.Users), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
@@ -160,12 +161,17 @@ namespace MuxCloud.Server.Handlers
         public async Task MachinesAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            MachineFilter filter = new MachineFilter { UserId = Api.Query(ctx, "userId"), NameContains = Api.Query(ctx, "name"), IncludeRevoked = Api.QueryBool(ctx, "includeRevoked") ?? false };
-            PagedResult<Machine> page = await _Server.Database.Machines.EnumerateAsync(filter, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
-            PagedResult<MachineDto> dtos = page.Map((Machine m) => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)));
-            bool? online = Api.QueryBool(ctx, "online");
-            if (online.HasValue) dtos.Items = dtos.Items.Where(m => m.Online == online.Value).ToList();
-            await Api.SendJsonAsync(ctx, rc, 200, dtos).ConfigureAwait(false);
+            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Machines);
+            MachineFilter filter = new MachineFilter
+            {
+                UserId = Api.Query(ctx, "userId"),
+                NameContains = Api.Query(ctx, "name"),
+                IncludeRevoked = ListQueryParser.Bool(ctx, "includeRevoked") ?? false,
+                Online = ListQueryParser.Bool(ctx, "online"),
+                OnlineIds = _Server.Registry.OnlineIds()
+            };
+            PagedResult<Machine> page = await _Server.Database.Machines.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, page.Map((Machine m) => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)))).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -177,8 +183,8 @@ namespace MuxCloud.Server.Handlers
         public async Task PlansAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            List<Plan> plans = await _Server.Database.Plans.EnumerateAsync(true, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, plans.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<Plan> plans = await _Server.Database.Plans.EnumerateAsync(true, ListQueryParser.Parse(ctx, ListSorts.Plans), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, plans.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -187,14 +193,14 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400 for invalid input, 409 for a duplicate code.</exception>
+        /// <exception cref="MuxCloudException">400 for invalid input, 409 for a duplicate code.</exception>
         public async Task CreatePlanAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
             PlanSaveRequest request = Api.ReadJson<PlanSaveRequest>(ctx, rc);
             Plan plan = new Plan();
             Apply(plan, request);
-            if (await _Server.Database.Plans.ReadByCodeAsync(plan.Code, ctx.Token).ConfigureAwait(false) != null) throw ApiException.Conflict("Conflict", "A plan with code " + plan.Code + " exists.");
+            if (await _Server.Database.Plans.ReadByCodeAsync(plan.Code, ctx.Token).ConfigureAwait(false) != null) throw new ConflictException("A plan with code " + plan.Code + " exists.");
             await _Server.Database.Plans.CreateAsync(plan, ctx.Token).ConfigureAwait(false);
             _Server.Entitlements.InvalidateAll();
             await Api.SendJsonAsync(ctx, rc, 201, DtoMapper.ToDto(plan)).ConfigureAwait(false);
@@ -206,12 +212,12 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400, 404.</exception>
+        /// <exception cref="MuxCloudException">400, 404.</exception>
         public async Task UpdatePlanAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
             PlanSaveRequest request = Api.ReadJson<PlanSaveRequest>(ctx, rc);
-            Plan plan = await _Server.Database.Plans.ReadAsync(Api.PathValue(ctx, "/v3.0/api/admin/plans/{id}", "id"), ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("Plan");
+            Plan plan = await _Server.Database.Plans.ReadAsync(Api.PathValue(ctx, "/v3.0/api/admin/plans/{id}", "id"), ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("Plan");
             string originalCode = plan.Code;
             Apply(plan, request);
             plan.Code = originalCode;
@@ -230,8 +236,8 @@ namespace MuxCloud.Server.Handlers
         {
             Api.RequireAdmin(rc);
             string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides", "accountId");
-            List<EntitlementOverride> items = await _Server.Database.EntitlementOverrides.EnumerateForAccountAsync(accountId, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, items.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<EntitlementOverride> items = await _Server.Database.EntitlementOverrides.EnumerateAsync(accountId, ListQueryParser.Parse(ctx, ListSorts.Overrides), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, items.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -240,14 +246,14 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400 for an unknown feature, 404 for an unknown account.</exception>
+        /// <exception cref="MuxCloudException">400 for an unknown feature, 404 for an unknown account.</exception>
         public async Task CreateOverrideAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
             string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides", "accountId");
             OverrideCreateRequest request = Api.ReadJson<OverrideCreateRequest>(ctx, rc);
-            if (await _Server.Database.Accounts.ReadAsync(accountId, ctx.Token).ConfigureAwait(false) == null) throw ApiException.NotFound("Account");
-            if (String.IsNullOrWhiteSpace(request.FeatureKey) || !Constants.FeatureKeys.Contains(request.FeatureKey)) throw ApiException.BadRequest("featureKey must be one of " + String.Join(", ", Constants.FeatureKeys) + ".");
+            if (await _Server.Database.Accounts.ReadAsync(accountId, ctx.Token).ConfigureAwait(false) == null) throw new ResourceNotFoundException("Account");
+            if (String.IsNullOrWhiteSpace(request.FeatureKey) || !Constants.FeatureKeys.Contains(request.FeatureKey)) throw InvalidInputException.ForField("featureKey", "Invalid", "featureKey must be one of " + String.Join(", ", Constants.FeatureKeys) + ".");
             EntitlementOverride item = new EntitlementOverride { AccountId = accountId, FeatureKey = request.FeatureKey, LimitValue = request.Limit, Reason = (request.Reason ?? String.Empty).Trim(), ExpiresUtc = request.ExpiresUtc };
             await _Server.Database.EntitlementOverrides.CreateAsync(item, ctx.Token).ConfigureAwait(false);
             _Server.Entitlements.Invalidate(accountId);
@@ -261,26 +267,15 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">404.</exception>
+        /// <exception cref="MuxCloudException">404.</exception>
         public async Task DeleteOverrideAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
             string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides/{id}", "accountId");
             string id = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides/{id}", "id");
-            if (!await _Server.Database.EntitlementOverrides.DeleteAsync(accountId, id, ctx.Token).ConfigureAwait(false)) throw ApiException.NotFound("Override");
+            if (!await _Server.Database.EntitlementOverrides.DeleteAsync(accountId, id, ctx.Token).ConfigureAwait(false)) throw new ResourceNotFoundException("Override");
             _Server.Entitlements.Invalidate(accountId);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
-        }
-
-        /// <summary>
-        /// GET /v3.0/api/admin/settings.
-        /// </summary>
-        /// <param name="ctx">HTTP context.</param>
-        /// <param name="rc">Request context.</param>
-        /// <returns>Task.</returns>
-        public Task SettingsAsync(HttpContextBase ctx, RequestContext rc)
-        {
-            return new SettingsHandler(_Server).GetAsync(ctx, rc);
         }
 
         /// <summary>
@@ -289,12 +284,12 @@ namespace MuxCloud.Server.Handlers
         /// <param name="ctx">HTTP context.</param>
         /// <param name="rc">Request context.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="ApiException">400 without a recipient.</exception>
+        /// <exception cref="MuxCloudException">400 without a recipient.</exception>
         public async Task EmailTestAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
             EmailTestRequest request = Api.ReadJson<EmailTestRequest>(ctx, rc);
-            if (String.IsNullOrWhiteSpace(request.To)) throw ApiException.BadRequest("to is required.");
+            if (String.IsNullOrWhiteSpace(request.To)) throw InvalidInputException.ForField("to", "Required", "to is required.");
             bool sent = await _Server.Email.SendTestAsync(request.To, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse { Accepted = sent }).ConfigureAwait(false);
         }
@@ -306,18 +301,18 @@ namespace MuxCloud.Server.Handlers
         private async Task<User> ReadUserAsync(HttpContextBase ctx, string template = "/v3.0/api/admin/users/{id}")
         {
             string id = Api.PathValue(ctx, template, "id");
-            return await _Server.Database.Users.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw ApiException.NotFound("User");
+            return await _Server.Database.Users.ReadAsync(id, ctx.Token).ConfigureAwait(false) ?? throw new ResourceNotFoundException("User");
         }
 
         private static void Apply(Plan plan, PlanSaveRequest request)
         {
             string code = (request.Code ?? String.Empty).Trim().ToLowerInvariant();
             string name = (request.Name ?? String.Empty).Trim();
-            if (code.Length == 0 || code.Length > 64) throw ApiException.BadRequest("code must be 1 to 64 characters.");
-            if (name.Length == 0 || name.Length > 100) throw ApiException.BadRequest("name must be 1 to 100 characters.");
-            if (request.PriceCents < 0) throw ApiException.BadRequest("priceCents must not be negative.");
+            if (code.Length == 0 || code.Length > 64) throw InvalidInputException.ForField("code", "Length", "code must be 1 to 64 characters.", new Dictionary<string, string> { { "min", "1" }, { "max", "64" } });
+            if (name.Length == 0 || name.Length > 100) throw InvalidInputException.ForField("name", "Length", "name must be 1 to 100 characters.", new Dictionary<string, string> { { "min", "1" }, { "max", "100" } });
+            if (request.PriceCents < 0) throw InvalidInputException.ForField("priceCents", "Negative", "priceCents must not be negative.");
             string interval = String.IsNullOrWhiteSpace(request.Interval) ? "month" : request.Interval.Trim().ToLowerInvariant();
-            if (interval != "month" && interval != "year") throw ApiException.BadRequest("interval must be month or year.");
+            if (interval != "month" && interval != "year") throw InvalidInputException.ForField("interval", "Invalid", "interval must be month or year.");
             plan.Code = code;
             plan.Name = name;
             plan.PriceCents = request.PriceCents;
@@ -328,8 +323,8 @@ namespace MuxCloud.Server.Handlers
             plan.Features = new List<PlanFeature>();
             foreach (PlanFeatureRequest feature in request.Features)
             {
-                if (String.IsNullOrWhiteSpace(feature.Key) || !Constants.FeatureKeys.Contains(feature.Key)) throw ApiException.BadRequest("feature key must be one of " + String.Join(", ", Constants.FeatureKeys) + ".");
-                if (plan.Features.Any(f => f.FeatureKey == feature.Key)) throw ApiException.BadRequest("feature " + feature.Key + " is listed twice.");
+                if (String.IsNullOrWhiteSpace(feature.Key) || !Constants.FeatureKeys.Contains(feature.Key)) throw InvalidInputException.ForField("features", "Invalid", "feature key must be one of " + String.Join(", ", Constants.FeatureKeys) + ".");
+                if (plan.Features.Any(f => f.FeatureKey == feature.Key)) throw InvalidInputException.ForField("features", "Duplicate", "feature " + feature.Key + " is listed twice.");
                 plan.Features.Add(new PlanFeature { PlanId = plan.Id, FeatureKey = feature.Key, LimitValue = feature.Limit });
             }
         }

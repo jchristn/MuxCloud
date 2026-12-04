@@ -60,7 +60,13 @@ export const machines = [
   }),
 ];
 
-const page = <T>(items: T[]) => ({ items, pageNumber: 1, pageSize: 25, totalCount: items.length });
+const page = <T>(items: T[]) => ({
+  items,
+  pageNumber: 1,
+  pageSize: 25,
+  totalCount: items.length,
+  totalPages: Math.ceil(items.length / 25),
+});
 
 export interface MockOptions {
   authenticated?: boolean;
@@ -134,7 +140,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
         });
       if (local === '/v3.0/api/sessions') {
         if (options.failSessionsFor === id)
-          return json(route, 504, { error: 'Timeout', message: 'The machine did not answer in time.' });
+          return json(route, 504, { code: 'Timeout', message: 'The machine did not answer in time.' });
         if (options.emptySessionsFor?.includes(id)) return json(route, 200, { Items: [], Count: 0 });
         return json(route, 200, {
           Items: [
@@ -160,19 +166,19 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           Count: 2,
         });
       }
-      return json(route, 404, { error: 'NotFound' });
+      return json(route, 404, { code: 'NotFound' });
     }
 
     if (path === '/v3.0/api/auth/me')
       return authenticated
         ? json(route, 200, { user, sessionId: 'ses_1', entitlements })
-        : json(route, 401, { error: 'Unauthorized' });
-    if (path === '/v3.0/api/auth/refresh') return json(route, 401, { error: 'InvalidToken' });
+        : json(route, 401, { code: 'Unauthorized' });
+    if (path === '/v3.0/api/auth/refresh') return json(route, 401, { code: 'InvalidToken' });
     if (path === '/v3.0/api/auth/login') {
       const body = request.postDataJSON() as { email: string; password: string };
-      if (body.password === 'wrong') return json(route, 401, { error: 'InvalidCredentials', message: 'bad' });
-      if (body.email === 'new@example.com') return json(route, 403, { error: 'EmailNotVerified' });
-      if (body.password === 'locked') return json(route, 429, { error: 'TooManyAttempts' }, { 'Retry-After': '120' });
+      if (body.password === 'wrong') return json(route, 401, { code: 'InvalidCredentials', message: 'bad' });
+      if (body.email === 'new@example.com') return json(route, 403, { code: 'EmailNotVerified' });
+      if (body.password === 'locked') return json(route, 429, { code: 'TooManyAttempts' }, { 'Retry-After': '120' });
       authenticated = true;
       return json(route, 200, { sessionId: 'ses_1', user });
     }
@@ -182,14 +188,26 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
     }
     if (path === '/v3.0/api/auth/signup') {
       const body = request.postDataJSON() as { email: string };
-      if (body.email === 'taken@example.com') return json(route, 409, { error: 'EmailInUse' });
+      if (body.email === 'taken@example.com') return json(route, 409, { code: 'EmailInUse' });
       return json(route, 201, { userId: 'usr_new', email: body.email, status: 'pending_verification' });
     }
     if (path === '/v3.0/api/auth/verify') return json(route, 200, { verified: true, email: user.email });
     if (path.startsWith('/v3.0/api/auth/')) return json(route, 202, { accepted: true });
 
-    if (!authenticated) return json(route, 401, { error: 'Unauthorized' });
+    if (!authenticated) return json(route, 401, { code: 'Unauthorized' });
 
+    if (path === '/v3.0/api/machines/summary') {
+      const live = list.filter((m) => !m.revoked);
+      const online = live.filter((m) => m.online);
+      return json(route, 200, {
+        total: live.length,
+        online: online.length,
+        offline: live.length - online.length,
+        revoked: list.length - live.length,
+        activeRuns: online.reduce((sum, m) => sum + m.activeRuns, 0),
+        awaitingApproval: online.reduce((sum, m) => sum + m.awaitingApproval, 0),
+      });
+    }
     if (path === '/v3.0/api/machines') {
       let items = list;
       if (url.searchParams.get('includeRevoked') !== 'true') items = items.filter((m) => !m.revoked);
@@ -202,7 +220,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
     const machineMatch = /^\/v3\.0\/api\/machines\/([^/]+)(\/.*)?$/.exec(path);
     if (machineMatch) {
       const m = list.find((x) => x.id === decodeURIComponent(machineMatch[1]));
-      if (!m) return json(route, 404, { error: 'NotFound' });
+      if (!m) return json(route, 404, { code: 'NotFound' });
       if (machineMatch[2] === '/connections')
         return json(
           route,
@@ -258,17 +276,21 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
     if (path === '/v3.0/api/billing/subscription') return json(route, 200, null);
     if (path === '/v3.0/api/billing/entitlements') return json(route, 200, entitlements);
     if (path === '/v3.0/api/billing/plans')
-      return json(route, 200, [
-        {
-          id: 'pln_1',
-          code: 'free',
-          name: 'Free',
-          priceCents: 0,
-          currency: 'usd',
-          interval: 'month',
-          features: entitlements.features.map((f) => ({ key: f.key, limit: null })),
-        },
-      ]);
+      return json(
+        route,
+        200,
+        page([
+          {
+            id: 'pln_1',
+            code: 'free',
+            name: 'Free',
+            priceCents: 0,
+            currency: 'usd',
+            interval: 'month',
+            features: entitlements.features.map((f) => ({ key: f.key, limit: null })),
+          },
+        ]),
+      );
     if (path === '/v3.0/api/admin/stats')
       return json(route, 200, {
         users: 12,
@@ -293,19 +315,23 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       );
     if (path === '/v3.0/api/admin/machines') return json(route, 200, page(list));
     if (path === '/v3.0/api/admin/plans')
-      return json(route, 200, [
-        {
-          id: 'pln_1',
-          code: 'free',
-          name: 'Free',
-          priceCents: 0,
-          currency: 'usd',
-          interval: 'month',
-          active: true,
-          public: true,
-          features: [{ key: 'machines.max', limit: null }],
-        },
-      ]);
+      return json(
+        route,
+        200,
+        page([
+          {
+            id: 'pln_1',
+            code: 'free',
+            name: 'Free',
+            priceCents: 0,
+            currency: 'usd',
+            interval: 'month',
+            active: true,
+            public: true,
+            features: [{ key: 'machines.max', limit: null }],
+          },
+        ]),
+      );
     if (path === '/v3.0/api/audit')
       return json(
         route,
@@ -385,7 +411,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       });
     if (path === '/v3.0/api/health')
       return json(route, 200, { status: 'healthy', product: 'MuxCloud', version: '2.0.0', utc: iso(0) });
-    return json(route, 404, { error: 'NotFound' });
+    return json(route, 404, { code: 'NotFound' });
   });
 
   await pw.route('**/openapi.json', (route) => json(route, 200, openapi));

@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Linking, View } from 'react-native';
-import Constants from 'expo-constants';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { LOCALES } from '@dashboard/i18n/catalog';
+import { appVersion } from '@/auth/clientVersion';
 import { Button, KeyValues, ListRow, Notice, Screen, Section, Segmented, ToggleRow } from '@/components/ui';
 import { applyDirection, deviceLocale } from '@/i18n/runtime';
 import { onPushStatus, pushStatus, type PushStatus } from '@/push/PushRegistrar';
@@ -34,7 +34,7 @@ export default function AppSettings() {
     setRestart(applyDirection(code ?? deviceLocale()));
   };
 
-  const release = (Constants.expoConfig?.extra as { releaseVersion?: string } | undefined)?.releaseVersion ?? Constants.expoConfig?.version ?? '';
+  const release = appVersion();
 
   return (
     <Screen>
