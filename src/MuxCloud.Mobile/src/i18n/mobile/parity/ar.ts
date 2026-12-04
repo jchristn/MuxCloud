@@ -277,11 +277,15 @@ export const arParity: ParityCatalog = {
   },
   approvals: {
     question: 'تحتاج إلى إجابة',
+    confirm: 'نعم أو لا',
   },
   ask: {
     title: 'لدى mux سؤال',
     pickOne: 'اختر إجابة واحدة.',
     pickSeveral: 'اختر إجابة واحدة أو أكثر.',
+    yes: 'نعم',
+    no: 'لا',
+    confirmHint: 'أجب بنعم أو لا.',
     other: 'إجابة أخرى',
     otherHint: 'اختياري. اكتب إجابتك الخاصة أو أضفها إلى اختيارك.',
     submit: 'إرسال الإجابة',

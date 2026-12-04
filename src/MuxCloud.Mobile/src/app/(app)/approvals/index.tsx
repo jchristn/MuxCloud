@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { formatRelativeTime, mapWithConcurrency } from '@dashboard/lib';
 import { ConnectionBanner } from '@/components/ConnectionBanner';
 import { Badge, Card, Empty, Loading, Notice, Screen, Section, T } from '@/components/ui';
+import { hasConfirmQuestion } from '@/lib/questions';
 import { muxApi } from '@/relay/muxApi';
 import { useAccount } from '@/state/AccountContext';
 import { useAuth } from '@/state/AuthContext';
@@ -73,7 +74,9 @@ export default function Approvals() {
                 <T variant="title" style={{ flex: 1 }}>
                   {w.machineName}
                 </T>
-                {w.run.pendingQuestionCount ? <Badge tone="info" label={t('mobile.approvals.question')} /> : null}
+                {w.run.pendingQuestionCount ? (
+                  <Badge tone="info" label={hasConfirmQuestion(w.run.pendingQuestions) ? t('mobile.approvals.confirm') : t('mobile.approvals.question')} />
+                ) : null}
                 {w.run.pendingQuestionCount && !w.run.pendingApprovalCount ? null : <Badge tone="warning" label={t('machines.statusApproval')} />}
               </View>
               <T variant="small">{[w.run.endpointName, w.run.model, formatRelativeTime(i18n.language, w.run.startedUtc)].filter(Boolean).join(' · ')}</T>

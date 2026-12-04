@@ -277,11 +277,15 @@ export const zhParity: ParityCatalog = {
   },
   approvals: {
     question: '需要回答',
+    confirm: '是或否',
   },
   ask: {
     title: 'mux 有一个问题',
     pickOne: '选择一项。',
     pickSeveral: '选择一项或多项。',
+    yes: '是',
+    no: '否',
+    confirmHint: '请回答是或否。',
     other: '其他回答',
     otherHint: '可选。写下你自己的回答，或补充你的选择。',
     submit: '发送回答',

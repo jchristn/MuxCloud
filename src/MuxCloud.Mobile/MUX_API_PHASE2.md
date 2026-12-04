@@ -60,6 +60,7 @@ SSE events (`event: <name>`, `data: <json>`), new or changed:
   "RunId": "8b2f...",
   "QuestionId": "q_3c1...",
   "Question": "Which database?",
+  "Kind": "choice",
   "Options": [ { "Label": "Postgres", "Description": "Server database" }, { "Label": "SQLite", "Description": "Embedded file" } ],
   "MultiSelect": false,
   "AllowOther": true,
@@ -70,6 +71,9 @@ SSE events (`event: <name>`, `data: <json>`), new or changed:
 
 - The run waits for an answer. After `TimeoutSeconds` the question counts as unanswered and the model picks a default.
 - `Options` has 2 to 4 entries.
+- `Kind` (mux 3.0) is `choice` or `confirm`. A `confirm` question is yes/no: its options are always `Yes` and `No`
+  and `MultiSelect` is false. The app shows localized Yes and No and answers with the wire labels `Yes` or `No`. A
+  missing `Kind` (an older machine) means `choice`.
 - `AllowOther` and `AllowSkip` are always true: show a free-text field and a Skip button.
 
 ### Answering: `POST /v3.0/api/chat/answer`

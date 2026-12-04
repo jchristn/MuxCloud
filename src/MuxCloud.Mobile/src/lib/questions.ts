@@ -1,4 +1,20 @@
-import type { MuxQuestion } from '@/types/mux';
+import type { MuxPendingQuestion, MuxQuestion, MuxQuestionKind } from '@/types/mux';
+
+/** The wire label that answers yes to a `confirm` question. Sent as is, never localized. */
+export const CONFIRM_YES = 'Yes';
+
+/** The wire label that answers no to a `confirm` question. Sent as is, never localized. */
+export const CONFIRM_NO = 'No';
+
+/** A question's kind from a frame or DTO: `confirm` only when it says so; anything else (or nothing) is `choice`. */
+export function questionKind(value: unknown): MuxQuestionKind {
+  return typeof value === 'string' && value.toLowerCase() === 'confirm' ? 'confirm' : 'choice';
+}
+
+/** Whether a run summary's pending questions include a yes/no one. */
+export function hasConfirmQuestion(pending: MuxPendingQuestion[] | undefined): boolean {
+  return (pending ?? []).some((q) => questionKind(q.kind) === 'confirm');
+}
 
 type Obj = Record<string, unknown>;
 
@@ -12,16 +28,26 @@ export function questionFrom(data: unknown, now: number): MuxQuestion | null {
   const runId = typeof o.runId === 'string' ? o.runId : '';
   const questionId = typeof o.questionId === 'string' ? o.questionId : '';
   if (!runId || !questionId) return null;
-  const options = (Array.isArray(o.options) ? (o.options as Obj[]) : [])
+  const kind = questionKind(o.kind);
+  const listed = (Array.isArray(o.options) ? (o.options as Obj[]) : [])
     .map((x) => ({ label: String(x?.label ?? ''), description: (x?.description as string | undefined) || undefined }))
     .filter((x) => x.label);
+  // A confirm question is always Yes then No, whatever the frame listed.
+  const options =
+    kind === 'confirm'
+      ? [
+          { label: CONFIRM_YES, description: undefined },
+          { label: CONFIRM_NO, description: undefined },
+        ]
+      : listed;
   return {
     runId,
     questionId,
     sessionId: (o.sessionId as string | undefined) || undefined,
     question: String(o.question ?? ''),
+    kind,
     options,
-    multiSelect: o.multiSelect === true,
+    multiSelect: kind === 'confirm' ? false : o.multiSelect === true,
     allowOther: o.allowOther !== false,
     allowSkip: o.allowSkip !== false,
     timeoutSeconds: Number(o.timeoutSeconds ?? 0) || 0,

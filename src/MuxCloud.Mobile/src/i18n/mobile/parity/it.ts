@@ -277,11 +277,15 @@ export const itParity: ParityCatalog = {
   },
   approvals: {
     question: 'Serve una risposta',
+    confirm: 'Sì o no',
   },
   ask: {
     title: 'mux ha una domanda',
     pickOne: 'Scegline una.',
     pickSeveral: 'Scegline una o più.',
+    yes: 'Sì',
+    no: 'No',
+    confirmHint: 'Rispondi sì o no.',
     other: 'Altra risposta',
     otherHint: 'Facoltativo. Scrivi una risposta tua o aggiungila alla scelta.',
     submit: 'Invia risposta',

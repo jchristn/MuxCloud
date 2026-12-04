@@ -1,4 +1,4 @@
-import { addQuestion, formatClock, questionFrom, questionSecondsLeft } from '@/lib/questions';
+import { addQuestion, CONFIRM_NO, CONFIRM_YES, formatClock, hasConfirmQuestion, questionFrom, questionKind, questionSecondsLeft } from '@/lib/questions';
 import { applyChatEvent, type Turn } from '@/lib/transcript';
 
 describe('ask_user questions', () => {
@@ -28,6 +28,7 @@ describe('ask_user questions', () => {
       questionId: 'q1',
       sessionId: 's1',
       question: 'Which database?',
+      kind: 'choice',
       options: [
         { label: 'Postgres', description: 'Server database' },
         { label: 'SQLite', description: undefined },
@@ -50,6 +51,29 @@ describe('ask_user questions', () => {
     expect(q?.allowOther).toBe(true);
     expect(questionFrom({ runId: 'r' }, 0)).toBeNull();
     expect(questionFrom(null, 0)).toBeNull();
+  });
+
+  it('reads kind: confirm gets Yes then No and single select; missing or unknown kind is choice', () => {
+    const confirm = questionFrom({ ...stream, kind: 'confirm', options: [{ label: 'Yes' }, { label: 'No' }], multiSelect: true }, 0)!;
+    expect(confirm.kind).toBe('confirm');
+    expect(confirm.options.map((o) => o.label)).toEqual([CONFIRM_YES, CONFIRM_NO]);
+    expect(confirm.multiSelect).toBe(false);
+    expect(questionFrom({ ...stream, kind: 'confirm', options: [] }, 0)!.options.map((o) => o.label)).toEqual(['Yes', 'No']);
+    expect(questionFrom(stream, 0)!.kind).toBe('choice');
+    expect(questionFrom({ ...stream, kind: 'poll' }, 0)!.kind).toBe('choice');
+    expect(questionKind('CONFIRM')).toBe('confirm');
+    expect(questionKind(undefined)).toBe('choice');
+  });
+
+  it("spots a yes/no question among a run summary's pending questions", () => {
+    expect(hasConfirmQuestion([{ questionId: 'q', question: 'Delete?', kind: 'confirm' }])).toBe(true);
+    expect(
+      hasConfirmQuestion([
+        { questionId: 'q', question: 'Which?', kind: 'choice' },
+        { questionId: 'r', question: 'Old' },
+      ]),
+    ).toBe(false);
+    expect(hasConfirmQuestion(undefined)).toBe(false);
   });
 
   it('counts down and dedupes replayed questions', () => {

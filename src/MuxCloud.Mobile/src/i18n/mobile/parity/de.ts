@@ -277,11 +277,15 @@ export const deParity: ParityCatalog = {
   },
   approvals: {
     question: 'Antwort nötig',
+    confirm: 'Ja oder Nein',
   },
   ask: {
     title: 'mux hat eine Frage',
     pickOne: 'Wähle eine Antwort.',
     pickSeveral: 'Wähle eine oder mehrere.',
+    yes: 'Ja',
+    no: 'Nein',
+    confirmHint: 'Antworte mit Ja oder Nein.',
     other: 'Andere Antwort',
     otherHint: 'Optional. Schreib eine eigene Antwort oder ergänze deine Auswahl.',
     submit: 'Antwort senden',

@@ -277,11 +277,15 @@ export const jaParity: ParityCatalog = {
   },
   approvals: {
     question: '回答が必要',
+    confirm: 'はい／いいえ',
   },
   ask: {
     title: 'mux から質問があります',
     pickOne: '1 つ選んでください。',
     pickSeveral: '1 つ以上選んでください。',
+    yes: 'はい',
+    no: 'いいえ',
+    confirmHint: '「はい」か「いいえ」で答えてください。',
     other: 'その他の回答',
     otherHint: '任意です。自分の回答を書くか、選択に補足してください。',
     submit: '回答を送信',

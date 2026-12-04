@@ -807,7 +807,7 @@
     {
       "id": "chat.askUser",
       "view": "chat",
-      "feature": "ask_user questions: options, multi-select, Other, Skip, timeout; also for mirrored runs and in the approvals inbox",
+      "feature": "ask_user questions: options, multi-select, yes/no (kind confirm), Other, Skip, timeout; also for mirrored runs and in the approvals inbox",
       "status": "implemented",
       "screen": "components/AskUserSheet.tsx",
       "api": [
