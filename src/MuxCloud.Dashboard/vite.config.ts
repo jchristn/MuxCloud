@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 
@@ -7,6 +8,10 @@ const target = process.env.MUXCLOUD_DEV_SERVER ?? 'http://127.0.0.1:8800';
 
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    // @mux/sdk is vendored at src/vendor/mux-sdk (scripts/vendor-mux-sdk.sh); the dashboard compiles its source.
+    alias: { '@mux/sdk/rest': fileURLToPath(new URL('../vendor/mux-sdk/src/rest/index.ts', import.meta.url)) },
+  },
   server: {
     host: '127.0.0.1',
     port: 5173,

@@ -221,6 +221,7 @@ export const frParity: ParityCatalog = {
     unread: 'Non lue',
   },
   skills: {
+    removePackBody: 'Cela le désinstalle de la machine.',
     scaffoldIntro: 'mux écrit un SKILL.md de départ avec une commande qui fonctionne telle quelle. Modifiez-le ensuite pour un vrai travail.',
     title: 'Titre',
     titleHint: 'Affiché dans la liste des skills.',
@@ -324,6 +325,10 @@ export const frParity: ParityCatalog = {
     reset: 'Rétablir par défaut',
   },
   processes: {
+    stopTitle: 'Arrêter {{name}} ?',
+    stopBody: 'Le processus reçoit un signal d\'arrêt. Sa sortie jusqu\'ici est conservée.',
+    clearTitle: 'Effacer les processus terminés ?',
+    clearBody: 'Cela retire de la machine les processus terminés et leur sortie.',
     title: 'Processus en arrière-plan',
     intro: 'Commandes que le modèle a lancées en arrière-plan sur cette machine, comme des serveurs de développement ou des watchers.',
     stopAll: 'Tout arrêter',

@@ -1,0 +1,204 @@
+import { useCallback } from 'react';
+import { Keyboard } from 'react-native';
+import type { TFunction } from 'i18next';
+import { ApiError, relayError } from '@dashboard/api';
+import type { AuthController } from '@/auth/AuthController';
+import { addQuestion } from '@/lib/questions';
+import { applyChatEvent, historyForRequest, type PendingApproval, type Turn } from '@/lib/transcript';
+import { startChatStream, type ChatStreamEvent } from '@/relay/chatStream';
+import type { MachineApi } from '@/relay/machineApi';
+import type { QuestionAnswer } from '@/components/AskUserSheet';
+import type { MuxQuestion, MuxRunTask } from '@/types/mux';
+import { answerTurn, nextKey, noteTurn } from './turns';
+import type { ConversationRefs, ConversationState } from './useConversationState';
+
+/** Options of one turn: plan mode, and an auto-approve override (running a plan with auto-approve). */
+export interface TurnOptions {
+  planMode: boolean;
+  autoApprove?: boolean;
+}
+
+/** What {@link useChatTurn} returns. */
+export interface ChatTurn {
+  /** Send `text` as the next user turn and stream the reply. */
+  runTurn: (text: string, options: TurnOptions) => void;
+  /** Cancel the run in progress (this screen's own, or a mirrored one). */
+  stop: () => void;
+  /** Answer a tool approval. */
+  decide: (approval: PendingApproval, decision: 'y' | 'always' | 'n') => void;
+  /** Answer an ask_user question; 404 means it was already answered elsewhere or timed out, so it just goes away. */
+  answerQuestion: (q: MuxQuestion, a: QuestionAnswer) => Promise<void>;
+  /** A local note in the transcript (not sent to the model). */
+  note: (content: string) => void;
+  /** A local markdown answer in the transcript (command output). */
+  answer: (content: string) => void;
+}
+
+export interface ChatTurnContext {
+  auth: AuthController;
+  api: MachineApi;
+  machineId: string;
+  workingDirectory: string | undefined;
+  onSessionCreated?: (sessionId: string) => void;
+  refreshCheckpoint: () => void;
+  t: TFunction;
+}
+
+/**
+ * This screen's own turns: streams a reply over SSE through the relay (`POST /v3.0/api/chat`), applying run events to
+ * the transcript, and answers the approvals and questions the run raises.
+ */
+export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: ChatTurnContext): ChatTurn {
+  const { auth, api, machineId, workingDirectory, onSessionCreated, refreshCheckpoint, t } = ctx;
+  const { setTurns, setApprovals, setQuestions, setError } = s;
+  const { streamRef, ownFinishedAtRef, stopRequestedRef } = refs;
+
+  const note = useCallback((content: string) => setTurns((list) => [...list, noteTurn(content)]), [setTurns]);
+  const answer = useCallback((content: string) => setTurns((list) => [...list, answerTurn(content)]), [setTurns]);
+
+  const decide = useCallback(
+    (approval: PendingApproval, decision: 'y' | 'always' | 'n') => {
+      setApprovals((list) => list.filter((a) => a.toolCallId !== approval.toolCallId));
+      void api.chat.decideRunApproval(approval.runId, approval.toolCallId, { runId: approval.runId, toolCallId: approval.toolCallId, decision }).catch((e) => setError(e));
+    },
+    [api, setApprovals, setError],
+  );
+
+  const answerQuestion = async (q: MuxQuestion, a: QuestionAnswer) => {
+    try {
+      await api.answerQuestion({ runId: q.runId, questionId: q.questionId }, { answers: a.answers, other: a.other || undefined, skip: a.skip });
+      setQuestions((list) => list.filter((x) => x.questionId !== q.questionId));
+    } catch (e) {
+      setQuestions((list) => list.filter((x) => x.questionId !== q.questionId));
+      const failure = relayError(e);
+      if (failure instanceof ApiError && failure.status === 404) note(t('mobile.ask.gone'));
+      else setError(e);
+    }
+  };
+
+  const runTurn = (text: string, options: TurnOptions) => {
+    const { sessionId, cwdOverride, endpoint, autoApprove, canAutoApprove } = s;
+    const user: Turn = { key: nextKey(), role: 'user', content: text, tools: [] };
+    const reply: Turn = { key: nextKey(), role: 'assistant', content: '', tools: [], pending: true };
+    const history = historyForRequest(s.turns);
+    setTurns((list) => [...list, user, reply]);
+    s.setBusy(true);
+    s.setPlan(null);
+    s.setPlanFeedback(null);
+    s.setTasks(null);
+    setError(null);
+    let ownRunId: string | null = null;
+    const update = (event: ChatStreamEvent) => {
+      if (event.type === 'run_accepted') {
+        ownRunId = event.runId;
+        reply.runId = event.runId;
+        s.setRunId(event.runId);
+        if (!sessionId && event.sessionId) {
+          s.setSessionId(event.sessionId);
+          onSessionCreated?.(event.sessionId);
+        }
+        return;
+      }
+      if (event.type === 'approval_requested') {
+        Keyboard.dismiss();
+        const a = event.approval;
+        setApprovals((list) => (list.some((x) => x.toolCallId === a.toolCallId) ? list : [...list, a]));
+        return;
+      }
+      if (event.type === 'plan_proposed') {
+        s.setPlan({ text: event.text, executionPrompt: event.executionPrompt });
+        return;
+      }
+      if (event.type === 'ask_user') {
+        Keyboard.dismiss();
+        s.setQuestionHidden(false);
+        setQuestions((list) => addQuestion(list, event.question));
+        return;
+      }
+      if (event.type === 'attachments_resolved') {
+        user.attachments = event.attachments;
+        setTurns((list) => list.map((x) => (x.key === user.key ? { ...user } : x)));
+        return;
+      }
+      if (event.type === 'context_compacted') {
+        const c = event.compaction;
+        const notice = noteTurn(
+          t('mobile.compact.auto', {
+            before: c.messagesBefore,
+            after: c.messagesAfter,
+            tokensBefore: c.estimatedTokensBefore,
+            tokensAfter: c.estimatedTokensAfter,
+          }),
+        );
+        // The notice goes before the reply being streamed, where the compaction happened.
+        setTurns((list) => {
+          const at = list.findIndex((x) => x.key === reply.key);
+          return at < 0 ? [...list, notice] : [...list.slice(0, at), notice, ...list.slice(at)];
+        });
+        return;
+      }
+      if (event.type === 'turn_completed' && event.reply.id && !sessionId) {
+        s.setSessionId(event.reply.id);
+        onSessionCreated?.(event.reply.id);
+      }
+      applyChatEvent(reply, event);
+      setTurns((list) =>
+        event.type === 'run_canceled'
+          ? list.filter((x) => x.key !== reply.key && x.key !== user.key)
+          : list.map((x) => (x.key === reply.key ? { ...reply, tools: [...reply.tools] } : x)),
+      );
+    };
+    const finish = () => {
+      streamRef.current = null;
+      ownFinishedAtRef.current = Date.now();
+      s.setBusy(false);
+      s.setRunId(null);
+      setApprovals([]);
+      setQuestions([]);
+      refreshCheckpoint();
+      if (ownRunId)
+        void api.runs
+          .getRun(ownRunId)
+          .then((r) => {
+            if (r.finalEstimatedTokens) s.setContextTokens(r.finalEstimatedTokens);
+            if (r.tasks && r.tasks.length > 0)
+              s.setTasks({ tasks: r.tasks as unknown as MuxRunTask[], completed: r.completedTaskCount ?? 0, total: r.totalTaskCount ?? r.tasks.length });
+          })
+          .catch(() => undefined);
+    };
+    streamRef.current = startChatStream({
+      client: auth.client,
+      machineId,
+      request: {
+        endpoint,
+        id: sessionId ?? '',
+        workingDirectory: sessionId ? cwdOverride : cwdOverride || workingDirectory || null,
+        messages: [...history, { role: 'user', content: text }],
+        planMode: options.planMode,
+        autoApproveTools: (options.autoApprove ?? autoApprove) && canAutoApprove,
+        askUser: true,
+      },
+      getAccessToken: () => auth.getAccessToken(),
+      refresh: () => auth.refresh(),
+      onEvent: update,
+      onError: (status, code, message) => {
+        applyChatEvent(reply, { type: 'error', code, message: t('errors.' + code, { defaultValue: message, status, seconds: 0 }) });
+        setTurns((list) => list.map((x) => (x.key === reply.key ? { ...reply } : x)));
+        finish();
+      },
+      onDone: () => {
+        reply.pending = false;
+        setTurns((list) => list.map((x) => (x.key === reply.key ? { ...reply } : x)));
+        finish();
+      },
+    });
+  };
+
+  const stop = () => {
+    stopRequestedRef.current = true;
+    streamRef.current?.abort();
+    if (s.runId) void api.runs.cancelRun(s.runId).catch(() => undefined);
+  };
+
+  return { runTurn, stop, decide, answerQuestion, note, answer };
+}

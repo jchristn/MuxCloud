@@ -4,10 +4,12 @@ import { router } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { formatRelativeTime, machineStatus } from '@dashboard/lib';
 import type { Machine } from '@dashboard/types';
+import { needsMuxUpdate } from '@/lib/machineVersion';
 import { useAccount } from '@/state/AccountContext';
 import { spacing } from '@/theme/palette';
 import { ConnectionBanner } from './ConnectionBanner';
 import { MachineRow, shortOs } from './MachineRow';
+import { MachineUpdateNotice } from './MachineUpdateNotice';
 import { Sheet } from './Sheet';
 import { Badge, Button, Card, Notice, StatusDot, T } from './ui';
 
@@ -34,9 +36,10 @@ export function MachineHeader({ machine }: { machine: Machine }) {
             .filter(Boolean)
             .join(' · ')}
         </T>
+        <MachineUpdateNotice machine={machine} />
         {machine.awaitingApproval > 0 ? <Notice tone="warning" text={t('machineDetail.approvalWaiting')} /> : null}
         <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          <Button title={t('mobile.machine.manage')} kind="secondary" compact disabled={!machine.online} onPress={() => router.push({ pathname: '/machines/[machineId]/manage', params: { machineId: machine.id } })} />
+          <Button title={t('mobile.machine.manage')} kind="secondary" compact disabled={!machine.online || needsMuxUpdate(machine)} onPress={() => router.push({ pathname: '/machines/[machineId]/manage', params: { machineId: machine.id } })} />
           <Button title={t('machineDetail.switchTo')} kind="ghost" compact onPress={() => setSwitching(true)} />
         </View>
       </Card>

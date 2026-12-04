@@ -7,6 +7,7 @@ import { formatRelativeTime } from '@dashboard/lib';
 import { Sheet } from '@/components/Sheet';
 import { Badge, Button, Empty, ErrorBox, KeyValues, ListRow, Loading, Notice, Screen, T } from '@/components/ui';
 import { isMissingRoute } from '@/lib/routeSupport';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxProcess, MuxProcessOutput } from '@/types/mux';
@@ -15,6 +16,8 @@ import { font, radius, spacing } from '@/theme/palette';
 
 /** How often an open output view and the list refresh while something is still running. */
 const POLL_MS = 3000;
+/** Trailing output characters shown for an open process. */
+const OUTPUT_CHARS = 20000;
 
 /**
  * Background processes the model started with tools (dev servers, watchers, long builds), like the desktop's /processes:
@@ -25,7 +28,7 @@ export default function ProcessesScreen() {
   const { t, i18n } = useTranslation();
   const p = useTheme();
   const api = useMachineApi(machineId);
-  const list = useAsync(() => api.processes(), [api]);
+  const list = useAsync(() => listAll((q) => api.runs.listProcesses(q)), [api]);
   const [open, setOpen] = useState<MuxProcess | null>(null);
   const [output, setOutput] = useState<MuxProcessOutput | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -50,8 +53,8 @@ export default function ProcessesScreen() {
     if (!openId) return;
     let alive = true;
     const load = () =>
-      api
-        .processOutput(openId)
+      api.runs
+        .getProcessOutput(openId, { chars: OUTPUT_CHARS })
         .then((o) => alive && setOutput(o))
         .catch((e) => alive && setError(e));
     void load();
@@ -63,16 +66,23 @@ export default function ProcessesScreen() {
     };
   }, [api, openId, stillRunning]);
 
-  const stop = async (x: MuxProcess) => {
+  const stopNow = async (x: MuxProcess) => {
     setError(null);
     try {
-      await api.stopProcess(x.id);
+      const after = await api.runs.stopProcess(x.id);
       void list.reload();
-      if (open?.id === x.id) setOutput(await api.processOutput(x.id));
+      if (open?.id === x.id) setOutput(after);
     } catch (e) {
       setError(e);
     }
   };
+
+  /** Stopping sends the process a stop signal, so it asks first (audit MOB-9). */
+  const stop = (x: MuxProcess) =>
+    Alert.alert(t('mobile.processes.stopTitle', { name: x.name || x.command || x.id }), t('mobile.processes.stopBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('mobile.processes.stop'), style: 'destructive', onPress: () => void stopNow(x) },
+    ]);
 
   const stopAll = () =>
     Alert.alert(t('mobile.processes.stopAllTitle', { count: running }), t('mobile.processes.stopAllBody'), [
@@ -82,8 +92,8 @@ export default function ProcessesScreen() {
         style: 'destructive',
         onPress: async () => {
           try {
-            const r = await api.stopAllProcesses();
-            setMessage(t('mobile.processes.stopped', { count: r.stopped ?? 0 }));
+            const r = await api.runs.stopAllProcesses();
+            setMessage(t('mobile.processes.stopped', { count: r.stoppedCount ?? 0 }));
             void list.reload();
           } catch (e) {
             setError(e);
@@ -92,16 +102,23 @@ export default function ProcessesScreen() {
       },
     ]);
 
-  const clear = async () => {
+  const clearNow = async () => {
     setError(null);
     try {
-      const r = await api.clearProcesses();
-      setMessage(t('mobile.processes.cleared', { count: r.removed ?? 0 }));
+      const r = await api.runs.clearProcesses({ state: 'exited' });
+      setMessage(t('mobile.processes.cleared', { count: r.deletedCount ?? 0 }));
       void list.reload();
     } catch (e) {
       setError(e);
     }
   };
+
+  /** Clearing drops the finished processes and their output, so it asks first, as the machine's dashboard does. */
+  const clear = () =>
+    Alert.alert(t('mobile.processes.clearTitle'), t('mobile.processes.clearBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('mobile.processes.clear'), style: 'destructive', onPress: () => void clearNow() },
+    ]);
 
   const status = (x: MuxProcess) =>
     x.running ? (

@@ -7,8 +7,9 @@ import { EFFORT_LEVELS, TRUST_LEVELS } from '@/lib/chatCommands';
 import { contextPercent, tokensPerTurn } from '@/lib/chatStats';
 import { formatDuration } from '@/lib/duration';
 import { isMissingRoute } from '@/lib/routeSupport';
+import { usageParams } from '@/lib/usage';
 import type { Turn } from '@/lib/transcript';
-import type { MuxApi } from '@/relay/muxApi';
+import { listAll, type MachineApi } from '@/relay/machineApi';
 import { loadPromptHistory } from '@/storage/chatStore';
 import type { MuxEndpoint, MuxInstructions, MuxRunState, MuxRunTask, MuxTrust } from '@/types/mux';
 import { useTheme } from '@/theme/ThemeContext';
@@ -20,7 +21,7 @@ const ms = (lang: string, v: unknown) => (typeof v === 'number' && v > 0 ? forma
 const num = (lang: string, v: unknown) => (typeof v === 'number' ? formatNumber(lang, v) : '–');
 
 /** Details of one reply: the run's counters (while mux still has the run) and the turn's timing and tokens. */
-export function TurnInfoSheet({ api, turn, contextWindow, onClose }: { api: MuxApi; turn: Turn | null; contextWindow: number; onClose: () => void }) {
+export function TurnInfoSheet({ api, turn, contextWindow, onClose }: { api: MachineApi; turn: Turn | null; contextWindow: number; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
   const [run, setRun] = useState<MuxRunState | null>(null);
@@ -34,9 +35,9 @@ export function TurnInfoSheet({ api, turn, contextWindow, onClose }: { api: MuxA
       setGone(false);
     });
     if (!runId) return;
-    void api
-      .run(runId)
-      .then((r) => alive && setRun(r))
+    void api.runs
+      .getRun(runId)
+      .then((r) => alive && setRun(r as unknown as MuxRunState))
       .catch(() => alive && setGone(true));
     return () => {
       alive = false;
@@ -86,7 +87,7 @@ export function StatsSheet({
   visible,
   onClose,
 }: {
-  api: MuxApi;
+  api: MachineApi;
   sessionId: string | null;
   turns: Turn[];
   contextWindow: number;
@@ -104,9 +105,9 @@ export function StatsSheet({
     if (!visible || !sessionId) return;
     let alive = true;
     void Promise.resolve().then(() => alive && setError(null));
-    void api
-      .usageSummary('all', { session: sessionId })
-      .then((r) => alive && setMetrics((r.metrics ?? {}) as Record<string, unknown>))
+    void api.usage
+      .getUsageSummary(usageParams('all', { session: sessionId }))
+      .then((r) => alive && setMetrics((r.metrics ?? {}) as unknown as Record<string, unknown>))
       .catch((e) => alive && setError(e));
     return () => {
       alive = false;
@@ -180,7 +181,7 @@ export function StatsSheet({
 }
 
 /** `/effort`: the reasoning effort of the conversation's endpoint (saved on the endpoint, as the desktop app does). */
-export function EffortSheet({ api, endpoint, visible, onClose, onSaved }: { api: MuxApi; endpoint: string; visible: boolean; onClose: () => void; onSaved: (level: string) => void }) {
+export function EffortSheet({ api, endpoint, visible, onClose, onSaved }: { api: MachineApi; endpoint: string; visible: boolean; onClose: () => void; onSaved: (level: string) => void }) {
   const { t } = useTranslation();
   const [items, setItems] = useState<MuxEndpoint[] | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -188,9 +189,8 @@ export function EffortSheet({ api, endpoint, visible, onClose, onSaved }: { api:
     if (!visible) return;
     let alive = true;
     void Promise.resolve().then(() => alive && setError(null));
-    void api
-      .endpoints()
-      .then((list) => alive && setItems(list))
+    void listAll((q) => api.endpoints.listEndpoints(q))
+      .then((list) => alive && setItems(list as unknown as MuxEndpoint[]))
       .catch((e) => alive && setError(e));
     return () => {
       alive = false;
@@ -201,7 +201,7 @@ export function EffortSheet({ api, endpoint, visible, onClose, onSaved }: { api:
   const pick = async (next: string) => {
     if (!items || !current) return;
     try {
-      const saved = await api.patchEndpoint(current.id || current.name, { reasoningEffort: next === 'off' ? null : next });
+      const saved = (await api.endpoints.patchEndpoint(current.id || current.name, { reasoningEffort: next === 'off' ? null : next })) as unknown as MuxEndpoint;
       setItems(items.map((e) => (e.name === endpoint ? saved : e)));
       onSaved(next);
     } catch (e) {
@@ -250,7 +250,7 @@ export function HistorySheet({ machineId, visible, onClose, onPick }: { machineI
 }
 
 /** `/instructions`: the project instruction files a run in the conversation's folder loads. */
-export function InstructionsSheet({ api, workingDirectory, visible, onClose }: { api: MuxApi; workingDirectory: string | null; visible: boolean; onClose: () => void }) {
+export function InstructionsSheet({ api, workingDirectory, visible, onClose }: { api: MachineApi; workingDirectory: string | null; visible: boolean; onClose: () => void }) {
   const p = useTheme();
   const { t } = useTranslation();
   const [data, setData] = useState<MuxInstructions | null>(null);
@@ -263,9 +263,9 @@ export function InstructionsSheet({ api, workingDirectory, visible, onClose }: {
       setData(null);
       setError(null);
     });
-    void api
-      .instructions(workingDirectory)
-      .then((r) => alive && setData(r))
+    void api.context
+      .getProjectInstructions({ workingDirectory: workingDirectory || undefined })
+      .then((r) => alive && setData(r as unknown as MuxInstructions))
       .catch((e) => alive && setError(e));
     return () => {
       alive = false;
@@ -348,7 +348,7 @@ export function TrustSheet({
   onClose,
   onSaved,
 }: {
-  api: MuxApi;
+  api: MachineApi;
   workingDirectory: string | null;
   visible: boolean;
   onClose: () => void;
@@ -365,9 +365,9 @@ export function TrustSheet({
       if (!alive) return;
       setTrust(null);
       setError(null);
-      api
-        .trust(workingDirectory)
-        .then((r) => alive && setTrust(r))
+      api.skills
+        .getTrust({ workingDirectory: workingDirectory || undefined })
+        .then((r) => alive && setTrust(r as unknown as MuxTrust))
         .catch((e) => alive && setError(e));
     });
     return () => {
@@ -380,7 +380,7 @@ export function TrustSheet({
     if (!dir) return;
     setBusy(true);
     try {
-      const r = await api.setTrust(dir, level);
+      const r = (await api.skills.setTrust({ workingDirectory: dir, level })) as unknown as MuxTrust;
       onSaved(t('mobile.trust.set', { folder: r.projectRoot || r.workingDirectory, level: t('mobile.trust.' + r.level) }));
       onClose();
     } catch (e) {

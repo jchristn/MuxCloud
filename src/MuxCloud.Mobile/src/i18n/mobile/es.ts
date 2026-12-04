@@ -185,6 +185,8 @@ const base: BaseCatalog = {
     removeAll: 'Quitar todo',
   },
   catalog: {
+    none: 'No hay prompts para personalizar',
+    noneBody: 'El mux de esta máquina no muestra prompts integrados.',
     overridden: 'Personalizado',
     reset: 'Restablecer',
     effective: 'Texto del prompt',
@@ -210,6 +212,8 @@ const base: BaseCatalog = {
     disabled: 'El registro de uso está desactivado en esta máquina. Actívalo en sus ajustes.',
   },
   pricing: {
+    none: 'Aún no hay precios de modelos',
+    noneBody: 'Añade los precios de un modelo para ver los costes en el uso.',
     model: 'Modelo',
     input: 'Entrada',
     cached: 'Entrada en caché',
@@ -281,6 +285,8 @@ const base: BaseCatalog = {
     unlock: 'Desbloquear',
     prompt: 'Desbloquear Mux',
   },
+  upgrade: { title: 'Actualiza la app de Mux', body: 'Esta versión de la app ya no funciona con este servidor de Mux Cloud. Instala la última versión desde la tienda para continuar.', serverSays: 'Mensaje del servidor: {{message}}', openStore: 'Abrir la tienda', machineTitle: 'Actualiza mux en este equipo', machineBody: 'Este equipo ejecuta mux {{version}}. Esta app necesita mux 3.0 o posterior: actualiza mux en el equipo y se volverá a conectar.', machineBodyNoVersion: 'Este equipo ejecuta una versión antigua de mux. Esta app necesita mux 3.0 o posterior: actualiza mux en el equipo y se volverá a conectar.', machineBadge: 'Actualizar mux' },
+  secure: { revokeSessionTitle: '¿Cerrar la sesión de {{device}}?', revokeSessionBody: 'Ese dispositivo tendrá que iniciar sesión de nuevo.', turnOffTitle: '¿Desactivar el inicio de sesión en dos pasos?', loadMore: 'Cargar más' },
 };
 
 export const es: MobileCatalog = mergeCatalog(base, esParity);

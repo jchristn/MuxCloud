@@ -1,0 +1,58 @@
+{
+  "name": "@mux/sdk",
+  "version": "3.0.0",
+  "description": "The mux TypeScript SDK: a driver for the mux CLI's JSONL contract and the typed /v3.0 REST, WebSocket, and chat-stream client.",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/esm/index.d.ts",
+      "import": "./dist/esm/index.js",
+      "require": "./dist/cjs/index.js"
+    },
+    "./rest": {
+      "types": "./dist/esm/rest/index.d.ts",
+      "import": "./dist/esm/rest/index.js",
+      "require": "./dist/cjs/rest/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "typesVersions": {
+    "*": {
+      "rest": [
+        "dist/esm/rest/index.d.ts"
+      ]
+    }
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "generate": "node scripts/generate-rest.mjs",
+    "test": "node --test test/*.test.ts",
+    "test:live": "node --test test/live/*.test.ts",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "agent",
+    "ai",
+    "cli",
+    "llm",
+    "mux",
+    "rest",
+    "websocket"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,5 +1,7 @@
 /** Pure helpers for the usage screen (exported for tests). */
 
+import type { MuxUsageQuery } from '@/types/mux';
+
 export type UsageMetric = 'tokens' | 'calls' | 'cost';
 
 export interface Metrics {
@@ -116,4 +118,38 @@ export function sortEvents(rows: Record<string, unknown>[], sort: EventSort): Re
 export function linePoints(values: number[], width: number, height: number, max = Math.max(0, ...values)): { x: number; y: number }[] {
   const step = values.length > 1 ? width / (values.length - 1) : 0;
   return values.map((v, i) => ({ x: values.length > 1 ? i * step : width / 2, y: max > 0 ? height - (v / max) * height : height }));
+}
+
+/** The query every mux 3.0 usage route reads: a window, the filters, and the page. */
+export interface UsageParams {
+  range?: string;
+  fromUtc?: string;
+  toUtc?: string;
+  endpoint?: string;
+  session?: string;
+  model?: string;
+  success?: boolean;
+  pageNumber?: number;
+  pageSize?: number;
+}
+
+/**
+ * A usage query for the `/v3.0/api/usage` routes: an explicit window (`from`/`to` in Unix milliseconds, sent as ISO 8601
+ * `fromUtc`/`toUtc`, end exclusive) wins over `range`, and `page` becomes `pageNumber`.
+ */
+export function usageParams(range: string, q: MuxUsageQuery): UsageParams {
+  const out: UsageParams = {};
+  if (q.from !== undefined || q.to !== undefined) {
+    if (q.from !== undefined) out.fromUtc = new Date(q.from).toISOString();
+    if (q.to !== undefined) out.toUtc = new Date(q.to).toISOString();
+  } else {
+    out.range = q.range ?? range;
+  }
+  if (q.endpoint) out.endpoint = q.endpoint;
+  if (q.session) out.session = q.session;
+  if (q.model) out.model = q.model;
+  if (q.success !== undefined) out.success = q.success;
+  if (q.page !== undefined) out.pageNumber = q.page;
+  if (q.pageSize !== undefined) out.pageSize = q.pageSize;
+  return out;
 }

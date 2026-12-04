@@ -28,12 +28,12 @@ const base: BaseCatalog = {
   },
   form: { onePerLine: '1 行に 1 つ。', addItem: '{{name}}に追加', secretPlaceholder: '空欄なら保存済みの値を維持します', notANumber: '数値を入力してください。', keyRequired: '{{field}} は必須です。', duplicate: '「{{name}}」はすでに存在します。', deleteTitle: '「{{name}}」を削除しますか?', deleteBody: 'マシンから削除されます。', emptyTitle: '{{name}}はまだありません', unnamed: '(名前なし)' },
   skills: { packs: 'スキルパック', create: '新しいスキル', enable: '{{name}} を有効にする', invalid: '無効', mutating: 'ファイルを変更', category: 'カテゴリー', categoryHint: '空欄にするとスキルファイルのカテゴリーを使います。', install: 'インストール', remove: '削除', installAll: 'すべてインストール', removeAll: 'すべて削除' },
-  catalog: { overridden: '上書き済み', reset: 'デフォルトに戻す', effective: 'プロンプトの本文', default: 'デフォルト', placeholders: 'プレースホルダー: {{list}}' },
+  catalog: { none: 'カスタマイズできるプロンプトはありません', noneBody: 'このマシンの mux には組み込みプロンプトがありません。', overridden: '上書き済み', reset: 'デフォルトに戻す', effective: 'プロンプトの本文', default: 'デフォルト', placeholders: 'プレースホルダー: {{list}}' },
   usage: {
     range: '期間', ranges: { hour: '1 時間', day: '1 日', week: '1 週間', month: '1 か月', quarter: '四半期', year: '1 年', all: '全期間' }, dims: { model: 'モデル', endpoint: 'エンドポイント', provider: 'プロバイダー', callkind: '呼び出しの種類' },
     calls: '呼び出し', tokens: 'トークン', cost: 'コスト', errorRate: 'エラー率', timeline: '推移', breakdown: '内訳', failures: '失敗', noFailures: '失敗した呼び出しはありません。', heatmap: 'トークンのヒートマップ', history: '呼び出し履歴', exportCsv: 'CSV をエクスポート', empty: 'この期間の使用はありません。', disabled: 'このマシンでは使用状況の記録がオフです。設定でオンにしてください。',
   },
-  pricing: { model: 'モデル', input: '入力', cached: 'キャッシュ入力', output: '出力', add: 'モデルを追加' },
+  pricing: { none: 'モデルの価格はまだありません', noneBody: 'モデルの価格を追加すると、使用状況にコストが表示されます。', model: 'モデル', input: '入力', cached: 'キャッシュ入力', output: '出力', add: 'モデルを追加' },
   palettes: { system: 'システムに合わせる', dark: 'ダーク', light: 'ライト', builtIn: '組み込み', custom: 'カスタム', longPress: 'タップでパレットを使い、長押しでカスタマイズします。', saveCopy: 'カスタムパレットとして保存' },
   account: { tab: 'アカウント', title: 'アカウント', verified: 'メール確認済み', unverified: 'メール未確認', plan: 'プラン: {{plan}}', profile: 'プロフィール', password: 'パスワード', currentPassword: '現在のパスワード', changePassword: 'パスワードを変更', passwordChanged: 'パスワードを変更しました。ほかのセッションはサインアウトされました。', sessions: 'サインイン中のセッション', thisDevice: 'このデバイス', revoke: 'サインアウト', revoked: 'セッションをサインアウトしました。', appSettings: 'アプリの設定', signOut: 'サインアウト', deleteAccount: 'アカウントを削除', deleteBody: 'アカウント、マシン、セッションが Mux Cloud から削除されます。会話はマシンに残ります。元に戻すことはできません。', deleteConfirm: '確認のため {{word}} と入力してください。', deleteWord: 'DELETE' },
   settings: {
@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'このアプリについて', version: 'バージョン', operator: '運営', contact: '連絡先',
   },
   lock: { title: 'Mux はロックされています', unlock: 'ロック解除', prompt: 'Mux のロックを解除' },
+  upgrade: { title: 'Mux アプリを更新してください', body: 'このバージョンのアプリは、この Mux Cloud サーバーでは使用できなくなりました。続行するには、ストアから最新バージョンをインストールしてください。', serverSays: 'サーバーからのメッセージ: {{message}}', openStore: 'ストアを開く', machineTitle: 'このマシンの mux を更新してください', machineBody: 'このマシンでは mux {{version}} が動作しています。このアプリには mux 3.0 以降が必要です。マシンの mux を更新すると再接続されます。', machineBodyNoVersion: 'このマシンでは古いバージョンの mux が動作しています。このアプリには mux 3.0 以降が必要です。マシンの mux を更新すると再接続されます。', machineBadge: 'mux を更新' },
+  secure: { revokeSessionTitle: '{{device}} からサインアウトしますか？', revokeSessionBody: 'そのデバイスでは再度サインインが必要になります。', turnOffTitle: '2 段階サインインをオフにしますか？', loadMore: 'さらに読み込む' },
 };
 
 export const ja: MobileCatalog = mergeCatalog(base, jaParity);

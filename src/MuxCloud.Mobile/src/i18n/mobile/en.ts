@@ -189,6 +189,8 @@ const enBase = {
     removeAll: 'Remove all',
   },
   catalog: {
+    none: 'No prompts to customize',
+    noneBody: 'This machine\'s mux lists no built-in prompts.',
     overridden: 'Overridden',
     reset: 'Reset to default',
     effective: 'Prompt text',
@@ -214,6 +216,8 @@ const enBase = {
     disabled: 'Usage tracking is off on this machine. Turn it on in its settings.',
   },
   pricing: {
+    none: 'No model prices yet',
+    noneBody: 'Add a model\'s prices to see costs in usage.',
     model: 'Model',
     input: 'Input',
     cached: 'Cached input',
@@ -285,6 +289,8 @@ const enBase = {
     unlock: 'Unlock',
     prompt: 'Unlock Mux',
   },
+  upgrade: { title: 'Update the Mux app', body: 'This version of the app no longer works with this Mux Cloud server. Install the latest version from the store to continue.', serverSays: 'Server message: {{message}}', openStore: 'Open the store', machineTitle: 'Update mux on this machine', machineBody: 'This machine runs mux {{version}}. This app needs mux 3.0 or later: update mux on the machine and it reconnects.', machineBodyNoVersion: 'This machine runs an older mux. This app needs mux 3.0 or later: update mux on the machine and it reconnects.', machineBadge: 'Update mux' },
+  secure: { revokeSessionTitle: 'Sign out {{device}}?', revokeSessionBody: 'That device has to sign in again.', turnOffTitle: 'Turn off two-step sign-in?', loadMore: 'Load more' },
 };
 
 export const en = mergeCatalog(enBase, enParity);

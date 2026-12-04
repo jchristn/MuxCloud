@@ -1,0 +1,28 @@
+# Sub-flow: from the machines list, open the first online machine, the new-conversation screen, the conversations
+# tab, and the account screen, by testID (the machine row is found by its accessibility label, "<name>, Online").
+appId: ai.usemux.app
+---
+- assertVisible: "Machines"
+- tapOn:
+    text: ".*, Online"
+    index: 0
+- extendedWaitUntil:
+    visible:
+      id: "new-conversation"
+    timeout: 15000
+- tapOn:
+    id: "new-conversation"
+- extendedWaitUntil:
+    visible:
+      id: "start-conversation"
+    timeout: 15000
+- takeScreenshot: smoke-new-conversation
+- back
+- tapOn:
+    id: "tab-conversations"
+- takeScreenshot: smoke-conversations
+- tapOn:
+    id: "tab-account"
+- assertVisible:
+    id: "app-settings"
+- takeScreenshot: smoke-account

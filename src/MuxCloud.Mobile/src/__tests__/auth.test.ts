@@ -1,5 +1,6 @@
 import { AuthController } from '@/auth/AuthController';
 import { memoryTokenStorage } from '@/auth/tokens';
+import { UpgradeStore } from '@/auth/upgradeRequired';
 import { fakeFetch } from './fakes';
 
 const user = { id: 'usr_1', email: 'ada@example.com', emailVerified: true, isAdmin: false, tenantId: 't', accountId: 'a', createdUtc: '2026-11-17T00:00:00Z' };
@@ -102,5 +103,51 @@ describe('AuthController', () => {
     await auth.signIn('ada@example.com', 'pw');
     expect(await auth.wsTicket()).toBe('wst_1');
     expect(calls[1].headers.Authorization).toBe('Bearer mca_1');
+  });
+
+  it('asks for an MFA code after a 202 MfaRequired and finishes with /auth/login/mfa', async () => {
+    const storage = memoryTokenStorage();
+    const { impl, calls } = fakeFetch({
+      'POST /v3.0/api/auth/login': [{ status: 202, body: { code: 'MfaRequired', message: 'Code needed.', mfaToken: 'mft_1', expiresUtc: '2999-01-01T00:00:00Z' } }],
+      'POST /v3.0/api/auth/login/mfa': [{ status: 200, body: login(4) }],
+    });
+    const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl, deviceName: 'Test phone' });
+    expect(await auth.signIn('ada@example.com', 'pw')).toEqual({ kind: 'mfa', mfaToken: 'mft_1' });
+    expect(auth.getState().status).not.toBe('signedIn');
+    expect(await storage.load(SERVER)).toBeNull();
+    const done = await auth.finishMfa('mft_1', ' 123456 ');
+    expect(done).toMatchObject({ kind: 'signedIn', user: { id: 'usr_1' } });
+    expect(calls[1].body).toEqual({ mfaToken: 'mft_1', code: '123456', client: 'mobile', deviceName: 'Test phone' });
+    expect(auth.getState().status).toBe('signedIn');
+    expect(await storage.load(SERVER)).toMatchObject({ accessToken: 'mca_4' });
+  });
+
+  it('asks which tenant to use and finishes with /auth/tenant', async () => {
+    const storage = memoryTokenStorage();
+    const tenants = [
+      { tenantId: 'ten_1', name: 'Personal', role: 'owner', isPersonal: true, joinedUtc: '2026-01-01T00:00:00Z' },
+      { tenantId: 'ten_2', name: 'Lab', role: 'member', isPersonal: false, joinedUtc: '2026-01-01T00:00:00Z' },
+    ];
+    const { impl, calls } = fakeFetch({
+      'POST /v3.0/api/auth/login': [{ status: 200, body: { status: 'tenant_selection_required', tenants, tenantSelectionToken: 'tst_1', user } }],
+      'POST /v3.0/api/auth/tenant': [{ status: 200, body: login(5) }],
+    });
+    const auth = new AuthController({ serverUrl: SERVER, storage, fetchImpl: impl });
+    const step = await auth.signIn('ada@example.com', 'pw');
+    expect(step).toEqual({ kind: 'tenant', tenants, selectionToken: 'tst_1' });
+    expect(await auth.selectTenant('ten_2', 'tst_1')).toMatchObject({ kind: 'signedIn' });
+    expect(calls[1].body).toMatchObject({ tenantId: 'ten_2', tenantSelectionToken: 'tst_1', client: 'mobile' });
+    expect(await storage.load(SERVER)).toMatchObject({ accessToken: 'mca_5' });
+  });
+
+  it('reports a 426 ClientUpgradeRequired answer with the server message and still throws it', async () => {
+    const store = new UpgradeStore();
+    const seen: string[] = [];
+    store.subscribe((s) => seen.push(String(s.message)));
+    const { impl } = fakeFetch({ 'POST /v3.0/api/auth/login': [{ status: 426, body: { code: 'ClientUpgradeRequired', message: 'Update the app.' } }] });
+    const auth = new AuthController({ serverUrl: SERVER, storage: memoryTokenStorage(), fetchImpl: impl, onUpgradeRequired: (m) => store.report(m) });
+    await expect(auth.signIn('ada@example.com', 'pw')).rejects.toMatchObject({ status: 426, code: 'ClientUpgradeRequired' });
+    expect(store.getState()).toEqual({ required: true, message: 'Update the app.' });
+    expect(seen).toEqual(['Update the app.']);
   });
 });

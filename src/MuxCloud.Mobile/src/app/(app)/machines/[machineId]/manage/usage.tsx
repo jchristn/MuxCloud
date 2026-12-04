@@ -17,12 +17,14 @@ import {
   metricValue,
   sortEvents,
   stackSeries,
+  usageParams,
   type EventSort,
   type Metrics,
   type SplitSeries,
   type StackedChart,
   type UsageMetric,
 } from '@/lib/usage';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxUsageQuery, MuxUsageRange } from '@/types/mux';
@@ -69,22 +71,29 @@ export default function Usage() {
   const filters = useMemo<MuxUsageQuery>(() => ({ endpoint: endpoint || undefined, session: session?.id }), [endpoint, session]);
   const callFilters = useMemo<MuxUsageQuery>(() => ({ ...filters, ...(callWindow ?? {}), page, pageSize: PAGE_SIZE }), [filters, callWindow, page]);
 
-  const options = useAsync(() => api.usageFilters(), [api]);
-  const sessions = useAsync(() => (pickSession ? api.sessions() : Promise.resolve(null)), [api, pickSession]);
-  const summary = useAsync(() => api.usageSummary(range, filters), [api, range, filters]);
-  const series = useAsync(() => api.usageTimeseries(range, filters), [api, range, filters]);
-  const splitSeries = useAsync(() => (split === 'none' ? Promise.resolve(null) : api.usageSplit(range, split, filters)), [api, range, split, filters]);
-  const breakdown = useAsync(() => api.usageBreakdown(range, dimension, filters), [api, range, dimension, filters]);
-  const errors = useAsync(() => api.usageErrors(range, filters), [api, range, filters]);
-  const heat = useAsync(() => api.usageHeatmap(range, new Date().getTimezoneOffset(), filters).then((r) => r as Heatmap), [api, range, filters]);
-  const events = useAsync(() => api.usageEvents(range, callFilters), [api, range, callFilters]);
+  const u = api.usage;
+  const options = useAsync(() => u.getUsageFilters(), [api]);
+  const sessions = useAsync(() => (pickSession ? listAll((q) => api.sessions.listSessions(q)) : Promise.resolve(null)), [api, pickSession]);
+  const summary = useAsync(() => u.getUsageSummary(usageParams(range, filters)), [api, range, filters]);
+  const series = useAsync(() => u.getUsageTimeseries(usageParams(range, filters)).then((r) => r.items ?? []), [api, range, filters]);
+  const splitSeries = useAsync(
+    () => (split === 'none' ? Promise.resolve(null) : u.getUsageTimeseriesSplit({ ...usageParams(range, filters), dimension: split }).then((r) => r.items ?? [])),
+    [api, range, split, filters],
+  );
+  const breakdown = useAsync(() => listAll((q) => u.getUsageBreakdown({ ...usageParams(range, filters), ...q, dimension })), [api, range, dimension, filters]);
+  const errors = useAsync(() => listAll((q) => u.getUsageErrors({ ...usageParams(range, filters), ...q })), [api, range, filters]);
+  const heat = useAsync(
+    () => u.getUsageHeatmap({ ...usageParams(range, filters), tzOffsetMinutes: new Date().getTimezoneOffset() }).then((r) => r as unknown as Heatmap),
+    [api, range, filters],
+  );
+  const events = useAsync(() => u.listUsageEvents(usageParams(range, callFilters)), [api, range, callFilters]);
 
   const m = (summary.data?.metrics ?? {}) as Metrics & Record<string, number>;
   const fmt = (v: number) => (metric === 'cost' ? formatNumber(lang, v, { style: 'currency', currency: 'USD' }) : formatNumber(lang, v));
   const ms = (v?: number) => (v && v > 0 ? formatDuration(lang, v) : '–');
 
   const chart: StackedChart = useMemo(() => {
-    if (split !== 'none' && splitSeries.data) return stackSeries(splitSeries.data, metric);
+    if (split !== 'none' && splitSeries.data) return stackSeries(splitSeries.data as unknown as SplitSeries[], metric);
     const buckets = series.data ?? [];
     return stackSeries([{ key: t('mobile.usage.' + metric), isOther: false, buckets: buckets as SplitSeries['buckets'] }], metric);
   }, [split, splitSeries.data, series.data, metric, t]);
@@ -127,8 +136,8 @@ export default function Usage() {
   /** Exports every call that matches the filters (up to 1000), not just the visible page. */
   const exportCalls = async () => {
     try {
-      const all = await api.usageEvents(range, { ...filters, ...(callWindow ?? {}), page: 1, pageSize: 1000 });
-      await share('mux-usage-calls-' + range + '.csv', eventsToCsv(all.items ?? []));
+      const all = await u.listUsageEvents(usageParams(range, { ...filters, ...(callWindow ?? {}), page: 1, pageSize: 1000 }));
+      await share('mux-usage-calls-' + range + '.csv', eventsToCsv((all.items ?? []) as unknown as Record<string, unknown>[]));
     } catch (e) {
       setExportError(e);
     }
@@ -156,7 +165,7 @@ export default function Usage() {
 
   const total = events.data?.totalCount ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const calls = sortEvents(events.data?.items ?? [], sort);
+  const calls = sortEvents((events.data?.items ?? []) as unknown as Record<string, unknown>[], sort);
   const endpoints = options.data?.endpoints ?? [];
 
   return (

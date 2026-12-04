@@ -5,9 +5,14 @@
 // the dashboard's own sharing.config.cjs. Shared modules are host agnostic and framework free: no window, document,
 // localStorage, navigator, import.meta, react, or react-dom. The app imports them as `@dashboard/api`,
 // `@dashboard/types`, `@dashboard/lib`, and `@dashboard/i18n/catalog`.
+//
+// Also shared: the vendored @mux/sdk (src/vendor/mux-sdk, written by scripts/vendor-mux-sdk.sh from Mux's
+// sdk/typescript). The app and the dashboard import its REST client as `@mux/sdk/rest`, compiled from source.
 const path = require('path');
 
 const dashboardSrc = path.resolve(__dirname, '..', 'MuxCloud.Dashboard', 'src');
+const muxSdkRoot = path.resolve(__dirname, '..', 'vendor', 'mux-sdk');
+const muxSdkRest = path.join(muxSdkRoot, 'src', 'rest', 'index.ts');
 const sharedDirs = ['api', 'types', 'lib', 'i18n/catalog'];
 
-module.exports = { sharedRoots: { dashboardSrc }, sharedDirs };
+module.exports = { sharedRoots: { dashboardSrc, muxSdkRoot }, muxSdkRest, sharedDirs };

@@ -1,879 +1,107 @@
 {
-  "comment": "Every feature of the mux local dashboard (src/Mux.Server/DashboardTemplate.cs) mapped to a mobile screen. Parity rule: each is implemented, or not-applicable with a reason. Checked by npm run parity:check; scripts/parity.js --write adds any new dashboard view as planned.",
-  "views": [
-    "chat",
-    "commands",
-    "endpoints",
-    "home",
-    "hooks",
-    "keybindings",
-    "mcp",
-    "palettes",
-    "pricing",
-    "prompts",
-    "sessions",
-    "settings",
-    "skills",
-    "subagents",
-    "usage"
-  ],
+  "comment": "Every view of the mux local dashboard (the React app in the Mux repository: one view per route under dashboard/src/pages, \"/\" is home) mapped to mobile features. Parity rule: each feature is implemented, or not-applicable with a reason. \"api\" names @mux/sdk operations (operationId in src/vendor/mux-sdk/src/rest/generated/operations.json) or a WS frame. Checked by npm run parity:check; scripts/parity.js --write adds any new dashboard view as planned.",
+  "views": ["audit", "chat", "commands", "endpoints", "explorer", "home", "hooks", "keybindings", "mcp-servers", "memory", "palettes", "pricing", "processes", "prompts", "requests", "runs", "sessions", "settings", "skills", "subagents", "sync", "usage", "worktrees"],
   "features": [
-    {
-      "id": "home.kpis",
-      "view": "home",
-      "feature": "Configuration counts (endpoints, MCP, prompts, subagents, skills, hooks, keybindings, sessions)",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/index.tsx",
-      "api": [
-        "GET /v3.0/api/overview"
-      ]
-    },
-    {
-      "id": "home.notices",
-      "view": "home",
-      "feature": "Setup notices",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/index.tsx",
-      "api": [
-        "GET /v3.0/api/overview"
-      ]
-    },
-    {
-      "id": "home.defaultEndpoint",
-      "view": "home",
-      "feature": "Default endpoint card",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/index.tsx"
-    },
-    {
-      "id": "home.environment",
-      "view": "home",
-      "feature": "Version, uptime, active prompt, auth, config folder",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/index.tsx"
-    },
-    {
-      "id": "home.recentSessions",
-      "view": "home",
-      "feature": "Recent conversations",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/index.tsx",
-      "api": [
-        "GET /v3.0/api/sessions"
-      ]
-    },
-    {
-      "id": "chat.send",
-      "view": "chat",
-      "feature": "Send a message and stream the reply (SSE)",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "POST /v3.0/api/chat/stream"
-      ]
-    },
-    {
-      "id": "chat.markdown",
-      "view": "chat",
-      "feature": "Markdown rendering of replies",
-      "status": "implemented",
-      "screen": "components/Markdown.tsx"
-    },
-    {
-      "id": "chat.thinking",
-      "view": "chat",
-      "feature": "Thinking display",
-      "status": "implemented",
-      "screen": "components/TurnView.tsx"
-    },
-    {
-      "id": "chat.tools",
-      "view": "chat",
-      "feature": "Tool cards with live arguments while running, then the result",
-      "status": "implemented",
-      "screen": "components/TurnView.tsx"
-    },
-    {
-      "id": "chat.approval",
-      "view": "chat",
-      "feature": "Tool approval: approve, approve for session, deny, auto-approve countdown",
-      "status": "implemented",
-      "screen": "components/ApprovalCard.tsx",
-      "api": [
-        "POST /v3.0/api/chat/approve",
-        "WS approval_requested"
-      ]
-    },
-    {
-      "id": "chat.cancel",
-      "view": "chat",
-      "feature": "Stop a running turn",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "POST /v3.0/api/runs/{runId}/cancel"
-      ]
-    },
-    {
-      "id": "chat.endpointPicker",
-      "view": "chat",
-      "feature": "Endpoint and model picker, with model warm-up",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "GET /v3.0/api/endpoints",
-        "POST /v3.0/api/model/load"
-      ]
-    },
-    {
-      "id": "chat.endpointSwitch",
-      "view": "chat",
-      "feature": "Switch endpoint mid-conversation (recorded in the transcript)",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "PUT /v3.0/api/sessions"
-      ]
-    },
-    {
-      "id": "chat.workingDirectory",
-      "view": "chat",
-      "feature": "Working folder for a new conversation",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/new.tsx",
-      "api": [
-        "GET /v3.0/api/workspaces"
-      ]
-    },
-    {
-      "id": "chat.planMode",
-      "view": "chat",
-      "feature": "Plan mode and running a proposed plan",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx"
-    },
-    {
-      "id": "chat.autoApprove",
-      "view": "chat",
-      "feature": "Auto-approve tools for the conversation (offered only when the machine allows remote tool approval)",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx"
-    },
-    {
-      "id": "chat.slashCommands",
-      "view": "chat",
-      "feature": "Chat commands with autocomplete (/?, /new, /stats, /cwd, /memory, /undo, /effort, /endpoint, screen shortcuts and aliases)",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx"
-    },
-    {
-      "id": "chat.skills",
-      "view": "chat",
-      "feature": "/<skill> expansion",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "POST /v3.0/api/skills/expand"
-      ]
-    },
-    {
-      "id": "chat.mirror",
-      "view": "chat",
-      "feature": "Live mirror of runs started on other surfaces",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "WS subscribe sessionId"
-      ]
-    },
-    {
-      "id": "chat.stats",
-      "view": "chat",
-      "feature": "Per-turn details and a conversation stats sheet (tokens per turn, TTFT and latency percentiles, Copy JSON)",
-      "status": "implemented",
-      "screen": "components/TurnView.tsx",
-      "api": [
-        "GET /v3.0/api/runs/{id}",
-        "GET /v3.0/api/usage/summary?session="
-      ]
-    },
-    {
-      "id": "chat.newChat",
-      "view": "chat",
-      "feature": "New conversation",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/new.tsx"
-    },
-    {
-      "id": "chat.fileMentions",
-      "view": "chat",
-      "feature": "@file completion while typing",
-      "status": "implemented",
-      "api": [
-        "GET /v3.0/api/files/complete"
-      ],
-      "screen": "components/ConversationView.tsx"
-    },
-    {
-      "id": "sessions.list",
-      "view": "sessions",
-      "feature": "Conversation list",
-      "status": "implemented",
-      "screen": "components/ConversationList.tsx",
-      "api": [
-        "GET /v3.0/api/sessions"
-      ]
-    },
-    {
-      "id": "sessions.search",
-      "view": "sessions",
-      "feature": "Search conversations",
-      "status": "implemented",
-      "screen": "components/ConversationList.tsx"
-    },
-    {
-      "id": "sessions.filter",
-      "view": "sessions",
-      "feature": "Filter by label and tag",
-      "status": "implemented",
-      "screen": "components/ConversationList.tsx"
-    },
-    {
-      "id": "sessions.open",
-      "view": "sessions",
-      "feature": "Open and continue a conversation",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/conversation/[sessionId].tsx",
-      "api": [
-        "GET /v3.0/api/sessions/detail"
-      ]
-    },
-    {
-      "id": "sessions.rename",
-      "view": "sessions",
-      "feature": "Rename",
-      "status": "implemented",
-      "screen": "components/SessionActions.tsx",
-      "api": [
-        "PUT /v3.0/api/sessions"
-      ]
-    },
-    {
-      "id": "sessions.labelsTags",
-      "view": "sessions",
-      "feature": "Labels and tags",
-      "status": "implemented",
-      "screen": "components/SessionActions.tsx",
-      "api": [
-        "POST /v3.0/api/sessions/{id}/metadata"
-      ]
-    },
-    {
-      "id": "sessions.export",
-      "view": "sessions",
-      "feature": "Export as Markdown or JSON",
-      "status": "implemented",
-      "screen": "components/SessionActions.tsx",
-      "api": [
-        "GET /v3.0/api/sessions/export"
-      ]
-    },
-    {
-      "id": "sessions.delete",
-      "view": "sessions",
-      "feature": "Delete",
-      "status": "implemented",
-      "screen": "components/SessionActions.tsx",
-      "api": [
-        "DELETE /v3.0/api/sessions"
-      ]
-    },
-    {
-      "id": "sessions.bulkDelete",
-      "view": "sessions",
-      "feature": "Select and delete several",
-      "status": "implemented",
-      "screen": "components/ConversationList.tsx"
-    },
-    {
-      "id": "sessions.crossMachine",
-      "view": "sessions",
-      "feature": "Conversations across machines, filter by machine",
-      "status": "implemented",
-      "screen": "app/(app)/conversations/index.tsx"
-    },
-    {
-      "id": "endpoints.list",
-      "view": "endpoints",
-      "feature": "List endpoints",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/endpoints/detail"
-      ]
-    },
-    {
-      "id": "endpoints.edit",
-      "view": "endpoints",
-      "feature": "Add and edit (all adapters, keys, headers, reasoning effort)",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "PUT /v3.0/api/endpoints"
-      ]
-    },
-    {
-      "id": "endpoints.delete",
-      "view": "endpoints",
-      "feature": "Delete",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "DELETE /v3.0/api/endpoints"
-      ]
-    },
-    {
-      "id": "endpoints.default",
-      "view": "endpoints",
-      "feature": "Make default",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx"
-    },
-    {
-      "id": "endpoints.import",
-      "view": "endpoints",
-      "feature": "Import models from an endpoint (multi-select, marks models already added)",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/endpoints/models",
-        "POST /v3.0/api/endpoints/import"
-      ]
-    },
-    {
-      "id": "mcp.edit",
-      "view": "mcp",
-      "feature": "List, add, edit, delete MCP servers",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/mcp-servers",
-        "PUT /v3.0/api/mcp-servers",
-        "DELETE /v3.0/api/mcp-servers"
-      ]
-    },
-    {
-      "id": "mcp.validate",
-      "view": "mcp",
-      "feature": "Test MCP servers: live status for all, failure details with copy, tool names",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "POST /v3.0/api/mcp-servers/validate"
-      ]
-    },
-    {
-      "id": "prompts.edit",
-      "view": "prompts",
-      "feature": "Prompt profiles: add, edit, delete",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/prompts",
-        "PUT /v3.0/api/prompts"
-      ]
-    },
-    {
-      "id": "prompts.activate",
-      "view": "prompts",
-      "feature": "Make a prompt profile active",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx"
-    },
-    {
-      "id": "prompts.catalog",
-      "view": "prompts",
-      "feature": "Prompt catalog: view defaults, override, reset",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/catalog.tsx",
-      "api": [
-        "GET /v3.0/api/prompts/catalog",
-        "PUT /v3.0/api/prompts/catalog"
-      ]
-    },
-    {
-      "id": "subagents.edit",
-      "view": "subagents",
-      "feature": "Subagents: add, edit, delete",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/subagents",
-        "PUT /v3.0/api/subagents"
-      ]
-    },
-    {
-      "id": "hooks.edit",
-      "view": "hooks",
-      "feature": "Hooks: add, edit, delete",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/hooks",
-        "PUT /v3.0/api/hooks"
-      ]
-    },
-    {
-      "id": "commands.edit",
-      "view": "commands",
-      "feature": "Custom commands: add, edit, delete",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "GET /v3.0/api/hooks",
-        "PUT /v3.0/api/hooks"
-      ]
-    },
-    {
-      "id": "keybindings.edit",
-      "view": "keybindings",
-      "feature": "Keybindings: every command with its default and current chord, edit as text, unbind, reset",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/keybindings.tsx",
-      "api": [
-        "GET /v3.0/api/keybindings/commands",
-        "GET /v3.0/api/keybindings",
-        "PUT /v3.0/api/keybindings"
-      ]
-    },
-    {
-      "id": "skills.list",
-      "view": "skills",
-      "feature": "Skills with validity and category filter",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
-      "api": [
-        "GET /v3.0/api/skills",
-        "GET /v3.0/api/skills/categories"
-      ]
-    },
-    {
-      "id": "skills.enable",
-      "view": "skills",
-      "feature": "Enable and disable",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
-      "api": [
-        "PUT /v3.0/api/skills/enabled"
-      ]
-    },
-    {
-      "id": "skills.edit",
-      "view": "skills",
-      "feature": "View and edit SKILL.md, set category",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
-      "api": [
-        "GET /v3.0/api/skills/detail",
-        "PUT /v3.0/api/skills/body",
-        "PUT /v3.0/api/skills/category"
-      ]
-    },
-    {
-      "id": "skills.create",
-      "view": "skills",
-      "feature": "Create skills with the scaffold form (title, id, description, interpreter, mutating), and delete",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
-      "api": [
-        "POST /v3.0/api/skills",
-        "DELETE /v3.0/api/skills"
-      ]
-    },
-    {
-      "id": "skills.packs",
-      "view": "skills",
-      "feature": "Browse, install, and remove skill packs",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/skills.tsx",
-      "api": [
-        "GET /v3.0/api/skills/packs",
-        "POST /v3.0/api/skills/packs/install",
-        "POST /v3.0/api/skills/packs/remove"
-      ]
-    },
-    {
-      "id": "usage.summary",
-      "view": "usage",
-      "feature": "Totals: calls, tokens, cost, error rate",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/summary"
-      ]
-    },
-    {
-      "id": "usage.range",
-      "view": "usage",
-      "feature": "Range from an hour to all time",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx"
-    },
-    {
-      "id": "usage.timeline",
-      "view": "usage",
-      "feature": "Timeline by tokens, calls, or cost",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/timeseries"
-      ]
-    },
-    {
-      "id": "usage.breakdown",
-      "view": "usage",
-      "feature": "Breakdown by model, endpoint, provider, call kind",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/breakdown"
-      ]
-    },
-    {
-      "id": "usage.failures",
-      "view": "usage",
-      "feature": "Failure reasons",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/errors"
-      ]
-    },
-    {
-      "id": "usage.heatmap",
-      "view": "usage",
-      "feature": "Token heatmap",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/heatmap"
-      ]
-    },
-    {
-      "id": "usage.history",
-      "view": "usage",
-      "feature": "Paged, sortable call history and CSV export",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/events"
-      ]
-    },
-    {
-      "id": "usage.filters",
-      "view": "usage",
-      "feature": "Filter by endpoint and conversation; tap a bar or heatmap cell to narrow the calls",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/filters",
-        "GET /v3.0/api/sessions"
-      ]
-    },
-    {
-      "id": "usage.splitChart",
-      "view": "usage",
-      "feature": "Stacked chart split by model, endpoint, or provider; bars or lines; chart CSV export",
-      "status": "implemented",
-      "api": [
-        "GET /v3.0/api/usage/timeseries/split"
-      ],
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx"
-    },
-    {
-      "id": "usage.pngExport",
-      "view": "usage",
-      "feature": "Export the chart as PNG",
-      "status": "not-applicable",
-      "reason": "Use the system screenshot on a phone."
-    },
-    {
-      "id": "usage.deleteEvents",
-      "view": "usage",
-      "feature": "Delete usage history",
-      "status": "not-applicable",
-      "api": [
-        "DELETE /v3.0/api/usage/events"
-      ],
-      "reason": "A destructive bulk operation kept to the web and local dashboards, which show the full history being deleted."
-    },
-    {
-      "id": "pricing.edit",
-      "view": "pricing",
-      "feature": "Model pricing table",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/pricing.tsx",
-      "api": [
-        "GET /v3.0/api/usage/pricing",
-        "PUT /v3.0/api/usage/pricing"
-      ]
-    },
-    {
-      "id": "settings.form",
-      "view": "settings",
-      "feature": "Every mux setting, including REST, Mux Cloud, and the newer fields (system prompt path, token budget, safety margin, token ratio, skill refresh, skills folder, telemetry)",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/settings.tsx",
-      "api": [
-        "GET /v3.0/api/settings",
-        "PUT /v3.0/api/settings"
-      ]
-    },
-    {
-      "id": "settings.cloud",
-      "view": "settings",
-      "feature": "Mux Cloud panel (remote tool approval switch)",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/settings.tsx"
-    },
-    {
-      "id": "settings.setupWizard",
-      "view": "settings",
-      "feature": "First-run setup wizard",
-      "status": "not-applicable",
-      "reason": "The wizard runs once on the machine itself; remote users add endpoints under Manage, Endpoints, which covers the same steps."
-    },
-    {
-      "id": "palettes.select",
-      "view": "palettes",
-      "feature": "Choose the color palette",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/palettes.tsx",
-      "api": [
-        "GET /v3.0/api/palettes",
-        "PUT /v3.0/api/palettes/active"
-      ]
-    },
-    {
-      "id": "palettes.custom",
-      "view": "palettes",
-      "feature": "Customize and delete palettes",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/palettes.tsx",
-      "api": [
-        "PUT /v3.0/api/palettes",
-        "DELETE /v3.0/api/palettes"
-      ]
-    },
-    {
-      "id": "shell.language",
-      "view": "shell",
-      "feature": "Language selector",
-      "status": "implemented",
-      "screen": "app/(app)/account/settings.tsx"
-    },
-    {
-      "id": "shell.theme",
-      "view": "shell",
-      "feature": "Light and dark theme",
-      "status": "implemented",
-      "screen": "app/(app)/account/settings.tsx"
-    },
-    {
-      "id": "shell.serverUrl",
-      "view": "shell",
-      "feature": "Copy the local server URL and API key",
-      "status": "not-applicable",
-      "reason": "The machine is reached through Mux Cloud, not its local URL; the API key stays masked exactly as the local dashboard masks it."
-    },
-    {
-      "id": "usage.percentiles",
-      "view": "usage",
-      "feature": "Latency, TTFT, streaming, and throughput percentiles",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/usage.tsx",
-      "api": [
-        "GET /v3.0/api/usage/summary"
-      ]
-    },
-    {
-      "id": "endpoints.validate",
-      "view": "endpoints",
-      "feature": "Test an endpoint by loading its model, with the full error",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx",
-      "api": [
-        "POST /v3.0/api/model/load"
-      ]
-    },
-    {
-      "id": "endpoints.duplicate",
-      "view": "endpoints",
-      "feature": "Duplicate an endpoint",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx"
-    },
-    {
-      "id": "chat.copy",
-      "view": "chat",
-      "feature": "Copy replies and code blocks; syntax highlighting; collapsible details; expandable tool cards",
-      "status": "implemented",
-      "screen": "components/TurnView.tsx"
-    },
-    {
-      "id": "chat.modelStatus",
-      "view": "chat",
-      "feature": "Model ready or unreachable indicator and context usage",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "POST /v3.0/api/model/load",
-        "GET /v3.0/api/endpoints/detail"
-      ]
-    },
-    {
-      "id": "chat.planReview",
-      "view": "chat",
-      "feature": "Plan review: run, run and auto-accept edits, keep planning with feedback",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx"
-    },
-    {
-      "id": "chat.taskPlan",
-      "view": "chat",
-      "feature": "Task plan card",
-      "status": "implemented",
-      "screen": "components/ChatSheets.tsx",
-      "api": [
-        "GET /v3.0/api/runs/{id}"
-      ]
-    },
-    {
-      "id": "chat.undoRedo",
-      "view": "chat",
-      "feature": "Undo and redo a turn's file changes",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "GET /v3.0/api/checkpoints",
-        "POST /v3.0/api/checkpoints/undo",
-        "POST /v3.0/api/checkpoints/redo"
-      ]
-    },
-    {
-      "id": "chat.memory",
-      "view": "chat",
-      "feature": "# and #global quick memory; memory screen",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/memory.tsx",
-      "api": [
-        "GET /v3.0/api/memory",
-        "POST /v3.0/api/memory",
-        "DELETE /v3.0/api/memory"
-      ]
-    },
-    {
-      "id": "chat.worktrees",
-      "view": "chat",
-      "feature": "Worktrees: list, prune, remove",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/worktrees.tsx",
-      "api": [
-        "GET /v3.0/api/worktrees",
-        "POST /v3.0/api/worktrees/prune",
-        "DELETE /v3.0/api/worktrees"
-      ]
-    },
-    {
-      "id": "chat.instructions",
-      "view": "chat",
-      "feature": "Project instruction files",
-      "status": "implemented",
-      "screen": "components/ChatSheets.tsx",
-      "api": [
-        "GET /v3.0/api/context/instructions"
-      ]
-    },
-    {
-      "id": "sessions.status",
-      "view": "sessions",
-      "feature": "Running, needs-you, failed, and unread indicators",
-      "status": "implemented",
-      "screen": "components/ConversationList.tsx",
-      "api": [
-        "GET /v3.0/api/runs"
-      ]
-    },
-    {
-      "id": "chat.askUser",
-      "view": "chat",
-      "feature": "ask_user questions: options, multi-select, yes/no (kind confirm), Other, Skip, timeout; also for mirrored runs and in the approvals inbox",
-      "status": "implemented",
-      "screen": "components/AskUserSheet.tsx",
-      "api": [
-        "POST /v3.0/api/chat/stream (AskUser)",
-        "POST /v3.0/api/chat/answer"
-      ]
-    },
-    {
-      "id": "chat.compact",
-      "view": "chat",
-      "feature": "/compact and the auto-compaction notice",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx",
-      "api": [
-        "POST /v3.0/api/sessions/{id}/compact"
-      ]
-    },
-    {
-      "id": "chat.trust",
-      "view": "chat",
-      "feature": "/trust: project skill trust (all, playbooks only, ignore, reset)",
-      "status": "implemented",
-      "screen": "components/ChatSheets.tsx",
-      "api": [
-        "GET /v3.0/api/trust",
-        "PUT /v3.0/api/trust"
-      ]
-    },
-    {
-      "id": "chat.attachments",
-      "view": "chat",
-      "feature": "Attached-files notice under the prompt",
-      "status": "implemented",
-      "screen": "components/TurnView.tsx"
-    },
-    {
-      "id": "chat.aiTitles",
-      "view": "chat",
-      "feature": "AI-generated conversation titles refresh live",
-      "status": "implemented",
-      "screen": "components/ConversationView.tsx"
-    },
-    {
-      "id": "settings.processes",
-      "view": "settings",
-      "feature": "Background processes: list, output, stop, stop all, clear finished",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/processes.tsx",
-      "api": [
-        "GET /v3.0/api/processes",
-        "GET /v3.0/api/processes/{id}/output",
-        "POST /v3.0/api/processes/{id}/stop",
-        "DELETE /v3.0/api/processes"
-      ]
-    },
-    {
-      "id": "settings.search",
-      "view": "settings",
-      "feature": "Web search providers: enable, fallback, add, edit, default, remove",
-      "status": "implemented",
-      "screen": "app/(app)/machines/[machineId]/manage/search.tsx",
-      "api": [
-        "GET /v3.0/api/search",
-        "PUT /v3.0/api/search",
-        "DELETE /v3.0/api/search/providers/{name}"
-      ]
-    }
+    {"id": "home.kpis", "view": "home", "feature": "Configuration counts (endpoints, MCP, prompts, subagents, skills, hooks, keybindings, sessions)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/index.tsx", "api": ["getOverview"]},
+    {"id": "home.notices", "view": "home", "feature": "Setup notices", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/index.tsx", "api": ["getOverview"]},
+    {"id": "home.defaultEndpoint", "view": "home", "feature": "Default endpoint card", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/index.tsx"},
+    {"id": "home.environment", "view": "home", "feature": "Version, uptime, active prompt, auth, config folder", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/index.tsx"},
+    {"id": "home.recentSessions", "view": "home", "feature": "Recent conversations", "status": "implemented", "screen": "app/(app)/machines/[machineId]/index.tsx", "api": ["listSessions"]},
+    {"id": "chat.send", "view": "chat", "feature": "Send a message and stream the reply (SSE)", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["chatStream"]},
+    {"id": "chat.markdown", "view": "chat", "feature": "Markdown rendering of replies", "status": "implemented", "screen": "components/Markdown.tsx"},
+    {"id": "chat.thinking", "view": "chat", "feature": "Thinking display", "status": "implemented", "screen": "components/TurnView.tsx"},
+    {"id": "chat.tools", "view": "chat", "feature": "Tool cards with live arguments while running, then the result", "status": "implemented", "screen": "components/TurnView.tsx"},
+    {"id": "chat.approval", "view": "chat", "feature": "Tool approval: approve, approve for session, deny, auto-approve countdown", "status": "implemented", "screen": "components/ApprovalCard.tsx", "api": ["decideRunApproval", "WS approval_requested"]},
+    {"id": "chat.cancel", "view": "chat", "feature": "Stop a running turn", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["cancelRun"]},
+    {"id": "chat.endpointPicker", "view": "chat", "feature": "Endpoint and model picker, with model warm-up", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["listEndpoints", "loadEndpointModel"]},
+    {"id": "chat.endpointSwitch", "view": "chat", "feature": "Switch endpoint mid-conversation (recorded in the transcript)", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["replaceSession"]},
+    {"id": "chat.workingDirectory", "view": "chat", "feature": "Working folder for a new conversation", "status": "implemented", "screen": "app/(app)/machines/[machineId]/new.tsx", "api": ["listWorkspaces"]},
+    {"id": "chat.planMode", "view": "chat", "feature": "Plan mode and running a proposed plan", "status": "implemented", "screen": "components/ConversationView.tsx"},
+    {"id": "chat.autoApprove", "view": "chat", "feature": "Auto-approve tools for the conversation (offered only when the machine allows remote tool approval)", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["getChatCapabilities"]},
+    {"id": "chat.slashCommands", "view": "chat", "feature": "Chat commands with autocomplete (/?, /new, /stats, /cwd, /memory, /undo, /effort, /endpoint, screen shortcuts and aliases)", "status": "implemented", "screen": "components/ConversationView.tsx"},
+    {"id": "chat.skills", "view": "chat", "feature": "/<skill> expansion", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["expandSkill"]},
+    {"id": "chat.mirror", "view": "chat", "feature": "Live mirror of runs started on other surfaces", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["WS subscribe sessionId"]},
+    {"id": "chat.stats", "view": "chat", "feature": "Per-turn details and a conversation stats sheet (tokens per turn, TTFT and latency percentiles, Copy JSON)", "status": "implemented", "screen": "components/TurnView.tsx", "api": ["getRun", "getUsageSummary"]},
+    {"id": "chat.newChat", "view": "chat", "feature": "New conversation", "status": "implemented", "screen": "app/(app)/machines/[machineId]/new.tsx"},
+    {"id": "chat.fileMentions", "view": "chat", "feature": "@file completion while typing", "status": "implemented", "api": ["completeFileMentions"], "screen": "components/ConversationView.tsx"},
+    {"id": "sessions.list", "view": "sessions", "feature": "Conversation list", "status": "implemented", "screen": "components/ConversationList.tsx", "api": ["listSessions"]},
+    {"id": "sessions.search", "view": "sessions", "feature": "Search conversations", "status": "implemented", "screen": "components/ConversationList.tsx"},
+    {"id": "sessions.filter", "view": "sessions", "feature": "Filter by label and tag", "status": "implemented", "screen": "components/ConversationList.tsx"},
+    {"id": "sessions.open", "view": "sessions", "feature": "Open and continue a conversation", "status": "implemented", "screen": "app/(app)/machines/[machineId]/conversation/[sessionId].tsx", "api": ["getSession"]},
+    {"id": "sessions.rename", "view": "sessions", "feature": "Rename", "status": "implemented", "screen": "components/SessionActions.tsx", "api": ["replaceSession"]},
+    {"id": "sessions.labelsTags", "view": "sessions", "feature": "Labels and tags", "status": "implemented", "screen": "components/SessionActions.tsx", "api": ["updateSessionMetadata"]},
+    {"id": "sessions.export", "view": "sessions", "feature": "Export as Markdown or JSON", "status": "implemented", "screen": "components/SessionActions.tsx", "api": ["exportSession"]},
+    {"id": "sessions.delete", "view": "sessions", "feature": "Delete", "status": "implemented", "screen": "components/SessionActions.tsx", "api": ["deleteSession", "deleteSessions"]},
+    {"id": "sessions.bulkDelete", "view": "sessions", "feature": "Select and delete several", "status": "implemented", "screen": "components/ConversationList.tsx"},
+    {"id": "sessions.crossMachine", "view": "sessions", "feature": "Conversations across machines, filter by machine", "status": "implemented", "screen": "app/(app)/conversations/index.tsx"},
+    {"id": "endpoints.list", "view": "endpoints", "feature": "List endpoints", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["getEndpoint"]},
+    {"id": "endpoints.edit", "view": "endpoints", "feature": "Add and edit (all adapters, keys, headers, reasoning effort)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["createEndpoint", "patchEndpoint"]},
+    {"id": "endpoints.delete", "view": "endpoints", "feature": "Delete", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["deleteEndpoint"]},
+    {"id": "endpoints.default", "view": "endpoints", "feature": "Make default", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx"},
+    {"id": "endpoints.import", "view": "endpoints", "feature": "Import models from an endpoint (multi-select, marks models already added)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["listEndpointModels", "importEndpointModels"]},
+    {"id": "mcp.edit", "view": "mcp-servers", "feature": "List, add, edit, delete MCP servers", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["listMcpServers", "createMcpServer", "replaceMcpServer", "deleteMcpServer"]},
+    {"id": "mcp.validate", "view": "mcp-servers", "feature": "Test MCP servers: live status for all, failure details with copy, tool names", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["validateSavedMcpServer"]},
+    {"id": "prompts.edit", "view": "prompts", "feature": "Prompt profiles: add, edit, delete", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["listPromptProfiles", "createPromptProfile", "replacePromptProfile"]},
+    {"id": "prompts.activate", "view": "prompts", "feature": "Make a prompt profile active", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx"},
+    {"id": "prompts.catalog", "view": "prompts", "feature": "Prompt catalog: view defaults, override, reset", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/catalog.tsx", "api": ["listPromptCatalog", "setPromptOverride", "resetPromptOverride"]},
+    {"id": "subagents.edit", "view": "subagents", "feature": "Subagents: add, edit, delete", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["listSubagents", "createSubagent", "replaceSubagent"]},
+    {"id": "hooks.edit", "view": "hooks", "feature": "Hooks: add, edit, delete", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["listHooks", "createHook", "replaceHook"]},
+    {"id": "commands.edit", "view": "commands", "feature": "Custom commands: add, edit, delete", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["listHooks", "createHook", "replaceHook"]},
+    {"id": "keybindings.edit", "view": "keybindings", "feature": "Keybindings: every command with its default and current chord, edit as text, unbind, reset", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/keybindings.tsx", "api": ["listKeybindingCommands", "listKeybindings", "setKeybinding", "resetKeybinding"]},
+    {"id": "skills.list", "view": "skills", "feature": "Skills with validity and category filter", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/skills.tsx", "api": ["listSkills", "listSkillCategories"]},
+    {"id": "skills.enable", "view": "skills", "feature": "Enable and disable", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/skills.tsx", "api": ["setSkillEnabled"]},
+    {"id": "skills.edit", "view": "skills", "feature": "View and edit SKILL.md, set category", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/skills.tsx", "api": ["getSkill", "replaceSkill", "setSkillCategory"]},
+    {"id": "skills.create", "view": "skills", "feature": "Create skills with the scaffold form (title, id, description, interpreter, mutating), and delete", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/skills.tsx", "api": ["createSkill", "deleteSkill"]},
+    {"id": "skills.packs", "view": "skills", "feature": "Browse, install, and remove skill packs", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/skills.tsx", "api": ["listSkillPacks", "getSkillPack", "installSkillPack", "uninstallSkillPack"]},
+    {"id": "usage.summary", "view": "usage", "feature": "Totals: calls, tokens, cost, error rate", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageSummary"]},
+    {"id": "usage.range", "view": "usage", "feature": "Range from an hour to all time", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx"},
+    {"id": "usage.timeline", "view": "usage", "feature": "Timeline by tokens, calls, or cost", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageTimeseries"]},
+    {"id": "usage.breakdown", "view": "usage", "feature": "Breakdown by model, endpoint, provider, call kind", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageBreakdown"]},
+    {"id": "usage.failures", "view": "usage", "feature": "Failure reasons", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageErrors"]},
+    {"id": "usage.heatmap", "view": "usage", "feature": "Token heatmap", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageHeatmap"]},
+    {"id": "usage.history", "view": "usage", "feature": "Paged, sortable call history and CSV export", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["listUsageEvents"]},
+    {"id": "usage.filters", "view": "usage", "feature": "Filter by endpoint and conversation; tap a bar or heatmap cell to narrow the calls", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageFilters", "listSessions"]},
+    {"id": "usage.splitChart", "view": "usage", "feature": "Stacked chart split by model, endpoint, or provider; bars or lines; chart CSV export", "status": "implemented", "api": ["getUsageTimeseriesSplit"], "screen": "app/(app)/machines/[machineId]/manage/usage.tsx"},
+    {"id": "usage.pngExport", "view": "usage", "feature": "Export the chart as PNG", "status": "not-applicable", "reason": "Use the system screenshot on a phone."},
+    {"id": "usage.deleteEvents", "view": "usage", "feature": "Delete usage history", "status": "not-applicable", "api": ["deleteUsageEvents"], "reason": "A destructive bulk operation kept to the web and local dashboards, which show the full history being deleted."},
+    {"id": "pricing.edit", "view": "pricing", "feature": "Model pricing table", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/pricing.tsx", "api": ["listModelPricing", "setModelPricing", "deleteModelPricing"]},
+    {"id": "settings.form", "view": "settings", "feature": "Every mux setting, including REST, Mux Cloud, and the newer fields (system prompt path, token budget, safety margin, token ratio, skill refresh, skills folder, telemetry)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/settings.tsx", "api": ["getSettings", "patchSettings"]},
+    {"id": "settings.cloud", "view": "settings", "feature": "Mux Cloud panel (remote tool approval switch)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/settings.tsx"},
+    {"id": "settings.setupWizard", "view": "settings", "feature": "First-run setup wizard", "status": "not-applicable", "reason": "The wizard runs once on the machine itself; remote users add endpoints under Manage, Endpoints, which covers the same steps."},
+    {"id": "palettes.select", "view": "palettes", "feature": "Choose the color palette", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/palettes.tsx", "api": ["listPalettes", "getActivePalette", "setActivePalette"]},
+    {"id": "palettes.custom", "view": "palettes", "feature": "Customize and delete palettes", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/palettes.tsx", "api": ["replacePalette", "deletePalette"]},
+    {"id": "shell.language", "view": "shell", "feature": "Language selector", "status": "implemented", "screen": "app/(app)/account/settings.tsx"},
+    {"id": "shell.theme", "view": "shell", "feature": "Light and dark theme", "status": "implemented", "screen": "app/(app)/account/settings.tsx"},
+    {"id": "shell.serverUrl", "view": "shell", "feature": "Copy the local server URL and API key", "status": "not-applicable", "reason": "The machine is reached through Mux Cloud, not its local URL; the API key stays masked exactly as the local dashboard masks it."},
+    {"id": "usage.percentiles", "view": "usage", "feature": "Latency, TTFT, streaming, and throughput percentiles", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/usage.tsx", "api": ["getUsageSummary"]},
+    {"id": "endpoints.validate", "view": "endpoints", "feature": "Test an endpoint by loading its model, with the full error", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx", "api": ["loadEndpointModel"]},
+    {"id": "endpoints.duplicate", "view": "endpoints", "feature": "Duplicate an endpoint", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/[resource].tsx"},
+    {"id": "chat.copy", "view": "chat", "feature": "Copy replies and code blocks; syntax highlighting; collapsible details; expandable tool cards", "status": "implemented", "screen": "components/TurnView.tsx"},
+    {"id": "chat.modelStatus", "view": "chat", "feature": "Model ready or unreachable indicator and context usage", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["loadEndpointModel", "getEndpoint"]},
+    {"id": "chat.planReview", "view": "chat", "feature": "Plan review: run, run and auto-accept edits, keep planning with feedback", "status": "implemented", "screen": "components/ConversationView.tsx"},
+    {"id": "chat.taskPlan", "view": "chat", "feature": "Task plan card", "status": "implemented", "screen": "components/ChatSheets.tsx", "api": ["getRun"]},
+    {"id": "chat.undoRedo", "view": "chat", "feature": "Undo and redo a turn's file changes", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["getCheckpointStatus", "undoCheckpoint", "redoCheckpoint"]},
+    {"id": "chat.memory", "view": "chat", "feature": "# and #global quick memory; memory screen", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/memory.tsx", "api": ["listMemories", "getMemorySettings", "createMemory", "deleteMemory"]},
+    {"id": "chat.worktrees", "view": "chat", "feature": "Worktrees: list, prune, remove", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/worktrees.tsx", "api": ["listWorktrees", "pruneWorktrees", "removeWorktree"]},
+    {"id": "chat.instructions", "view": "chat", "feature": "Project instruction files", "status": "implemented", "screen": "components/ChatSheets.tsx", "api": ["getProjectInstructions"]},
+    {"id": "sessions.status", "view": "sessions", "feature": "Running, needs-you, failed, and unread indicators", "status": "implemented", "screen": "components/ConversationList.tsx", "api": ["listRuns"]},
+    {"id": "chat.askUser", "view": "chat", "feature": "ask_user questions: options, multi-select, yes/no (kind confirm), Other, Skip, timeout; also for mirrored runs and in the approvals inbox", "status": "implemented", "screen": "components/AskUserSheet.tsx", "api": ["chatStream", "WS ask_user", "answerRunQuestion"]},
+    {"id": "chat.compact", "view": "chat", "feature": "/compact and the auto-compaction notice", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["compactSession"]},
+    {"id": "chat.trust", "view": "chat", "feature": "/trust: project skill trust (all, playbooks only, ignore, reset)", "status": "implemented", "screen": "components/ChatSheets.tsx", "api": ["getTrust", "setTrust"]},
+    {"id": "chat.attachments", "view": "chat", "feature": "Attached-files notice under the prompt", "status": "implemented", "screen": "components/TurnView.tsx"},
+    {"id": "chat.aiTitles", "view": "chat", "feature": "AI-generated conversation titles refresh live", "status": "implemented", "screen": "components/ConversationView.tsx"},
+    {"id": "settings.processes", "view": "processes", "feature": "Background processes: list, output, stop, stop all, clear finished", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/processes.tsx", "api": ["listProcesses", "getProcessOutput", "stopProcess", "stopAllProcesses", "clearProcesses"]},
+    {"id": "settings.search", "view": "settings", "feature": "Web search providers: enable, fallback, add, edit, default, remove", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/search.tsx", "api": ["getSearchSettings", "listSearchProviders", "putSearchSettings", "createSearchProvider", "replaceSearchProvider", "setDefaultSearchProvider", "deleteSearchProvider"]},
+    {"id": "runs.list", "view": "runs", "feature": "Active and recent runs: running, waiting-for-you, and failed state on each conversation", "status": "implemented", "screen": "components/ConversationList.tsx", "api": ["listRuns"]},
+    {"id": "runs.cancel", "view": "runs", "feature": "Cancel a run", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["cancelRun"]},
+    {"id": "runs.approvals", "view": "runs", "feature": "Answer pending tool approvals and questions across machines", "status": "implemented", "screen": "app/(app)/approvals/index.tsx", "api": ["listRuns", "decideRunApproval", "answerRunQuestion"]},
+    {"id": "memory.list", "view": "memory", "feature": "Project and global memories", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/memory.tsx", "api": ["getMemorySettings", "listMemories"]},
+    {"id": "memory.edit", "view": "memory", "feature": "Add and delete a memory, clear a scope (confirmed)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/memory.tsx", "api": ["createMemory", "deleteMemory"]},
+    {"id": "worktrees.list", "view": "worktrees", "feature": "Worktrees of a repository", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/worktrees.tsx", "api": ["listWorktrees"]},
+    {"id": "worktrees.manage", "view": "worktrees", "feature": "Remove (with force) and prune worktrees (confirmed)", "status": "implemented", "screen": "app/(app)/machines/[machineId]/manage/worktrees.tsx", "api": ["removeWorktree", "pruneWorktrees"]},
+    {"id": "requests.view", "view": "requests", "feature": "Request history of the machine's server: list, filters, summary chart, detail, delete", "status": "not-applicable", "reason": "Not in the phone app in 3.0. A Mux Cloud user reaches it remotely through the Mux Cloud web dashboard, whose machine page embeds the machine's own dashboard through the relay, unchanged."},
+    {"id": "audit.view", "view": "audit", "feature": "Audit log of the machine: list, filters, detail, delete", "status": "not-applicable", "reason": "Not in the phone app in 3.0. A Mux Cloud user reaches it remotely through the Mux Cloud web dashboard, whose machine page embeds the machine's own dashboard through the relay, unchanged."},
+    {"id": "explorer.view", "view": "explorer", "feature": "API Explorer: send any route of the machine's API and read the raw answer", "status": "not-applicable", "reason": "Not in the phone app in 3.0. A Mux Cloud user reaches it remotely through the Mux Cloud web dashboard, whose machine page embeds the machine's own dashboard through the relay, unchanged."},
+    {"id": "sync.view", "view": "sync", "feature": "Endpoint sync between this machine and Mux Cloud", "status": "not-applicable", "reason": "Endpoint sync screens come to the app with the sync work (ENDPOINT_SYNC_PLAN.md, the Mobile row of the sync surfaces). Not in the phone app in 3.0. A Mux Cloud user reaches it remotely through the Mux Cloud web dashboard, whose machine page embeds the machine's own dashboard through the relay, unchanged."}
   ]
 }

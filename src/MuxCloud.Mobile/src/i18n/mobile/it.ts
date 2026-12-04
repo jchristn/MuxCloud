@@ -28,12 +28,12 @@ const base: BaseCatalog = {
   },
   form: { onePerLine: 'Uno per riga.', addItem: 'Aggiungi a {{name}}', secretPlaceholder: 'Lascia vuoto per mantenere il valore salvato', notANumber: 'Inserisci un numero.', keyRequired: '{{field}} è obbligatorio.', duplicate: '"{{name}}" esiste già.', deleteTitle: 'Eliminare "{{name}}"?', deleteBody: 'Viene rimosso dalla macchina.', emptyTitle: 'Nessun elemento in {{name}}', unnamed: '(senza nome)' },
   skills: { packs: 'Pacchetti di skill', create: 'Nuova skill', enable: 'Attiva {{name}}', invalid: 'Non valida', mutating: 'Modifica file', category: 'Categoria', categoryHint: 'Lascia vuoto per usare la categoria del file della skill.', install: 'Installa', remove: 'Rimuovi', installAll: 'Installa tutto', removeAll: 'Rimuovi tutto' },
-  catalog: { overridden: 'Personalizzato', reset: 'Ripristina predefinito', effective: 'Testo del prompt', default: 'Predefinito', placeholders: 'Segnaposto: {{list}}' },
+  catalog: { none: 'Nessun prompt da personalizzare', noneBody: 'Il mux di questa macchina non elenca prompt integrati.', overridden: 'Personalizzato', reset: 'Ripristina predefinito', effective: 'Testo del prompt', default: 'Predefinito', placeholders: 'Segnaposto: {{list}}' },
   usage: {
     range: 'Periodo', ranges: { hour: 'Ora', day: 'Giorno', week: 'Settimana', month: 'Mese', quarter: 'Trimestre', year: 'Anno', all: 'Sempre' }, dims: { model: 'Modello', endpoint: 'Endpoint', provider: 'Fornitore', callkind: 'Tipo di chiamata' },
     calls: 'Chiamate', tokens: 'Token', cost: 'Costo', errorRate: 'Tasso di errore', timeline: 'Nel tempo', breakdown: 'Ripartizione', failures: 'Errori', noFailures: 'Nessuna chiamata non riuscita.', heatmap: 'Mappa di calore dei token', history: 'Cronologia chiamate', exportCsv: 'Esporta CSV', empty: 'Nessun utilizzo in questo periodo.', disabled: "Il monitoraggio dell'utilizzo è disattivato su questa macchina. Attivalo nelle sue impostazioni.",
   },
-  pricing: { model: 'Modello', input: 'Ingresso', cached: 'Ingresso in cache', output: 'Uscita', add: 'Aggiungi un modello' },
+  pricing: { none: 'Ancora nessun prezzo dei modelli', noneBody: 'Aggiungi i prezzi di un modello per vedere i costi nell\'utilizzo.', model: 'Modello', input: 'Ingresso', cached: 'Ingresso in cache', output: 'Uscita', add: 'Aggiungi un modello' },
   palettes: { system: 'Segui il sistema', dark: 'Scura', light: 'Chiara', builtIn: 'Integrata', custom: 'Personalizzata', longPress: 'Tocca una palette per usarla. Tieni premuto per personalizzarla.', saveCopy: 'Salva come palette personalizzata' },
   account: { tab: 'Account', title: 'Account', verified: 'Email verificata', unverified: 'Email non verificata', plan: 'Piano: {{plan}}', profile: 'Profilo', password: 'Password', currentPassword: 'Password attuale', changePassword: 'Cambia password', passwordChanged: 'Password cambiata. Le altre sessioni sono state disconnesse.', sessions: 'Sessioni attive', thisDevice: 'Questo dispositivo', revoke: 'Disconnetti', revoked: 'Sessione disconnessa.', appSettings: "Impostazioni dell'app", signOut: 'Esci', deleteAccount: "Elimina l'account", deleteBody: "Account, macchine e sessioni vengono eliminati da Mux Cloud. Le conversazioni restano sulle tue macchine. L'operazione è irreversibile.", deleteConfirm: 'Digita {{word}} per confermare.', deleteWord: 'ELIMINA' },
   settings: {
@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'Informazioni', version: 'Versione', operator: 'Gestito da', contact: 'Contatto',
   },
   lock: { title: 'Mux è bloccato', unlock: 'Sblocca', prompt: 'Sblocca Mux' },
+  upgrade: { title: 'Aggiorna l\'app Mux', body: 'Questa versione dell\'app non funziona più con questo server Mux Cloud. Installa l\'ultima versione dallo store per continuare.', serverSays: 'Messaggio del server: {{message}}', openStore: 'Apri lo store', machineTitle: 'Aggiorna mux su questa macchina', machineBody: 'Questa macchina esegue mux {{version}}. Questa app richiede mux 3.0 o successivo: aggiorna mux sulla macchina e si riconnetterà.', machineBodyNoVersion: 'Questa macchina esegue una versione vecchia di mux. Questa app richiede mux 3.0 o successivo: aggiorna mux sulla macchina e si riconnetterà.', machineBadge: 'Aggiorna mux' },
+  secure: { revokeSessionTitle: 'Disconnettere {{device}}?', revokeSessionBody: 'Quel dispositivo dovrà accedere di nuovo.', turnOffTitle: 'Disattivare l\'accesso in due passaggi?', loadMore: 'Carica altro' },
 };
 
 export const it: MobileCatalog = mergeCatalog(base, itParity);

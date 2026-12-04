@@ -28,12 +28,12 @@ const base: BaseCatalog = {
   },
   form: { onePerLine: 'По одному в строке.', addItem: 'Добавить в {{name}}', secretPlaceholder: 'Оставьте пустым, чтобы сохранить текущее значение', notANumber: 'Введите число.', keyRequired: 'Поле {{field}} обязательно.', duplicate: '«{{name}}» уже существует.', deleteTitle: 'Удалить «{{name}}»?', deleteBody: 'Это удалит его с компьютера.', emptyTitle: 'В разделе {{name}} пока пусто', unnamed: '(без имени)' },
   skills: { packs: 'Пакеты навыков', create: 'Новый навык', enable: 'Включить {{name}}', invalid: 'Ошибка', mutating: 'Изменяет файлы', category: 'Категория', categoryHint: 'Оставьте пустым, чтобы использовать категорию из файла навыка.', install: 'Установить', remove: 'Удалить', installAll: 'Установить все', removeAll: 'Удалить все' },
-  catalog: { overridden: 'Изменен', reset: 'Вернуть по умолчанию', effective: 'Текст промпта', default: 'По умолчанию', placeholders: 'Подстановки: {{list}}' },
+  catalog: { none: 'Нет промптов для настройки', noneBody: 'mux на этом компьютере не показывает встроенных промптов.', overridden: 'Изменен', reset: 'Вернуть по умолчанию', effective: 'Текст промпта', default: 'По умолчанию', placeholders: 'Подстановки: {{list}}' },
   usage: {
     range: 'Период', ranges: { hour: 'Час', day: 'День', week: 'Неделя', month: 'Месяц', quarter: 'Квартал', year: 'Год', all: 'Все время' }, dims: { model: 'Модель', endpoint: 'Эндпоинт', provider: 'Провайдер', callkind: 'Тип вызова' },
     calls: 'Вызовы', tokens: 'Токены', cost: 'Стоимость', errorRate: 'Доля ошибок', timeline: 'По времени', breakdown: 'Разбивка', failures: 'Сбои', noFailures: 'Неудачных вызовов нет.', heatmap: 'Тепловая карта токенов', history: 'История вызовов', exportCsv: 'Экспорт в CSV', empty: 'За этот период использования нет.', disabled: 'Учет использования на этом компьютере выключен. Включите его в настройках.',
   },
-  pricing: { model: 'Модель', input: 'Вход', cached: 'Вход из кэша', output: 'Выход', add: 'Добавить модель' },
+  pricing: { none: 'Цен моделей пока нет', noneBody: 'Добавьте цены модели, чтобы видеть затраты в использовании.', model: 'Модель', input: 'Вход', cached: 'Вход из кэша', output: 'Выход', add: 'Добавить модель' },
   palettes: { system: 'Как в системе', dark: 'Темная', light: 'Светлая', builtIn: 'Встроенная', custom: 'Своя', longPress: 'Нажмите на палитру, чтобы выбрать ее. Долгое нажатие открывает настройку.', saveCopy: 'Сохранить как свою палитру' },
   account: { tab: 'Аккаунт', title: 'Аккаунт', verified: 'Почта подтверждена', unverified: 'Почта не подтверждена', plan: 'Тариф: {{plan}}', profile: 'Профиль', password: 'Пароль', currentPassword: 'Текущий пароль', changePassword: 'Сменить пароль', passwordChanged: 'Пароль изменен. Остальные сеансы завершены.', sessions: 'Активные сеансы', thisDevice: 'Это устройство', revoke: 'Завершить', revoked: 'Сеанс завершен.', appSettings: 'Настройки приложения', signOut: 'Выйти', deleteAccount: 'Удалить аккаунт', deleteBody: 'Ваш аккаунт, компьютеры и сеансы будут удалены из Mux Cloud. Разговоры останутся на ваших компьютерах. Это нельзя отменить.', deleteConfirm: 'Введите {{word}} для подтверждения.', deleteWord: 'УДАЛИТЬ' },
   settings: {
@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'О приложении', version: 'Версия', operator: 'Оператор', contact: 'Контакты',
   },
   lock: { title: 'Mux заблокирован', unlock: 'Разблокировать', prompt: 'Разблокировать Mux' },
+  upgrade: { title: 'Обновите приложение Mux', body: 'Эта версия приложения больше не работает с этим сервером Mux Cloud. Установите последнюю версию из магазина, чтобы продолжить.', serverSays: 'Сообщение сервера: {{message}}', openStore: 'Открыть магазин', machineTitle: 'Обновите mux на этом компьютере', machineBody: 'На этом компьютере работает mux {{version}}. Этому приложению нужен mux 3.0 или новее: обновите mux на компьютере, и он подключится снова.', machineBodyNoVersion: 'На этом компьютере работает старая версия mux. Этому приложению нужен mux 3.0 или новее: обновите mux на компьютере, и он подключится снова.', machineBadge: 'Обновить mux' },
+  secure: { revokeSessionTitle: 'Выйти на {{device}}?', revokeSessionBody: 'На этом устройстве придется войти снова.', turnOffTitle: 'Отключить двухэтапный вход?', loadMore: 'Загрузить еще' },
 };
 
 export const ru: MobileCatalog = mergeCatalog(base, ruParity);

@@ -52,6 +52,7 @@ namespace Test.Shared
                     ContractSuites.Dashboard(),
                     VersionSuites.VersionConsistency(),
                     GuardrailSuites.SourceGuardrails(),
+                    VendoredSdkSuites.VendoredMuxSdk(),
                     SuiteRegistrationSuites.SuiteRegistration()
                 });
                 return all;

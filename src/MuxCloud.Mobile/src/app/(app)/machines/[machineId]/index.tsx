@@ -6,6 +6,7 @@ import { ConversationList } from '@/components/ConversationList';
 import { ConversationView } from '@/components/ConversationView';
 import { MachineHeader } from '@/components/MachineHeader';
 import { Button, Empty, Loading, Screen } from '@/components/ui';
+import { needsMuxUpdate } from '@/lib/machineVersion';
 import { useAccount } from '@/state/AccountContext';
 import { useIsWide } from '@/state/useLayout';
 import { useMachineApi } from '@/state/useMachineApi';
@@ -27,6 +28,17 @@ export default function MachineScreen() {
       <Screen>
         <Stack.Screen options={{ title: '' }} />
         {loading ? <Loading /> : <Empty title={t('machineDetail.notFoundTitle')} body={t('machineDetail.notFoundBody')} action={<Button title={t('machineDetail.allMachines')} onPress={() => router.navigate('/machines')} />} />}
+      </Screen>
+    );
+  }
+
+  // A machine on mux 2.x cannot serve this app (D9): its header shows the update notice, and its conversations are not
+  // offered until mux is updated on it.
+  if (needsMuxUpdate(m)) {
+    return (
+      <Screen>
+        <Stack.Screen options={{ title: m.name }} />
+        <MachineHeader machine={m} />
       </Screen>
     );
   }
@@ -58,7 +70,7 @@ export default function MachineScreen() {
             {selected ? (
               <ConversationView key={selected} machineId={machineId} machineName={m.name} online={m.online} sessionId={selected} onOpenScreen={openScreen} onNewConversation={openNew} />
             ) : (
-              <Empty title={t('mobile.machine.pickConversation')} action={<Button title={t('conversations.newConversation')} onPress={openNew} disabled={!m.online} />} />
+              <Empty title={t('mobile.machine.pickConversation')} action={<Button testID="new-conversation" title={t('conversations.newConversation')} onPress={openNew} disabled={!m.online} />} />
             )}
           </View>
         </View>

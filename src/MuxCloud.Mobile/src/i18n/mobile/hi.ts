@@ -28,12 +28,12 @@ const base: BaseCatalog = {
   },
   form: { onePerLine: 'हर पंक्ति में एक।', addItem: '{{name}} में जोड़ें', secretPlaceholder: 'सहेजा गया मान रखने के लिए खाली छोड़ें', notANumber: 'एक संख्या डालें।', keyRequired: '{{field}} ज़रूरी है।', duplicate: '"{{name}}" पहले से मौजूद है।', deleteTitle: '"{{name}}" हटाएं?', deleteBody: 'यह इसे मशीन से हटा देता है।', emptyTitle: 'अभी कोई {{name}} नहीं', unnamed: '(बिना नाम)' },
   skills: { packs: 'स्किल पैक', create: 'नई स्किल', enable: '{{name}} चालू करें', invalid: 'अमान्य', mutating: 'फ़ाइलें बदलती है', category: 'श्रेणी', categoryHint: 'स्किल फ़ाइल की श्रेणी इस्तेमाल करने के लिए खाली छोड़ें।', install: 'इंस्टॉल करें', remove: 'हटाएं', installAll: 'सभी इंस्टॉल करें', removeAll: 'सभी हटाएं' },
-  catalog: { overridden: 'बदला गया', reset: 'डिफ़ॉल्ट पर लौटाएं', effective: 'प्रॉम्प्ट का पाठ', default: 'डिफ़ॉल्ट', placeholders: 'प्लेसहोल्डर: {{list}}' },
+  catalog: { none: 'कस्टमाइज़ करने के लिए कोई प्रॉम्प्ट नहीं', noneBody: 'इस मशीन का mux कोई बिल्ट-इन प्रॉम्प्ट नहीं दिखाता।', overridden: 'बदला गया', reset: 'डिफ़ॉल्ट पर लौटाएं', effective: 'प्रॉम्प्ट का पाठ', default: 'डिफ़ॉल्ट', placeholders: 'प्लेसहोल्डर: {{list}}' },
   usage: {
     range: 'अवधि', ranges: { hour: 'घंटा', day: 'दिन', week: 'सप्ताह', month: 'महीना', quarter: 'तिमाही', year: 'साल', all: 'पूरा समय' }, dims: { model: 'मॉडल', endpoint: 'एंडपॉइंट', provider: 'प्रदाता', callkind: 'कॉल का प्रकार' },
     calls: 'कॉल', tokens: 'टोकन', cost: 'लागत', errorRate: 'त्रुटि दर', timeline: 'समय के साथ', breakdown: 'विवरण', failures: 'विफलताएं', noFailures: 'कोई कॉल विफल नहीं हुई।', heatmap: 'टोकन हीटमैप', history: 'कॉल इतिहास', exportCsv: 'CSV निर्यात करें', empty: 'इस अवधि में कोई उपयोग नहीं।', disabled: 'इस मशीन पर उपयोग ट्रैकिंग बंद है। इसकी सेटिंग्स में चालू करें।',
   },
-  pricing: { model: 'मॉडल', input: 'इनपुट', cached: 'कैश्ड इनपुट', output: 'आउटपुट', add: 'मॉडल जोड़ें' },
+  pricing: { none: 'अभी कोई मॉडल कीमत नहीं', noneBody: 'उपयोग में लागत देखने के लिए किसी मॉडल की कीमतें जोड़ें।', model: 'मॉडल', input: 'इनपुट', cached: 'कैश्ड इनपुट', output: 'आउटपुट', add: 'मॉडल जोड़ें' },
   palettes: { system: 'सिस्टम के अनुसार', dark: 'गहरा', light: 'हल्का', builtIn: 'बिल्ट-इन', custom: 'कस्टम', longPress: 'पैलेट इस्तेमाल करने के लिए टैप करें। बदलने के लिए देर तक दबाएं।', saveCopy: 'कस्टम पैलेट के रूप में सहेजें' },
   account: { tab: 'खाता', title: 'खाता', verified: 'ईमेल सत्यापित', unverified: 'ईमेल सत्यापित नहीं', plan: 'प्लान: {{plan}}', profile: 'प्रोफ़ाइल', password: 'पासवर्ड', currentPassword: 'मौजूदा पासवर्ड', changePassword: 'पासवर्ड बदलें', passwordChanged: 'पासवर्ड बदल गया। बाकी सत्रों से साइन आउट कर दिया गया।', sessions: 'साइन-इन सत्र', thisDevice: 'यह डिवाइस', revoke: 'साइन आउट करें', revoked: 'सत्र से साइन आउट किया गया।', appSettings: 'ऐप सेटिंग्स', signOut: 'साइन आउट करें', deleteAccount: 'खाता हटाएं', deleteBody: 'आपका खाता, मशीनें और सत्र Mux Cloud से हटा दिए जाएंगे। बातचीत आपकी मशीनों पर रहेगी। इसे पूर्ववत नहीं किया जा सकता।', deleteConfirm: 'पुष्टि के लिए {{word}} टाइप करें।', deleteWord: 'DELETE' },
   settings: {
@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'जानकारी', version: 'संस्करण', operator: 'संचालक', contact: 'संपर्क',
   },
   lock: { title: 'Mux लॉक है', unlock: 'अनलॉक करें', prompt: 'Mux अनलॉक करें' },
+  upgrade: { title: 'Mux ऐप अपडेट करें', body: 'ऐप का यह संस्करण अब इस Mux Cloud सर्वर के साथ काम नहीं करता। जारी रखने के लिए स्टोर से नवीनतम संस्करण इंस्टॉल करें।', serverSays: 'सर्वर का संदेश: {{message}}', openStore: 'स्टोर खोलें', machineTitle: 'इस मशीन पर mux अपडेट करें', machineBody: 'यह मशीन mux {{version}} चला रही है। इस ऐप को mux 3.0 या बाद का संस्करण चाहिए: मशीन पर mux अपडेट करें, फिर यह दोबारा कनेक्ट होगी।', machineBodyNoVersion: 'यह मशीन mux का पुराना संस्करण चला रही है। इस ऐप को mux 3.0 या बाद का संस्करण चाहिए: मशीन पर mux अपडेट करें, फिर यह दोबारा कनेक्ट होगी।', machineBadge: 'mux अपडेट करें' },
+  secure: { revokeSessionTitle: '{{device}} से साइन आउट करें?', revokeSessionBody: 'उस डिवाइस को फिर से साइन इन करना होगा।', turnOffTitle: 'दो-चरणीय साइन-इन बंद करें?', loadMore: 'और लोड करें' },
 };
 
 export const hi: MobileCatalog = mergeCatalog(base, hiParity);

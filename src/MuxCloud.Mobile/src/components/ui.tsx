@@ -394,9 +394,11 @@ export function ListRow({
   leading,
   selected,
   accessibilityLabel,
+  testID,
 }: {
   title: string;
   subtitle?: string;
+  testID?: string;
   trailing?: React.ReactNode;
   leading?: React.ReactNode;
   onPress?: () => void;
@@ -407,6 +409,7 @@ export function ListRow({
   const p = useTheme();
   return (
     <Pressable
+      testID={testID}
       onPress={onPress}
       onLongPress={onLongPress}
       accessibilityRole={onPress ? 'button' : undefined}

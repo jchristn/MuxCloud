@@ -224,6 +224,7 @@ export const enParity = {
     unread: 'Unread',
   },
   skills: {
+    removePackBody: 'This uninstalls it from the machine.',
     scaffoldIntro: 'mux writes a starter SKILL.md with one command that runs as is. Edit it afterwards to do real work.',
     title: 'Title',
     titleHint: 'Shown in the skills list.',
@@ -327,6 +328,10 @@ export const enParity = {
     reset: 'Reset to default',
   },
   processes: {
+    stopTitle: 'Stop {{name}}?',
+    stopBody: 'The process gets a stop signal. Its output so far is kept.',
+    clearTitle: 'Clear finished processes?',
+    clearBody: 'This removes the processes that have exited, and their output, from the machine.',
     title: 'Background processes',
     intro: 'Commands the model started in the background on this machine, such as dev servers and watchers.',
     stopAll: 'Stop all',

@@ -14,7 +14,7 @@ export default function Manage() {
   const { t } = useTranslation();
   const { machine } = useAccount();
   const api = useMachineApi(machineId);
-  const overview = useAsync(() => api.overview(), [api]);
+  const overview = useAsync(() => api.overview.getOverview(), [api]);
   const o = overview.data;
   const go = (resource: string) => router.push({ pathname: '/machines/[machineId]/manage/[resource]', params: { machineId, resource } });
   const kpi: [string, string, string][] = o

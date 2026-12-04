@@ -28,12 +28,12 @@ const base: BaseCatalog = {
   },
   form: { onePerLine: '每行一项。', addItem: '添加到{{name}}', secretPlaceholder: '留空以保留已保存的值', notANumber: '请输入数字。', keyRequired: '{{field}} 为必填项。', duplicate: '“{{name}}”已存在。', deleteTitle: '删除“{{name}}”？', deleteBody: '这会将其从电脑上移除。', emptyTitle: '{{name}}中还没有内容', unnamed: '（未命名）' },
   skills: { packs: '技能包', create: '新建技能', enable: '启用 {{name}}', invalid: '无效', mutating: '会修改文件', category: '类别', categoryHint: '留空则使用技能文件中的类别。', install: '安装', remove: '移除', installAll: '全部安装', removeAll: '全部移除' },
-  catalog: { overridden: '已覆盖', reset: '恢复默认', effective: '提示词内容', default: '默认', placeholders: '占位符：{{list}}' },
+  catalog: { none: '没有可自定义的提示词', noneBody: '这台机器上的 mux 没有列出内置提示词。', overridden: '已覆盖', reset: '恢复默认', effective: '提示词内容', default: '默认', placeholders: '占位符：{{list}}' },
   usage: {
     range: '时间范围', ranges: { hour: '小时', day: '天', week: '周', month: '月', quarter: '季度', year: '年', all: '全部' }, dims: { model: '模型', endpoint: '端点', provider: '提供商', callkind: '调用类型' },
     calls: '调用', tokens: '令牌', cost: '费用', errorRate: '错误率', timeline: '随时间变化', breakdown: '明细', failures: '失败', noFailures: '没有失败的调用。', heatmap: '令牌热力图', history: '调用记录', exportCsv: '导出 CSV', empty: '此时间范围内没有用量。', disabled: '这台电脑已关闭用量统计。请在它的设置中开启。',
   },
-  pricing: { model: '模型', input: '输入', cached: '缓存输入', output: '输出', add: '添加模型' },
+  pricing: { none: '还没有模型价格', noneBody: '添加模型价格后即可在用量中查看费用。', model: '模型', input: '输入', cached: '缓存输入', output: '输出', add: '添加模型' },
   palettes: { system: '跟随系统', dark: '深色', light: '浅色', builtIn: '内置', custom: '自定义', longPress: '轻点以使用配色方案，长按以自定义。', saveCopy: '另存为自定义配色方案' },
   account: { tab: '账户', title: '账户', verified: '邮箱已验证', unverified: '邮箱未验证', plan: '方案：{{plan}}', profile: '个人资料', password: '密码', currentPassword: '当前密码', changePassword: '修改密码', passwordChanged: '密码已修改，其他会话已退出登录。', sessions: '已登录的会话', thisDevice: '此设备', revoke: '退出登录', revoked: '会话已退出登录。', appSettings: '应用设置', signOut: '退出登录', deleteAccount: '删除账户', deleteBody: '你的账户、电脑和会话将从 Mux Cloud 中删除。对话仍保留在你的电脑上。此操作无法撤销。', deleteConfirm: '输入 {{word}} 以确认。', deleteWord: 'DELETE' },
   settings: {
@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: '关于', version: '版本', operator: '运营方', contact: '联系方式',
   },
   lock: { title: 'Mux 已锁定', unlock: '解锁', prompt: '解锁 Mux' },
+  upgrade: { title: '更新 Mux 应用', body: '此版本的应用已无法与此 Mux Cloud 服务器配合使用。请从应用商店安装最新版本以继续。', serverSays: '服务器消息：{{message}}', openStore: '打开应用商店', machineTitle: '更新此机器上的 mux', machineBody: '此机器运行的是 mux {{version}}。此应用需要 mux 3.0 或更高版本：更新机器上的 mux 后它会重新连接。', machineBodyNoVersion: '此机器运行的是旧版 mux。此应用需要 mux 3.0 或更高版本：更新机器上的 mux 后它会重新连接。', machineBadge: '更新 mux' },
+  secure: { revokeSessionTitle: '要退出 {{device}} 吗？', revokeSessionBody: '该设备需要重新登录。', turnOffTitle: '要关闭两步登录吗？', loadMore: '加载更多' },
 };
 
 export const zh: MobileCatalog = mergeCatalog(base, zhParity);

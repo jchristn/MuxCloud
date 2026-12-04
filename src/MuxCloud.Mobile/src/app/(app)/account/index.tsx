@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { RefreshControl, View } from 'react-native';
+import { Alert, RefreshControl, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { accountApi } from '@dashboard/api';
+import type { AuthSession } from '@dashboard/types';
 import { formatRelativeTime } from '@dashboard/lib';
 import { RemoteNotice } from '@/components/RemoteNotice';
 import { Badge, Button, Card, ErrorBox, Field, ListRow, Notice, Screen, Section, T } from '@/components/ui';
@@ -50,6 +51,25 @@ export default function Account() {
       setBusy(null);
     }
   };
+
+  // Signing out another device is destructive for that device: ask first (MOB-9).
+  const revoke = (s: AuthSession) =>
+    Alert.alert(t('mobile.secure.revokeSessionTitle', { device: s.deviceName || s.userAgent || s.client }), t('mobile.secure.revokeSessionBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      {
+        text: t('mobile.account.revoke'),
+        style: 'destructive',
+        onPress: () =>
+          void run(
+            'revoke',
+            async () => {
+              await accountApi.revokeSession(auth.client, s.id);
+              await sessions.reload();
+            },
+            t('mobile.account.revoked'),
+          ),
+      },
+    ]);
 
   const signOut = async () => {
     await unregisterPush(auth.client, prefs.pushDeviceId);
@@ -121,16 +141,20 @@ export default function Account() {
                 s.current ? (
                   <Badge tone="success" label={t('mobile.account.thisDevice')} />
                 ) : (
-                  <Button compact kind="secondary" title={t('mobile.account.revoke')} onPress={() => void run('revoke', async () => { await accountApi.revokeSession(auth.client, s.id); await sessions.reload(); }, t('mobile.account.revoked'))} />
+                  <Button compact kind="secondary" title={t('mobile.account.revoke')} onPress={() => revoke(s)} />
                 )
               }
             />
           ))}
         </View>
       </Section>
+      <Section title={t('security.title')}>
+        <Button testID="account-security" title={t('security.mfa')} kind="secondary" onPress={() => router.push('/account/security')} />
+        <Button testID="account-credentials" title={t('credentials.title')} kind="secondary" onPress={() => router.push('/account/credentials')} />
+      </Section>
       <RemoteNotice />
       <Button title={t('machines.addMachine')} kind="secondary" onPress={() => router.push('/account/add-machine')} />
-      <Button title={t('mobile.account.appSettings')} kind="secondary" onPress={() => router.push('/account/settings')} />
+      <Button testID="app-settings" title={t('mobile.account.appSettings')} kind="secondary" onPress={() => router.push('/account/settings')} />
       <Button title={t('mobile.account.signOut')} kind="secondary" onPress={() => void signOut()} />
       <Section title={t('common.dangerZone')}>
         <Button title={t('mobile.account.deleteAccount')} kind="danger" busy={busy === 'delete'} onPress={() => router.push('/account/delete')} />

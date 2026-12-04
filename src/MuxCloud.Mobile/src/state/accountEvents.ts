@@ -2,6 +2,7 @@ import { relayPath } from '@dashboard/api';
 import { EventsClient, type EventsConnectionState, type SocketLike } from '@dashboard/lib';
 import type { AccountEvent } from '@dashboard/types';
 import type { AuthController } from '@/auth/AuthController';
+import { MachineApi } from '@/relay/machineApi';
 import { MachineSocket, type MachineSocketOptions } from '@/relay/machineSocket';
 
 /** WebSocket factory used in the app: React Native's global WebSocket. Tests inject fakes. */
@@ -37,10 +38,11 @@ export function createAccountEvents(
 export function createMachineSocket(
   auth: AuthController,
   machineId: string,
-  options: Omit<MachineSocketOptions, 'getUrl' | 'socketFactory'> & { socketFactory?: (url: string) => SocketLike },
+  options: Omit<MachineSocketOptions, 'getUrl' | 'socketFactory' | 'http'> & { socketFactory?: (url: string) => SocketLike },
 ): MachineSocket {
   return new MachineSocket({
     ...options,
+    http: new MachineApi(auth.client, machineId).http,
     getUrl: () => ticketUrl(auth, relayPath(machineId, '/v3.0/ws')),
     socketFactory: options.socketFactory ?? nativeSocketFactory,
   });

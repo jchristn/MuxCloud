@@ -1,4 +1,4 @@
-import { SseParser, type SseEvent } from './sse';
+import { SseParser, type SseMessage } from '@mux/sdk/rest';
 
 /** The subset of XMLHttpRequest the transport uses, so tests can supply a fake. */
 export interface XhrLike {
@@ -20,7 +20,7 @@ export interface SseRequest {
   method?: string;
   headers?: Record<string, string>;
   body?: string;
-  onEvent: (event: SseEvent) => void;
+  onEvent: (event: SseMessage) => void;
   /** HTTP status of a non-2xx response with its body text (parsed by the caller), or a network failure (status 0). */
   onError: (status: number, bodyText: string) => void;
   /** The stream ended normally. */
@@ -56,7 +56,7 @@ export function streamSse(request: SseRequest): SseHandle {
     if (text.length <= seen) return;
     const chunk = text.slice(seen);
     seen = text.length;
-    for (const event of parser.feed(chunk)) {
+    for (const event of parser.push(chunk)) {
       if (aborted) return;
       request.onEvent(event);
     }

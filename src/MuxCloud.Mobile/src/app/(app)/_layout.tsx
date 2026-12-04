@@ -22,17 +22,18 @@ export default function AppLayout() {
         tabBarStyle: { backgroundColor: p.panel, borderTopColor: p.line },
       }}
     >
-      <Tabs.Screen name="machines" options={{ title: t('machines.title'), tabBarIcon: ({ color, size }) => <Ionicons name="desktop-outline" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="conversations" options={{ title: t('conversations.title'), tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles-outline" color={color as string} size={size} /> }} />
+      <Tabs.Screen name="machines" options={{ tabBarButtonTestID: 'tab-machines', title: t('machines.title'), tabBarIcon: ({ color, size }) => <Ionicons name="desktop-outline" color={color as string} size={size} /> }} />
+      <Tabs.Screen name="conversations" options={{ tabBarButtonTestID: 'tab-conversations', title: t('conversations.title'), tabBarIcon: ({ color, size }) => <Ionicons name="chatbubbles-outline" color={color as string} size={size} /> }} />
       <Tabs.Screen
         name="approvals"
         options={{
+          tabBarButtonTestID: 'tab-approvals',
           title: t('mobile.approvals.tab'),
           tabBarBadge: waiting > 0 ? waiting : undefined,
           tabBarIcon: ({ color, size }) => <Ionicons name="shield-checkmark-outline" color={color as string} size={size} />,
         }}
       />
-      <Tabs.Screen name="account" options={{ title: t('mobile.account.tab'), tabBarIcon: ({ color, size }) => <Ionicons name="person-circle-outline" color={color as string} size={size} /> }} />
+      <Tabs.Screen name="account" options={{ tabBarButtonTestID: 'tab-account', title: t('mobile.account.tab'), tabBarIcon: ({ color, size }) => <Ionicons name="person-circle-outline" color={color as string} size={size} /> }} />
     </Tabs>
   );
 }

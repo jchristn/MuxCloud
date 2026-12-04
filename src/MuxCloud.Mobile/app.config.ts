@@ -89,7 +89,18 @@ const buildConfig = ({ config }: ConfigContext): ExpoConfig => ({
     'expo-asset',
     'expo-sharing',
     'expo-status-bar',
+    'expo-updates',
   ],
+  // Over-the-air updates (README.md "Over-the-air updates"): EAS Update, one channel per build profile (eas.json). The
+  // fingerprint policy gives each set of native code its own runtime version, so an update only reaches binaries it
+  // can run on. Updates are code signed: the app accepts only manifests signed by the key matching certs/certificate.pem
+  // (the private key is generated into keys/, which is git-ignored, and kept in the private ops folder).
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: {
+    url: 'https://u.expo.dev/' + EAS_PROJECT_ID,
+    codeSigningCertificate: './certs/certificate.pem',
+    codeSigningMetadata: { keyid: 'main', alg: 'rsa-v1_5-sha256' },
+  },
   experiments: {
     // metro.config.js resolves the @/ and @dashboard/ aliases itself.
     tsconfigPaths: false,

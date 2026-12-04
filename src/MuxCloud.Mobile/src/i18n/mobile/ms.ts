@@ -28,12 +28,12 @@ const base: BaseCatalog = {
   },
   form: { onePerLine: 'Satu bagi setiap baris.', addItem: 'Tambah ke {{name}}', secretPlaceholder: 'Biarkan kosong untuk mengekalkan nilai yang disimpan', notANumber: 'Masukkan nombor.', keyRequired: '{{field}} diperlukan.', duplicate: '"{{name}}" sudah wujud.', deleteTitle: 'Padam "{{name}}"?', deleteBody: 'Ini membuangnya daripada mesin.', emptyTitle: 'Belum ada {{name}}', unnamed: '(tiada nama)' },
   skills: { packs: 'Pek kemahiran', create: 'Kemahiran baharu', enable: 'Dayakan {{name}}', invalid: 'Tidak sah', mutating: 'Mengubah fail', category: 'Kategori', categoryHint: 'Biarkan kosong untuk menggunakan kategori daripada fail kemahiran.', install: 'Pasang', remove: 'Buang', installAll: 'Pasang semua', removeAll: 'Buang semua' },
-  catalog: { overridden: 'Diganti', reset: 'Tetap semula ke lalai', effective: 'Teks gesaan', default: 'Lalai', placeholders: 'Pemegang tempat: {{list}}' },
+  catalog: { none: 'Tiada prompt untuk disesuaikan', noneBody: 'mux pada mesin ini tidak menyenaraikan prompt terbina dalam.', overridden: 'Diganti', reset: 'Tetap semula ke lalai', effective: 'Teks gesaan', default: 'Lalai', placeholders: 'Pemegang tempat: {{list}}' },
   usage: {
     range: 'Julat', ranges: { hour: 'Jam', day: 'Hari', week: 'Minggu', month: 'Bulan', quarter: 'Suku tahun', year: 'Tahun', all: 'Sepanjang masa' }, dims: { model: 'Model', endpoint: 'Titik akhir', provider: 'Pembekal', callkind: 'Jenis panggilan' },
     calls: 'Panggilan', tokens: 'Token', cost: 'Kos', errorRate: 'Kadar ralat', timeline: 'Mengikut masa', breakdown: 'Pecahan', failures: 'Kegagalan', noFailures: 'Tiada panggilan yang gagal.', heatmap: 'Peta haba token', history: 'Sejarah panggilan', exportCsv: 'Eksport CSV', empty: 'Tiada penggunaan dalam julat ini.', disabled: 'Penjejakan penggunaan dimatikan di mesin ini. Hidupkannya dalam tetapannya.',
   },
-  pricing: { model: 'Model', input: 'Input', cached: 'Input dicache', output: 'Output', add: 'Tambah model' },
+  pricing: { none: 'Belum ada harga model', noneBody: 'Tambah harga model untuk melihat kos dalam penggunaan.', model: 'Model', input: 'Input', cached: 'Input dicache', output: 'Output', add: 'Tambah model' },
   palettes: { system: 'Ikut sistem', dark: 'Gelap', light: 'Cerah', builtIn: 'Terbina dalam', custom: 'Tersuai', longPress: 'Ketik untuk menggunakan palet. Tekan lama untuk menyesuaikannya.', saveCopy: 'Simpan sebagai palet tersuai' },
   account: { tab: 'Akaun', title: 'Akaun', verified: 'E-mel disahkan', unverified: 'E-mel belum disahkan', plan: 'Pelan: {{plan}}', profile: 'Profil', password: 'Kata laluan', currentPassword: 'Kata laluan semasa', changePassword: 'Tukar kata laluan', passwordChanged: 'Kata laluan ditukar. Sesi lain telah dilog keluar.', sessions: 'Sesi yang dilog masuk', thisDevice: 'Peranti ini', revoke: 'Log keluar', revoked: 'Sesi dilog keluar.', appSettings: 'Tetapan aplikasi', signOut: 'Log keluar', deleteAccount: 'Padam akaun', deleteBody: 'Akaun, mesin dan sesi anda dipadam daripada Mux Cloud. Perbualan kekal di mesin anda. Ini tidak boleh dibuat asal.', deleteConfirm: 'Taip {{word}} untuk mengesahkan.', deleteWord: 'PADAM' },
   settings: {
@@ -43,6 +43,8 @@ const base: BaseCatalog = {
     about: 'Perihal', version: 'Versi', operator: 'Dikendalikan oleh', contact: 'Hubungi',
   },
   lock: { title: 'Mux dikunci', unlock: 'Buka kunci', prompt: 'Buka kunci Mux' },
+  upgrade: { title: 'Kemas kini aplikasi Mux', body: 'Versi aplikasi ini tidak lagi berfungsi dengan pelayan Mux Cloud ini. Pasang versi terkini dari kedai untuk meneruskan.', serverSays: 'Mesej pelayan: {{message}}', openStore: 'Buka kedai', machineTitle: 'Kemas kini mux pada mesin ini', machineBody: 'Mesin ini menjalankan mux {{version}}. Aplikasi ini memerlukan mux 3.0 atau lebih baharu: kemas kini mux pada mesin dan ia akan bersambung semula.', machineBodyNoVersion: 'Mesin ini menjalankan mux versi lama. Aplikasi ini memerlukan mux 3.0 atau lebih baharu: kemas kini mux pada mesin dan ia akan bersambung semula.', machineBadge: 'Kemas kini mux' },
+  secure: { revokeSessionTitle: 'Log keluar {{device}}?', revokeSessionBody: 'Peranti itu perlu log masuk semula.', turnOffTitle: 'Matikan log masuk dua langkah?', loadMore: 'Muat lagi' },
 };
 
 export const ms: MobileCatalog = mergeCatalog(base, msParity);

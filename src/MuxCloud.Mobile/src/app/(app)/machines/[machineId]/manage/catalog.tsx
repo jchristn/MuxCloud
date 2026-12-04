@@ -3,7 +3,8 @@ import { RefreshControl, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Sheet } from '@/components/Sheet';
-import { Badge, Button, ErrorBox, Field, ListRow, Loading, Screen, T } from '@/components/ui';
+import { Badge, Button, Empty, ErrorBox, Field, ListRow, Loading, Screen, T } from '@/components/ui';
+import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
 import type { MuxPromptCatalogEntry } from '@/types/mux';
@@ -14,7 +15,7 @@ export default function Catalog() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
   const api = useMachineApi(machineId);
-  const catalog = useAsync(() => api.promptCatalog(), [api]);
+  const catalog = useAsync(() => listAll((q) => api.prompts.listPromptCatalog(q)), [api]);
   const [editing, setEditing] = useState<{ entry: MuxPromptCatalogEntry; content: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -24,7 +25,9 @@ export default function Catalog() {
     setBusy(true);
     setError(null);
     try {
-      await api.savePromptOverride(editing.entry.key, content);
+      // An empty override restores the coded default (the override is deleted).
+      if (content === '') await api.prompts.resetPromptOverride(editing.entry.key);
+      else await api.prompts.setPromptOverride(editing.entry.key, { content });
       setEditing(null);
       void catalog.reload();
     } catch (e) {
@@ -40,6 +43,7 @@ export default function Catalog() {
       <T variant="muted">{t('mobile.manage.catalogIntro')}</T>
       {catalog.loading && !catalog.data ? <Loading /> : null}
       {catalog.error ? <ErrorBox error={catalog.error} onRetry={() => void catalog.reload()} /> : null}
+      {catalog.data && catalog.data.length === 0 ? <Empty title={t('mobile.catalog.none')} body={t('mobile.catalog.noneBody')} /> : null}
       <View style={{ marginHorizontal: -spacing.lg }}>
         {(catalog.data ?? []).map((e) => (
           <ListRow
