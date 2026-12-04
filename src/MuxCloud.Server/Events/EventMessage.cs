@@ -31,6 +31,12 @@ namespace MuxCloud.Server.Events
         public string? UserId { get; set; } = null;
 
         /// <summary>
+        /// Tenant the socket receives events for (server.connected only).
+        /// </summary>
+        [JsonPropertyName("tenantId")]
+        public string? TenantId { get; set; } = null;
+
+        /// <summary>
         /// Heartbeat interval (server.connected).
         /// </summary>
         [JsonPropertyName("heartbeatSeconds")]

@@ -5,6 +5,7 @@ namespace MuxCloud.Email
     using System.Threading.Tasks;
     using MuxCloud.Core.Enums;
     using MuxCloud.Core.Models;
+    using MuxCloud.Core.Services;
     using MuxCloud.Core.Services.Interfaces;
     using MuxCloud.Core.Settings;
     using MuxCloud.Email.Providers;
@@ -192,6 +193,13 @@ namespace MuxCloud.Email
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(machine);
             return SendAsync(user.Email, new MachineRevokedEmail { FirstName = user.FirstName, MachineName = machine.Name }, token);
+        }
+
+        /// <inheritdoc />
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(invitation);
+            return SendAsync(invitation.Email, new TenantInvitationEmail { TenantName = tenantName, InvitedBy = invitedBy, Role = invitation.Role, Link = link, ExpiresDays = InvitationService.ExpiryDays }, token);
         }
 
         /// <inheritdoc />

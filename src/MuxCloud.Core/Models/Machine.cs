@@ -120,6 +120,12 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public bool IsProtected { get; set; } = false;
 
+        /// <summary>
+        /// User who enrolled the machine. Members may relay to and manage the machines they enrolled; the machine itself
+        /// belongs to the tenant.
+        /// </summary>
+        public string EnrolledByUserId { get; set; } = String.Empty;
+
         #endregion
     }
 }

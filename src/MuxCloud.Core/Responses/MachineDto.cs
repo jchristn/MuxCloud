@@ -101,7 +101,8 @@ namespace MuxCloud.Core.Responses
         public bool Revoked { get; set; } = false;
 
         /// <summary>
-        /// Owner (admin views).
+        /// The user who enrolled the machine. Machines belong to the tenant; this decides who may use and manage it under
+        /// machines.relay.own and machines.manage.own.
         /// </summary>
         [JsonPropertyName("userId")]
         public string UserId { get; set; } = String.Empty;

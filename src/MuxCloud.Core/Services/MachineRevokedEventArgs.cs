@@ -15,7 +15,12 @@ namespace MuxCloud.Core.Services
         public string MachineId { get; }
 
         /// <summary>
-        /// Owning user.
+        /// Tenant the machine belongs to.
+        /// </summary>
+        public string TenantId { get; }
+
+        /// <summary>
+        /// User who enrolled the machine.
         /// </summary>
         public string UserId { get; }
 
@@ -32,11 +37,13 @@ namespace MuxCloud.Core.Services
         /// Instantiate.
         /// </summary>
         /// <param name="machineId">Machine identifier.</param>
-        /// <param name="userId">Owning user.</param>
+        /// <param name="tenantId">Tenant the machine belongs to.</param>
+        /// <param name="userId">User who enrolled the machine.</param>
         /// <param name="deleted">Whether the record was deleted.</param>
-        public MachineRevokedEventArgs(string machineId, string userId, bool deleted)
+        public MachineRevokedEventArgs(string machineId, string tenantId, string userId, bool deleted)
         {
             MachineId = machineId ?? String.Empty;
+            TenantId = tenantId ?? String.Empty;
             UserId = userId ?? String.Empty;
             Deleted = deleted;
         }

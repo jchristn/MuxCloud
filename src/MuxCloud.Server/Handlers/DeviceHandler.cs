@@ -48,7 +48,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             DeviceRegisterRequest request = Api.ReadJson<DeviceRegisterRequest>(ctx, rc);
-            DeviceRegistration result = await _Server.Devices.RegisterAsync(principal.User, request, ctx.Token).ConfigureAwait(false);
+            DeviceRegistration result = await _Server.Devices.RegisterAsync(principal, request, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, result.Created ? 201 : 200, ToDto(result.Device)).ConfigureAwait(false);
         }
 
@@ -61,7 +61,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            PagedResult<Device> devices = await _Server.Devices.ListAsync(principal.User, ListQueryParser.Parse(ctx, ListSorts.Devices), ctx.Token).ConfigureAwait(false);
+            PagedResult<Device> devices = await _Server.Devices.ListAsync(principal, ListQueryParser.Parse(ctx, ListSorts.Devices), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, devices.Map(ToDto)).ConfigureAwait(false);
         }
 
@@ -74,7 +74,7 @@ namespace MuxCloud.Server.Handlers
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            await _Server.Devices.DeleteAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/devices/{id}", "id"), ctx.Token).ConfigureAwait(false);
+            await _Server.Devices.DeleteAsync(principal, Api.PathValue(ctx, "/v3.0/api/devices/{id}", "id"), ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 

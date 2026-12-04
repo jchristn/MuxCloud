@@ -285,7 +285,8 @@ namespace MuxCloud.Core.Database.SqlServer.Queries
                     "IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'ix_devices_token')\n" +
                     "CREATE INDEX ix_devices_token ON devices (expo_push_token)"
                 }),
-                new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3())
+                new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3()),
+                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", SqlServerMigration4Queries.Statements())
             };
         }
 

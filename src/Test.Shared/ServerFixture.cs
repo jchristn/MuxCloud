@@ -102,12 +102,13 @@ namespace Test.Shared
         /// <param name="email">Email.</param>
         /// <param name="password">Password.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Login response with tokens.</returns>
-        public async Task<LoginResponse> MobileLoginAsync(string email, string password, CancellationToken token)
+        /// <param name="tenantId">Tenant to sign in to, or null (a user with several tenants then gets a selection step).</param>
+        /// <returns>Login response, with tokens unless a tenant must be selected.</returns>
+        public async Task<LoginResponse> MobileLoginAsync(string email, string password, CancellationToken token, string? tenantId = null)
         {
             using (HttpClient client = BearerClient(null))
             {
-                HttpResponseMessage response = await client.PostAsync("/v3.0/api/auth/login", Json(new LoginRequest { Email = email, Password = password, Client = "mobile" }), token).ConfigureAwait(false);
+                HttpResponseMessage response = await client.PostAsync("/v3.0/api/auth/login", Json(new LoginRequest { Email = email, Password = password, Client = "mobile", TenantId = tenantId }), token).ConfigureAwait(false);
                 TestAssert.Equal(HttpStatusCode.OK, response.StatusCode, "mobile login status");
                 return await ReadAsync<LoginResponse>(response, token).ConfigureAwait(false);
             }
@@ -139,12 +140,14 @@ namespace Test.Shared
         /// <param name="password">Password.</param>
         /// <param name="name">Machine name.</param>
         /// <param name="token">Cancellation token.</param>
+        /// <param name="tenantId">Tenant to enroll into, or null for the user's only tenant.</param>
+        /// <param name="mfaCode">Authenticator code when the user has MFA on, else null.</param>
         /// <returns>Enrollment response.</returns>
-        public async Task<EnrollResponse> EnrollAsync(string email, string password, string name, CancellationToken token)
+        public async Task<EnrollResponse> EnrollAsync(string email, string password, string name, CancellationToken token, string? tenantId = null, string? mfaCode = null)
         {
             using (HttpClient client = BearerClient(null))
             {
-                EnrollRequest request = new EnrollRequest { Email = email, Password = password, MachineName = name, Hostname = name + ".local", Os = "TestOS", MuxVersion = "2.0.0-test", Fingerprint = "fp-" + Guid.NewGuid().ToString("N") };
+                EnrollRequest request = new EnrollRequest { Email = email, Password = password, MachineName = name, Hostname = name + ".local", Os = "TestOS", MuxVersion = "2.0.0-test", Fingerprint = "fp-" + Guid.NewGuid().ToString("N"), TenantId = tenantId, MfaCode = mfaCode };
                 HttpResponseMessage response = await client.PostAsync("/v3.0/api/machines/enroll", Json(request), token).ConfigureAwait(false);
                 TestAssert.Equal(HttpStatusCode.Created, response.StatusCode, "enroll status");
                 return await ReadAsync<EnrollResponse>(response, token).ConfigureAwait(false);

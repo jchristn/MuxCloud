@@ -111,6 +111,57 @@ namespace MuxCloud.Core.Database
             { "path", "path" }
         }, "createdUtc", SortDirectionEnum.Descending, "created_utc");
 
+        /// <summary>
+        /// Tenant members. Default: longest-standing first.
+        /// </summary>
+        public static readonly ListSort Members = new ListSort(new Dictionary<string, string>
+        {
+            { "createdUtc", "m.created_utc" },
+            { "email", "u.email_normalized" },
+            { "role", "m.role" }
+        }, "createdUtc", SortDirectionEnum.Ascending, "m.created_utc", "m.id");
+
+        /// <summary>
+        /// The caller's tenants. Default: oldest membership first.
+        /// </summary>
+        public static readonly ListSort Tenants = new ListSort(new Dictionary<string, string>
+        {
+            { "createdUtc", "m.created_utc" },
+            { "name", "LOWER(t.name)" },
+            { "role", "m.role" }
+        }, "createdUtc", SortDirectionEnum.Ascending, "m.created_utc", "m.id");
+
+        /// <summary>
+        /// Invitations, of a tenant or in the caller's inbox. Default: newest first.
+        /// </summary>
+        public static readonly ListSort Invitations = new ListSort(new Dictionary<string, string>
+        {
+            { "createdUtc", "created_utc" },
+            { "email", "email_normalized" },
+            { "expiresUtc", "expires_utc" },
+            { "status", "status" }
+        }, "createdUtc", SortDirectionEnum.Descending, "created_utc");
+
+        /// <summary>
+        /// API key credentials. Default: newest first.
+        /// </summary>
+        public static readonly ListSort Credentials = new ListSort(new Dictionary<string, string>
+        {
+            { "createdUtc", "created_utc" },
+            { "name", "LOWER(name)" },
+            { "lastUsedUtc", "last_used_utc" },
+            { "expiresUtc", "expires_utc" }
+        }, "createdUtc", SortDirectionEnum.Descending, "created_utc");
+
+        /// <summary>
+        /// Roles. Default: by name.
+        /// </summary>
+        public static readonly ListSort Roles = new ListSort(new Dictionary<string, string>
+        {
+            { "name", "name" },
+            { "createdUtc", "created_utc" }
+        }, "name", SortDirectionEnum.Ascending, "created_utc");
+
         #endregion
     }
 }

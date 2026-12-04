@@ -3,6 +3,8 @@ namespace Test.Shared.Suites
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Net;
+    using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Models;
@@ -14,12 +16,16 @@ namespace Test.Shared.Suites
     /// <summary>
     /// Tunnel protocol 3 (ENDPOINT_SYNC_PLAN.md P3.13): the protocol 3 handshake, the 4426 close with the update message for
     /// version 1 and 2 hellos and for the mux 2.x tunnel path, the relay's explicit capability list, capability
-    /// intersection including opt-in capabilities, and <see cref="MachineTunnel.Supports"/>.
+    /// intersection including opt-in capabilities, <see cref="MachineTunnel.Supports"/>, and the tenant fields of the welcome
+    /// with the tenant-bound machine credential.
     /// </summary>
     public static class TunnelProtocolSuites
     {
         #region Private-Members
 
+        private const string _Bob = "bob@example.com";
+        private const string _Carol = "carol@example.com";
+        private const string _Password = "tenant password 123";
         private static readonly TimeSpan _Wait = TestWait.Timeout;
 
         #endregion
@@ -76,6 +82,57 @@ namespace Test.Shared.Suites
                             TestAssert.True(tunnel != null, "registered");
                             TestAssert.True(!tunnel!.Supports(TunnelCapabilities.EndpointSync), "sync not negotiated");
                             TestAssert.True(!tunnel.Supports("x.future"), "unknown not negotiated");
+                        }
+                    }
+                }),
+
+                Cases.Sync(suite, "WelcomeTenantFields", "The welcome carries tenantId and tenantName, and a welcome without them (a relay before 3.0.0) parses to empty strings", () =>
+                {
+                    string json = TunnelProtocol.Serialize(TunnelProtocol.CreateWelcome(new TunnelWelcomePayload { ConnectionId = "mcn_1", TenantId = "ten_1", TenantName = "Studio" }));
+                    TestAssert.True(json.Contains("\"tenantId\":\"ten_1\"", StringComparison.Ordinal) && json.Contains("\"tenantName\":\"Studio\"", StringComparison.Ordinal), "camelCase tenant fields");
+                    TunnelWelcomePayload back = TunnelProtocol.Deserialize(json).Welcome!;
+                    TestAssert.True(back.TenantId == "ten_1" && back.TenantName == "Studio", "round trip");
+                    TunnelWelcomePayload old = TunnelProtocol.Deserialize("{\"type\":\"tunnel.welcome\",\"welcome\":{\"connectionId\":\"mcn_1\",\"protocolVersion\":3}}").Welcome!;
+                    TestAssert.True(old.TenantId.Length == 0 && old.TenantName.Length == 0, "absent fields are empty, never null");
+                    TestAssert.True(new TunnelWelcomePayload { TenantId = null!, TenantName = null! }.TenantName.Length == 0, "null coerces to empty");
+                }),
+
+                Cases.Async(suite, "Handshake-TenantFields", "A machine enrolled into a team tenant is welcomed with that tenant's id and name", async (CancellationToken token) =>
+                {
+                    await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
+                    {
+                        await f.CreateVerifiedUserAsync(_Bob, _Password, token).ConfigureAwait(false);
+                        TenantDto team;
+                        using (HttpClient b = f.BearerClient((await f.MobileLoginAsync(_Bob, _Password, token).ConfigureAwait(false)).AccessToken)) team = await TenancyFlows.CreateTeamAsync(b, "Studio", token).ConfigureAwait(false);
+                        EnrollResponse enrolled = await f.EnrollAsync(_Bob, _Password, "studio", token, team.TenantId).ConfigureAwait(false);
+                        await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
+                        {
+                            await machine.ConnectAsync(token).ConfigureAwait(false);
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(machine.Welcome!.TenantId == team.TenantId && machine.Welcome.TenantName == "Studio", "tenant fields");
+                        }
+                    }
+                }),
+
+                Cases.Async(suite, "Handshake-MembershipBound", "The machine credential is bound to its tenant: once the enrolling member is removed the machine is closed with 4403", async (CancellationToken token) =>
+                {
+                    await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
+                    {
+                        await f.CreateVerifiedUserAsync(_Bob, _Password, token).ConfigureAwait(false);
+                        await f.CreateVerifiedUserAsync(_Carol, _Password, token).ConfigureAwait(false);
+                        TenantDto team;
+                        using (HttpClient h = f.BearerClient((await f.MobileLoginAsync(_Bob, _Password, token).ConfigureAwait(false)).AccessToken)) team = await TenancyFlows.CreateTeamAsync(h, "Studio", token).ConfigureAwait(false);
+                        using (HttpClient b = f.BearerClient((await f.MobileLoginAsync(_Bob, _Password, token, team.TenantId).ConfigureAwait(false)).AccessToken))
+                        {
+                            LoginResponse carol = await TenancyFlows.JoinAsync(f, b, team.TenantId, _Carol, _Password, "member", token).ConfigureAwait(false);
+                            EnrollResponse enrolled = await f.EnrollAsync(_Carol, _Password, "carol-box", token, team.TenantId).ConfigureAwait(false);
+                            TestAssert.Equal(HttpStatusCode.NoContent, (await b.DeleteAsync("/v3.0/api/tenants/" + team.TenantId + "/members/" + carol.User.Id, token).ConfigureAwait(false)).StatusCode, "member removed");
+                            await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
+                            {
+                                await machine.ConnectAsync(token).ConfigureAwait(false);
+                                TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "closed 4403");
+                                TestAssert.True(machine.Welcome == null, "never welcomed");
+                            }
                         }
                     }
                 }),

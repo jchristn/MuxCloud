@@ -93,7 +93,7 @@ namespace MuxCloud.Server.Handlers
             {
                 string changed = String.Join(",", update.Changes.Select(c => c.Field.Path));
                 _Server.Log("settings changed by " + admin.User.Id + ": " + changed);
-                await _Server.Audit.WriteAsync("admin.settings.update", "success", admin.User.TenantId, admin.User.Id, "settings", null, rc.SourceIp, changed, ctx.Token).ConfigureAwait(false);
+                await _Server.Audit.WriteAsync("admin.settings.update", "success", admin.TenantId, admin.User.Id, "settings", null, rc.SourceIp, changed, ctx.Token).ConfigureAwait(false);
             }
 
             AdminSettingsResponse response = _Server.RuntimeSettings.Snapshot();
@@ -112,7 +112,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal admin = Api.RequireAdmin(rc);
             if (!_Server.RuntimeSettings.RestartAvailable) throw new ConflictException(ErrorCodes.RestartUnavailable, "This server's host cannot restart it. Restart it from the command line or your orchestrator.");
-            await _Server.Audit.WriteAsync("admin.restart", "success", admin.User.TenantId, admin.User.Id, "server", _Server.Settings.Server.NodeId, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
+            await _Server.Audit.WriteAsync("admin.restart", "success", admin.TenantId, admin.User.Id, "server", _Server.Settings.Server.NodeId, rc.SourceIp, null, ctx.Token).ConfigureAwait(false);
             _Server.Log("restart requested by " + admin.User.Id);
             await Api.SendJsonAsync(ctx, rc, 202, new AcceptedResponse { Accepted = true }).ConfigureAwait(false);
             _Server.RuntimeSettings.RequestRestart();

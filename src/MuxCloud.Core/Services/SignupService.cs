@@ -3,6 +3,7 @@ namespace MuxCloud.Core.Services
     using System;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Enums;
     using MuxCloud.Core.Exceptions;
@@ -89,7 +90,7 @@ namespace MuxCloud.Core.Services
 
             DateTime now = DateTime.UtcNow;
             Account account = new Account { Name = email };
-            Tenant tenant = new Tenant { AccountId = account.Id, Name = email };
+            Tenant tenant = new Tenant { AccountId = account.Id, Name = email, IsPersonal = true };
             User user = new User
             {
                 TenantId = tenant.Id,
@@ -110,6 +111,7 @@ namespace MuxCloud.Core.Services
             try
             {
                 await _Db.Users.CreateAsync(user, token).ConfigureAwait(false);
+                await _Db.Memberships.CreateAsync(new TenantMembership { TenantId = tenant.Id, UserId = user.Id, Role = RoleNames.Owner }, token).ConfigureAwait(false);
             }
             catch (Exception) when (!token.IsCancellationRequested)
             {
@@ -148,7 +150,7 @@ namespace MuxCloud.Core.Services
         public async Task<User> VerifyEmailAsync(string? value, CancellationToken token = default)
         {
             OneTimeToken record = await _OneTimeTokens.ConsumeAsync(value, OneTimeTokenPurposeEnum.EmailVerification, token).ConfigureAwait(false);
-            User user = await _Db.Users.ReadAsync(record.TenantId, record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The verification link is invalid or has expired.");
+            User user = await _Db.Users.ReadAsync(record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The verification link is invalid or has expired.");
             bool first = user.EmailVerifiedUtc == null;
             if (first)
             {

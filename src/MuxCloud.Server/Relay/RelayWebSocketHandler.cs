@@ -80,13 +80,13 @@ namespace MuxCloud.Server.Relay
             Machine machine;
             try
             {
-                machine = await _Server.Machines.ReadForUserAsync(rc.Principal.User, machineId, ctx.Token).ConfigureAwait(false);
+                machine = await _Server.Machines.ReadForRelayAsync(rc.Principal, machineId, ctx.Token).ConfigureAwait(false);
                 string feature = rc.AuthScheme == AuthSchemeEnum.Cookie ? Constants.FeatureWebAccess : Constants.FeatureMobileAccess;
-                await _Server.Entitlements.RequireAsync(rc.Principal.User.AccountId, feature, ctx.Token).ConfigureAwait(false);
+                await _Server.Entitlements.RequireAsync(rc.Principal.AccountId, feature, ctx.Token).ConfigureAwait(false);
             }
             catch (MuxCloudException e)
             {
-                await CloseAsync(session, e is ResourceNotFoundException ? 4404 : 4402, e.Message).ConfigureAwait(false);
+                await CloseAsync(session, e is ResourceNotFoundException ? 4404 : (e is AccessDeniedException ? 4403 : 4402), e.Message).ConfigureAwait(false);
                 return;
             }
 

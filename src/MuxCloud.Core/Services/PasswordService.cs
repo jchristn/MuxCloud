@@ -127,7 +127,7 @@ namespace MuxCloud.Core.Services
         {
             ValidatePassword(password);
             OneTimeToken record = await _OneTimeTokens.ConsumeAsync(value, OneTimeTokenPurposeEnum.PasswordReset, token).ConfigureAwait(false);
-            User user = await _Db.Users.ReadAsync(record.TenantId, record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The reset link is invalid or has expired.");
+            User user = await _Db.Users.ReadAsync(record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The reset link is invalid or has expired.");
             await SetPasswordAsync(user, password!, null, true, token).ConfigureAwait(false);
             if (user.EmailVerifiedUtc == null)
             {
@@ -155,7 +155,7 @@ namespace MuxCloud.Core.Services
             ValidatePassword(newPassword);
             if (!PasswordHasher.Verify(currentPassword, principal.User.PasswordHash, principal.User.PasswordSalt, principal.User.PasswordIterations)) throw AuthenticationRequiredException.InvalidCredentials();
             await SetPasswordAsync(principal.User, newPassword!, principal.Session.Id, true, token).ConfigureAwait(false);
-            await _Audit.WriteAsync("account.password.change", "success", principal.User.TenantId, principal.User.Id, "user", principal.User.Id, null, null, token).ConfigureAwait(false);
+            await _Audit.WriteAsync("account.password.change", "success", principal.TenantId, principal.User.Id, "user", principal.User.Id, null, null, token).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -204,7 +204,7 @@ namespace MuxCloud.Core.Services
         {
             ApplyPassword(user, password);
             await _Db.Users.UpdateAsync(user, token).ConfigureAwait(false);
-            await _Db.Sessions.RevokeAllForUserAsync(user.TenantId, user.Id, keepSessionId, "password changed", DateTime.UtcNow, token).ConfigureAwait(false);
+            await _Db.Sessions.RevokeAllForUserAsync(null, user.Id, keepSessionId, "password changed", DateTime.UtcNow, token).ConfigureAwait(false);
             if (notify) await _Notifier.SendPasswordChangedAsync(user, token).ConfigureAwait(false);
         }
 

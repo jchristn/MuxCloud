@@ -49,8 +49,8 @@ namespace MuxCloud.Server.Handlers
         {
             EnrollRequest request = Api.ReadJson<EnrollRequest>(ctx, rc);
             EnrollResult result = await _Server.Machines.EnrollAsync(request, rc.SourceIp, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 201, new EnrollResponse { MachineId = result.Machine.Id, MachineSecret = result.Secret, MachineName = result.Machine.Name }).ConfigureAwait(false);
-            if (!result.Reenrolled) await _Server.Fanout.PublishMachineAsync(result.Machine.UserId, result.Machine.Id, "machine.updated").ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 201, new EnrollResponse { MachineId = result.Machine.Id, MachineSecret = result.Secret, MachineName = result.Machine.Name, TenantId = result.Machine.TenantId, TenantName = result.TenantName }).ConfigureAwait(false);
+            if (!result.Reenrolled) await _Server.Fanout.PublishMachineAsync(result.Machine.Id, "machine.updated").ConfigureAwait(false);
         }
 
         /// <summary>
@@ -81,9 +81,9 @@ namespace MuxCloud.Server.Handlers
                 NameContains = Api.Query(ctx, "name"),
                 IncludeRevoked = ListQueryParser.Bool(ctx, "includeRevoked") ?? false,
                 Online = ListQueryParser.Bool(ctx, "online"),
-                OnlineIds = _Server.Registry.OnlineIds(principal.User.Id)
+                OnlineIds = _Server.Registry.OnlineIdsForTenant(principal.TenantId)
             };
-            PagedResult<Machine> page = await _Server.Machines.EnumerateForUserAsync(principal.User, filter, query, ctx.Token).ConfigureAwait(false);
+            PagedResult<Machine> page = await _Server.Machines.EnumerateForTenantAsync(principal, filter, query, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map((Machine m) => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)))).ConfigureAwait(false);
         }
 
@@ -96,7 +96,7 @@ namespace MuxCloud.Server.Handlers
         public async Task SummaryAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            MachineSummary summary = await _Server.Machines.SummaryForUserAsync(principal.User, _Server.Registry.OnlineIds(principal.User.Id), ctx.Token).ConfigureAwait(false);
+            MachineSummary summary = await _Server.Machines.SummaryForTenantAsync(principal, _Server.Registry.OnlineIdsForTenant(principal.TenantId), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, summary).ConfigureAwait(false);
         }
 
@@ -109,7 +109,7 @@ namespace MuxCloud.Server.Handlers
         public async Task GetAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Machine machine = await _Server.Machines.ReadForUserAsync(principal.User, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.ReadForTenantAsync(principal, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(machine, _Server.Registry.IsOnline(machine.Id))).ConfigureAwait(false);
         }
 
@@ -123,9 +123,9 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             RenameRequest request = Api.ReadJson<RenameRequest>(ctx, rc);
-            Machine machine = await _Server.Machines.RenameAsync(principal.User, Api.PathValue(ctx, _ItemPath, "id"), request.Name, ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.RenameAsync(principal, Api.PathValue(ctx, _ItemPath, "id"), request.Name, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(machine, _Server.Registry.IsOnline(machine.Id))).ConfigureAwait(false);
-            await _Server.Fanout.PublishMachineAsync(machine.UserId, machine.Id, "machine.updated").ConfigureAwait(false);
+            await _Server.Fanout.PublishMachineAsync(machine.Id, "machine.updated").ConfigureAwait(false);
         }
 
         /// <summary>
@@ -137,7 +137,7 @@ namespace MuxCloud.Server.Handlers
         public async Task RevokeAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Machine machine = await _Server.Machines.RevokeAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/machines/{id}/revoke", "id"), ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.RevokeAsync(principal, Api.PathValue(ctx, "/v3.0/api/machines/{id}/revoke", "id"), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, DtoMapper.ToDto(machine, false)).ConfigureAwait(false);
         }
 
@@ -150,7 +150,7 @@ namespace MuxCloud.Server.Handlers
         public async Task DeleteAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            await _Server.Machines.DeleteAsync(principal.User, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false);
+            await _Server.Machines.DeleteAsync(principal, Api.PathValue(ctx, _ItemPath, "id"), ctx.Token).ConfigureAwait(false);
             await Api.SendNoContentAsync(ctx).ConfigureAwait(false);
         }
 
@@ -163,7 +163,7 @@ namespace MuxCloud.Server.Handlers
         public async Task ConnectionsAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            Machine machine = await _Server.Machines.ReadForUserAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/machines/{id}/connections", "id"), ctx.Token).ConfigureAwait(false);
+            Machine machine = await _Server.Machines.ReadForTenantAsync(principal, Api.PathValue(ctx, "/v3.0/api/machines/{id}/connections", "id"), ctx.Token).ConfigureAwait(false);
             PagedResult<MachineConnection> page = await _Server.Database.MachineConnections.EnumerateAsync(machine.TenantId, machine.Id, ListQueryParser.Parse(ctx, ListSorts.Connections), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }

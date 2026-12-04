@@ -5,6 +5,7 @@ namespace MuxCloud.Server.Tunnel
     using System.Net.WebSockets;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Services;
     using MuxCloud.Protocol;
@@ -159,7 +160,9 @@ namespace MuxCloud.Server.Tunnel
                 MaxRequestBodyBytes = _Server.Settings.Tunnel.MaxRequestBodyBytes,
                 MaxConcurrentStreams = tunnel.MaxConcurrentStreams,
                 Capabilities = capabilities,
-                MachineName = machine.Name
+                MachineName = machine.Name,
+                TenantId = machine.TenantId,
+                TenantName = (await _Server.Database.Tenants.ReadAsync(machine.TenantId, token).ConfigureAwait(false))?.Name ?? String.Empty
             };
             if (!await tunnel.SendAsync(TunnelProtocol.CreateWelcome(welcome), token).ConfigureAwait(false))
             {
@@ -169,7 +172,7 @@ namespace MuxCloud.Server.Tunnel
 
             MuxCloudTelemetry.Handshake("success");
             _Server.Log("tunnel up " + machine.Id + " (" + machine.Name + ") connection " + record.Id + " from " + ip);
-            await _Server.Fanout.PublishMachineAsync(machine.UserId, machine.Id, "machine.online").ConfigureAwait(false);
+            await _Server.Fanout.PublishMachineAsync(machine.Id, "machine.online").ConfigureAwait(false);
             using (CancellationTokenSource heartbeat = CancellationTokenSource.CreateLinkedTokenSource(token, tunnel.Lifetime))
             {
                 Task beat = Task.Run(() => HeartbeatAsync(tunnel, heartbeat.Token), CancellationToken.None);
@@ -240,8 +243,12 @@ namespace MuxCloud.Server.Tunnel
         {
             if (machine == null) return TunnelCloseCodes.Unauthorized;
             if (machine.RevokedUtc != null) return TunnelCloseCodes.Revoked;
-            User? user = await _Server.Database.Users.ReadAsync(machine.TenantId, machine.UserId, token).ConfigureAwait(false);
+            User? user = await _Server.Database.Users.ReadAsync(machine.UserId, token).ConfigureAwait(false);
             if (user == null || !user.Active) return TunnelCloseCodes.Revoked;
+            // The machine's credential is bound to its tenant: the tenant and its account must be active, and the user who
+            // enrolled the machine must still be a member there.
+            EffectivePermissions? access = await _Server.Sessions.Authorization.GetAsync(machine.TenantId, user.Id, token).ConfigureAwait(false);
+            if (access == null || !await _Server.Sessions.Status.IsActiveAsync(access.TenantId, access.TenantAccountId, token).ConfigureAwait(false)) return TunnelCloseCodes.Revoked;
             string? secret = _Server.Machines.GetSecret(machine);
             // A secret that no longer decrypts (for example after Auth.SigningKey changed) is a credential problem, not a revocation.
             if (secret == null) return TunnelCloseCodes.Unauthorized;
@@ -391,7 +398,7 @@ namespace MuxCloud.Server.Tunnel
             }
 
             _Server.Log("tunnel down " + machine.Id + " connection " + tunnel.Connection.Id + " code " + tunnel.Connection.CloseCode + (offline ? String.Empty : " (replaced)"));
-            if (offline) await _Server.Fanout.PublishMachineAsync(machine.UserId, machine.Id, "machine.offline").ConfigureAwait(false);
+            if (offline) await _Server.Fanout.PublishMachineAsync(machine.Id, "machine.offline").ConfigureAwait(false);
         }
 
         private static async Task CloseAsync(WebSocketSession session, int code, string reason)

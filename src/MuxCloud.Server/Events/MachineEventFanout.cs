@@ -2,6 +2,7 @@ namespace MuxCloud.Server.Events
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Models;
@@ -46,20 +47,19 @@ namespace MuxCloud.Server.Events
         #region Public-Methods
 
         /// <summary>
-        /// Publish a machine event with its current state to the owner's event sockets. Failures are logged, not thrown.
+        /// Publish a machine event with its current state to the event sockets of the machine's tenant. Failures are logged, not thrown.
         /// </summary>
-        /// <param name="userId">Owner.</param>
         /// <param name="machineId">Machine.</param>
         /// <param name="type">machine.online, machine.offline, or machine.updated.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        public async Task PublishMachineAsync(string userId, string machineId, string type, CancellationToken token = default)
+        public async Task PublishMachineAsync(string machineId, string type, CancellationToken token = default)
         {
             try
             {
                 Machine? machine = await _Server.Database.Machines.ReadAsync(machineId, token).ConfigureAwait(false);
                 if (machine == null) return;
-                _Server.Events.Publish(userId, new EventMessage { Type = type, Machine = DtoMapper.ToDto(machine, _Server.Registry.IsOnline(machineId)) });
+                _Server.Events.Publish(machine.TenantId, new EventMessage { Type = type, Machine = DtoMapper.ToDto(machine, _Server.Registry.IsOnline(machineId)) });
             }
             catch (Exception e)
             {
@@ -83,7 +83,7 @@ namespace MuxCloud.Server.Events
             try
             {
                 await _Server.Database.Machines.UpdateStatusAsync(machine.Id, status.ActiveRuns, status.AwaitingApproval, status.RemoteToolApproval, status.MuxVersion, DateTime.UtcNow, token).ConfigureAwait(false);
-                await PublishMachineAsync(machine.UserId, machine.Id, "machine.updated", token).ConfigureAwait(false);
+                await PublishMachineAsync(machine.Id, "machine.updated", token).ConfigureAwait(false);
                 if (DeviceService.IsNotifiable(status.Kind))
                 {
                     Machine current = await _Server.Database.Machines.ReadAsync(machine.Id, token).ConfigureAwait(false) ?? machine;
@@ -106,8 +106,8 @@ namespace MuxCloud.Server.Events
             {
                 MachineTunnel? tunnel = _Server.Registry.Get(e.MachineId);
                 if (tunnel != null) await tunnel.CloseAsync(TunnelCloseCodes.Revoked, e.Deleted ? "machine removed" : "machine revoked").ConfigureAwait(false);
-                if (e.Deleted) _Server.Events.Publish(e.UserId, new EventMessage { Type = "machine.removed", MachineId = e.MachineId });
-                else await PublishMachineAsync(e.UserId, e.MachineId, "machine.updated", CancellationToken.None).ConfigureAwait(false);
+                if (e.Deleted) _Server.Events.Publish(e.TenantId, new EventMessage { Type = "machine.removed", MachineId = e.MachineId });
+                else await PublishMachineAsync(e.MachineId, "machine.updated", CancellationToken.None).ConfigureAwait(false);
             });
         }
 
@@ -127,10 +127,10 @@ namespace MuxCloud.Server.Events
             {
                 try
                 {
-                    Account? account = await _Server.Database.Accounts.ReadAsync(accountId, CancellationToken.None).ConfigureAwait(false);
-                    if (account == null) return;
+                    List<Subscription> subscriptions = await _Server.Database.Subscriptions.EnumerateForAccountAsync(accountId, CancellationToken.None).ConfigureAwait(false);
+                    if (subscriptions.Count == 0) return;
                     EffectiveEntitlements entitlements = await _Server.Entitlements.GetAsync(accountId, CancellationToken.None).ConfigureAwait(false);
-                    _Server.Events.Publish(account.OwnerUserId, new EventMessage { Type = "subscription.updated", Entitlements = entitlements });
+                    foreach (string tenantId in subscriptions.Select(s => s.TenantId).Distinct()) _Server.Events.Publish(tenantId, new EventMessage { Type = "subscription.updated", Entitlements = entitlements });
                 }
                 catch (Exception ex)
                 {

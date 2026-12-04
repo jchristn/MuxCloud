@@ -57,15 +57,15 @@ namespace MuxCloud.Server.Events
         }
 
         /// <summary>
-        /// Send an event to every socket of a user.
+        /// Send an event to every socket opened in a tenant.
         /// </summary>
-        /// <param name="userId">User.</param>
+        /// <param name="tenantId">Tenant.</param>
         /// <param name="message">Event.</param>
-        public void Publish(string userId, EventMessage message)
+        public void Publish(string tenantId, EventMessage message)
         {
             ArgumentNullException.ThrowIfNull(message);
             string json = ServerJson.Serialize(message);
-            foreach (EventSubscriber subscriber in _Subscribers.Values.Where(s => s.UserId == userId)) subscriber.Enqueue(json);
+            foreach (EventSubscriber subscriber in _Subscribers.Values.Where(s => s.TenantId == tenantId)) subscriber.Enqueue(json);
         }
 
         /// <summary>

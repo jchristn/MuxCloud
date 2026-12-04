@@ -2,7 +2,7 @@
   "info": {
     "name": "Mux Cloud",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Mux Cloud REST API: accounts, machines, the relay to your mux machines, billing, tickets, admin, and request history. Every value that differs by environment is a collection variable. Run \"Login (mobile)\" first; its test script stores the tokens that every authenticated request sends as a bearer token. Browsers use HttpOnly cookies instead (client \"web\"). Full reference: REST_API.md and WEBSOCKETS_API.md in https://github.com/jchristn/MuxCloud. Errors use one shape, ErrorResponse: code (a stable code to localize), message, requestId (also the X-Request-Id response header), and when they apply errors, field, detailCode, args, retryAfterSeconds, and the 403 denial fields. Every authenticated route answers an anonymous caller with 401 Unauthorized. Clients identify themselves with X-Mux-Client (web/<version> or mobile/<version>); a client below the server's configured minimum gets 426 ClientUpgradeRequired, and any /v1.0 path gets 426 in the 2.x shape { error, message }. Every list route returns { items, pageNumber, pageSize, totalCount, totalPages } and accepts pageNumber, pageSize, sortBy (per-route allow-list), sortDir, fromUtc, and toUtc; see REST_API.md Lists."
+    "description": "Mux Cloud REST API: accounts, tenants, members, invitations, API key credentials, MFA, machines, the relay to your mux machines, billing, tickets, admin, and request history. Every value that differs by environment is a collection variable. Run \"Login (mobile)\" first; its test script stores the tokens that every authenticated request sends as a bearer token. Browsers use HttpOnly cookies instead (client \"web\"). Full reference: REST_API.md and WEBSOCKETS_API.md in https://github.com/jchristn/MuxCloud. Errors use one shape, ErrorResponse: code (a stable code to localize), message, requestId (also the X-Request-Id response header), and when they apply errors, field, detailCode, args, retryAfterSeconds, and the 403 denial fields. Every authenticated route answers an anonymous caller with 401 Unauthorized. Clients identify themselves with X-Mux-Client (web/<version> or mobile/<version>); a client below the server's configured minimum gets 426 ClientUpgradeRequired, and any /v1.0 path gets 426 in the 2.x shape { error, message }. Every list route returns { items, pageNumber, pageSize, totalCount, totalPages } and accepts pageNumber, pageSize, sortBy (per-route allow-list), sortDir, fromUtc, and toUtc; see REST_API.md Lists."
   },
   "auth": {
     "type": "bearer",
@@ -181,7 +181,7 @@
                 "login"
               ]
             },
-            "description": "Sign in and receive access and refresh tokens in the body. The test script stores them.",
+            "description": "Sign in. One tenant: tokens in the body (the test script stores them). Several tenants: status tenant_selection_required with tenants and a tenantSelectionToken; finish with Select tenant. MFA on: 202 MfaRequired with an mfaToken; finish with Login MFA. Add tenantId to the body to sign in to a named tenant.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"client\": \"mobile\",\n  \"deviceName\": \"Postman\"\n}",
@@ -205,8 +205,11 @@
                   "if (j.accessToken) pm.collectionVariables.set('accessToken', j.accessToken);",
                   "if (j.refreshToken) pm.collectionVariables.set('refreshToken', j.refreshToken);",
                   "if (j.sessionId) pm.collectionVariables.set('sessionId', j.sessionId);",
+                  "if (j.tenant) pm.collectionVariables.set('tenantId', j.tenant.tenantId);",
+                  "if (j.tenantSelectionToken) pm.collectionVariables.set('tenantSelectionToken', j.tenantSelectionToken);",
                   "if (j.user) { pm.collectionVariables.set('userId', j.user.id); pm.collectionVariables.set('accountId', j.user.accountId); }",
-                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                  "if (j.mfaToken) pm.collectionVariables.set('mfaToken', j.mfaToken);",
+                  "pm.test('status 200 or 202', () => pm.expect([200, 202]).to.include(pm.response.code));"
                 ]
               }
             }
@@ -335,8 +338,226 @@
                 "me"
               ]
             },
-            "description": "Current user, session, and entitlements."
+            "description": "Current user, session, the session's tenant with your role, your effective permissions, and the tenant account's entitlements."
           }
+        },
+        {
+          "name": "Login MFA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/auth/login/mfa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "auth",
+                "login",
+                "mfa"
+              ]
+            },
+            "description": "Finish a sign in that answered 202 MfaRequired, with a current authenticator code or an unused recovery code (xxxxx-xxxxx). 400 InvalidMfaCode or InvalidToken.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mfaToken\": \"{{mfaToken}}\",\n  \"code\": \"{{mfaCode}}\",\n  \"client\": \"mobile\",\n  \"deviceName\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (j.accessToken) pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "if (j.refreshToken) pm.collectionVariables.set('refreshToken', j.refreshToken);",
+                  "if (j.sessionId) pm.collectionVariables.set('sessionId', j.sessionId);",
+                  "if (j.tenant) pm.collectionVariables.set('tenantId', j.tenant.tenantId);",
+                  "if (j.tenantSelectionToken) pm.collectionVariables.set('tenantSelectionToken', j.tenantSelectionToken);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Select tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/auth/tenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "auth",
+                "tenant"
+              ]
+            },
+            "description": "After a tenant_selection_required sign in, pick the tenant with the selection token (anonymous, valid 5 minutes, single use).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{tenantId}}\",\n  \"tenantSelectionToken\": \"{{tenantSelectionToken}}\",\n  \"client\": \"mobile\",\n  \"deviceName\": \"Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (j.accessToken) pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "if (j.refreshToken) pm.collectionVariables.set('refreshToken', j.refreshToken);",
+                  "if (j.sessionId) pm.collectionVariables.set('sessionId', j.sessionId);",
+                  "if (j.tenant) pm.collectionVariables.set('tenantId', j.tenant.tenantId);",
+                  "if (j.tenantSelectionToken) pm.collectionVariables.set('tenantSelectionToken', j.tenantSelectionToken);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Switch tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/auth/tenant",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "auth",
+                "tenant"
+              ]
+            },
+            "description": "Signed in: a new session in another tenant (tokens in the body for a mobile session); the current session is revoked. 403 when not a member, or for an API key credential.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{tenantId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (j.accessToken) pm.collectionVariables.set('accessToken', j.accessToken);",
+                  "if (j.refreshToken) pm.collectionVariables.set('refreshToken', j.refreshToken);",
+                  "if (j.sessionId) pm.collectionVariables.set('sessionId', j.sessionId);",
+                  "if (j.tenant) pm.collectionVariables.set('tenantId', j.tenant.tenantId);",
+                  "if (j.tenantSelectionToken) pm.collectionVariables.set('tenantSelectionToken', j.tenantSelectionToken);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "My permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/auth/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "auth",
+                "permissions"
+              ]
+            },
+            "description": "The caller's role and effective permissions in the session's tenant."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Roles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "roles"
+              ]
+            },
+            "description": "Page of the built-in roles (owner, admin, member, viewer, system) with the permissions each allows."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Forgot password",
@@ -637,6 +858,1058 @@
       ]
     },
     {
+      "name": "Credentials",
+      "item": [
+        {
+          "name": "Create credential",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "credentials"
+              ]
+            },
+            "description": "An API key bound to the session's tenant. The secret key is in this response only. Sessions only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"ci\",\n  \"expiresUtc\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('credentialId', j.credential.id);",
+                  "pm.collectionVariables.set('accessKey', j.credential.accessKey);",
+                  "pm.collectionVariables.set('secretKey', j.secretKey);",
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List credentials",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "credentials"
+              ]
+            },
+            "description": "Your active credentials in the session's tenant, with the last four characters of each secret."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get credential",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/credentials/{{credentialId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "credentials",
+                "{{credentialId}}"
+              ]
+            },
+            "description": "404 for anyone else's."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me with an API key",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-access-key",
+                "value": "{{accessKey}}"
+              },
+              {
+                "key": "x-secret-key",
+                "value": "{{secretKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Authenticates with x-access-key and x-secret-key. Scripts that should not send the secret sign instead: x-date, x-nonce, and x-signature (see REST_API.md).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke credential",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/credentials/{{credentialId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "credentials",
+                "{{credentialId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "API key credentials for scripts and services."
+    },
+    {
+      "name": "MFA",
+      "item": [
+        {
+          "name": "MFA status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/mfa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "mfa"
+              ]
+            },
+            "description": "enabled, pending, and recoveryCodesRemaining."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start MFA enrollment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/mfa/enroll",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "mfa",
+                "enroll"
+              ]
+            },
+            "description": "With your password, returns the authenticator secret and otpauth URI once. 409 when MFA is already on.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm MFA",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/mfa/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "mfa",
+                "confirm"
+              ]
+            },
+            "description": "A current authenticator code turns MFA on and returns ten recovery codes once. 400 InvalidMfaCode.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "New recovery codes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/mfa/recovery-codes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "mfa",
+                "recovery-codes"
+              ]
+            },
+            "description": "Replaces the recovery codes.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Turn MFA off",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/account/mfa/disable",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "account",
+                "mfa",
+                "disable"
+              ]
+            },
+            "description": "Password and an authenticator or recovery code.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\",\n  \"code\": \"{{mfaCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Time-based one-time codes (RFC 6238) and recovery codes. All routes are sessions only."
+    },
+    {
+      "name": "Tenants",
+      "item": [
+        {
+          "name": "List my tenants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants"
+              ]
+            },
+            "description": "Page of your tenants with your role in each, the personal one first by join time."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create team tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants"
+              ]
+            },
+            "description": "Create a team tenant you own, with its own free-plan account. Sessions only. Switch to it with Switch tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Studio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('teamTenantId', j.tenantId);",
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get tenant",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "The session's tenant. Any other id answers 404. tenant.read."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Rename tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "tenant.manage.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Studio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Transfer ownership",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/transfer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "transfer"
+              ]
+            },
+            "description": "The member becomes owner; you become admin. tenant.transfer, sessions only. 409 for a personal tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{memberUserId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Leave tenant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/leave",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "leave"
+              ]
+            },
+            "description": "Ends your membership, sessions, and credentials in the tenant. 409 LastOwner, 409 for a personal tenant."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete tenant",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}"
+              ]
+            },
+            "description": "Deletes a team tenant with its machines, members, invitations, credentials, and records. tenant.delete, sessions only, password confirmed.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List members",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/members",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "members"
+              ]
+            },
+            "description": "members.read."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (j.items && j.items.length) pm.collectionVariables.set('memberUserId', j.items[j.items.length - 1].userId);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change member role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/members/{{memberUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "members",
+                "{{memberUserId}}"
+              ]
+            },
+            "description": "members.manage (tenant.transfer to make or unmake an owner). 409 LastOwner.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Member permissions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/members/{{memberUserId}}/permissions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "members",
+                "{{memberUserId}}",
+                "permissions"
+              ]
+            },
+            "description": "A member's effective permissions. members.read."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove member",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/members/{{memberUserId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "members",
+                "{{memberUserId}}"
+              ]
+            },
+            "description": "Ends their sessions, credentials, and devices in the tenant. members.manage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List tenant invitations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "invitations"
+              ]
+            },
+            "description": "invitations.manage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "invitations"
+              ]
+            },
+            "description": "Invite an email as admin, member, or viewer. Expires in 7 days, single use. invitations.manage. 409 for a personal tenant.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"grace@example.com\",\n  \"role\": \"member\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('invitationId', j.id);",
+                  "pm.test('status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke invitation",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/tenants/{{tenantId}}/invitations/{{invitationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "tenants",
+                "{{tenantId}}",
+                "invitations",
+                "{{invitationId}}"
+              ]
+            },
+            "description": "invitations.manage."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Tenants, members, and invitations. Routes with a tenant id act only on the session's tenant; any other id answers 404."
+    },
+    {
+      "name": "Invitations inbox",
+      "item": [
+        {
+          "name": "My invitations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/invitations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "invitations"
+              ]
+            },
+            "description": "Pending invitations sent to your email, in any tenant."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (j.items && j.items.length) pm.collectionVariables.set('invitationId', j.items[0].id);",
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accept invitation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/invitations/{{invitationId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "invitations",
+                "{{invitationId}}",
+                "accept"
+              ]
+            },
+            "description": "Join the tenant (sessions only). Then Switch tenant. 404 when expired, used, revoked, or sent to another email."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Decline invitation",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/invitations/{{invitationId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "invitations",
+                "{{invitationId}}",
+                "decline"
+              ]
+            },
+            "description": "Sessions only."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "Machines",
       "description": "Enroll and manage machines. Enrollment takes the account credentials and returns a machine secret once; mux stores it and discards the password.",
       "item": [
@@ -662,10 +1935,10 @@
                 "enroll"
               ]
             },
-            "description": "Returns machineId and machineSecret (shown once). 402 EntitlementExceeded when machines.max is reached; re-enrolling the same fingerprint rotates the secret.",
+            "description": "Returns machineId, machineSecret (shown once), tenantId, and tenantName. tenantId (id or name) is needed when the user belongs to several tenants (409 TenantSelectionRequired otherwise); add mfaCode when the user has MFA on (401 MfaRequired). 403 without machines.enroll. 402 EntitlementExceeded when the tenant account's machines.max is reached; re-enrolling the same fingerprint rotates the secret.",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"machineName\": \"studio-mac\",\n  \"hostname\": \"studio.local\",\n  \"os\": \"macOS 26.0 arm64\",\n  \"muxVersion\": \"2.0.0\",\n  \"fingerprint\": \"{{fingerprint}}\"\n}",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\",\n  \"machineName\": \"studio-mac\",\n  \"hostname\": \"studio.local\",\n  \"os\": \"macOS 26.0 arm64\",\n  \"muxVersion\": \"2.0.0\",\n  \"fingerprint\": \"{{fingerprint}}\",\n  \"tenantId\": \"{{tenantId}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1640,6 +2913,102 @@
             },
             "description": "Deletes the user and their account. 409 for the protected admin."
           }
+        },
+        {
+          "name": "Reset user MFA",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/admin/users/{{userId}}/mfa",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "admin",
+                "users",
+                "{{userId}}",
+                "mfa"
+              ]
+            },
+            "description": "Turns a user's MFA off (lost authenticator). Audited as admin.user.mfa.reset."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List all credentials",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/admin/credentials",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "admin",
+                "credentials"
+              ]
+            },
+            "description": "API key credentials of every tenant. Filters tenantId, userId, includeRevoked."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Revoke any credential",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/admin/credentials/{{credentialId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "admin",
+                "credentials",
+                "{{credentialId}}"
+              ]
+            },
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "List all machines",
@@ -2655,6 +4024,66 @@
     {
       "key": "signOutBody",
       "value": ""
+    },
+    {
+      "key": "tenantId",
+      "value": "",
+      "type": "string",
+      "description": "Set by login: the session's tenant"
+    },
+    {
+      "key": "teamTenantId",
+      "value": "",
+      "type": "string",
+      "description": "Set by create team tenant"
+    },
+    {
+      "key": "tenantSelectionToken",
+      "value": "",
+      "type": "string",
+      "description": "Set by login when a tenant must be selected"
+    },
+    {
+      "key": "mfaToken",
+      "value": "",
+      "type": "string",
+      "description": "Set by login when MFA is required"
+    },
+    {
+      "key": "mfaCode",
+      "value": "",
+      "type": "string",
+      "description": "Current authenticator code or a recovery code"
+    },
+    {
+      "key": "memberUserId",
+      "value": "",
+      "type": "string",
+      "description": "Set by list members"
+    },
+    {
+      "key": "invitationId",
+      "value": "",
+      "type": "string",
+      "description": "Set by invite or my invitations"
+    },
+    {
+      "key": "credentialId",
+      "value": "",
+      "type": "string",
+      "description": "Set by create credential"
+    },
+    {
+      "key": "accessKey",
+      "value": "",
+      "type": "string",
+      "description": "Set by create credential"
+    },
+    {
+      "key": "secretKey",
+      "value": "",
+      "type": "string",
+      "description": "Set by create credential (secret)"
     }
   ]
 }

@@ -87,6 +87,27 @@ namespace MuxCloud.Protocol
             set { _MachineName = value ?? String.Empty; }
         }
 
+        /// <summary>
+        /// Tenant the machine belongs to (its credential is bound to it). Empty from a relay older than 3.0.0. Never null.
+        /// </summary>
+        [JsonPropertyName("tenantId")]
+        public string TenantId
+        {
+            get { return _TenantId; }
+            set { _TenantId = value ?? String.Empty; }
+        }
+
+        /// <summary>
+        /// Display name of the tenant, for the machine to show beside its cloud status. Empty from a relay older than
+        /// 3.0.0. Never null.
+        /// </summary>
+        [JsonPropertyName("tenantName")]
+        public string TenantName
+        {
+            get { return _TenantName; }
+            set { _TenantName = value ?? String.Empty; }
+        }
+
         #endregion
 
         #region Private-Members
@@ -98,6 +119,8 @@ namespace MuxCloud.Protocol
         private int _MaxConcurrentStreams = 32;
         private List<string> _Capabilities = new List<string>();
         private string _MachineName = String.Empty;
+        private string _TenantId = String.Empty;
+        private string _TenantName = String.Empty;
 
         #endregion
     }

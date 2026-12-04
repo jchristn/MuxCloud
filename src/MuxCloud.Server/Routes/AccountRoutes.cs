@@ -1,5 +1,6 @@
 namespace MuxCloud.Server.Routes
 {
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Handlers;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -27,12 +28,12 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             AccountHandler h = new AccountHandler(Server);
-            Add(app, HttpMethod.GET, "/v3.0/api/account", true, "Account", "Read profile", h.GetAsync);
-            Add(app, HttpMethod.PUT, "/v3.0/api/account", true, "Account", "Update profile", h.UpdateAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/account", true, "Account", "Delete account", h.DeleteAsync, true);
-            Add(app, HttpMethod.POST, "/v3.0/api/account/password", true, "Account", "Change password", h.PasswordAsync, true);
-            Add(app, HttpMethod.GET, "/v3.0/api/account/sessions", true, "Account", "List sessions", h.SessionsAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/account/sessions/{id}", true, "Account", "Revoke a session", h.RevokeSessionAsync);
+            Add(app, RequestTypeEnum.AccountRead, "Account", "Read profile", h.GetAsync);
+            Add(app, RequestTypeEnum.AccountUpdate, "Account", "Update profile", h.UpdateAsync);
+            Add(app, RequestTypeEnum.AccountDelete, "Account", "Delete account", h.DeleteAsync, true);
+            Add(app, RequestTypeEnum.AccountPassword, "Account", "Change password", h.PasswordAsync, true);
+            Add(app, RequestTypeEnum.AccountSessionList, "Account", "List sessions", h.SessionsAsync);
+            Add(app, RequestTypeEnum.AccountSessionRevoke, "Account", "Revoke a session", h.RevokeSessionAsync);
         }
 
         #endregion

@@ -52,6 +52,19 @@ namespace MuxCloud.Core.Requests
         [JsonPropertyName("fingerprint")]
         public string? Fingerprint { get; set; } = null;
 
+        /// <summary>
+        /// Tenant to enroll into, by id or name. Optional when the user belongs to one tenant; otherwise 409
+        /// TenantSelectionRequired lists the choices.
+        /// </summary>
+        [JsonPropertyName("tenantId")]
+        public string? TenantId { get; set; } = null;
+
+        /// <summary>
+        /// Current authenticator code or a recovery code; required when the account uses MFA (otherwise 401 MfaRequired).
+        /// </summary>
+        [JsonPropertyName("mfaCode")]
+        public string? MfaCode { get; set; } = null;
+
         #endregion
     }
 }

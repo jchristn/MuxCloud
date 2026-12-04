@@ -1,5 +1,6 @@
 namespace MuxCloud.Server.Routes
 {
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Handlers;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -27,22 +28,22 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             AdminHandler h = new AdminHandler(Server);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/stats", true, "Admin", "Service statistics", h.StatsAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/users", true, "Admin", "List users", h.UsersAsync);
+            Add(app, RequestTypeEnum.AdminStats, "Admin", "Service statistics", h.StatsAsync);
+            Add(app, RequestTypeEnum.AdminUserList, "Admin", "List users", h.UsersAsync);
             // The password routes are registered before the {id} routes so the longer paths match first.
-            Add(app, HttpMethod.PUT, "/v3.0/api/admin/users/{id}/password", true, "Admin", "Set a user's password (no email)", h.SetUserPasswordAsync);
-            Add(app, HttpMethod.POST, "/v3.0/api/admin/users/{id}/password-reset", true, "Admin", "Email a user a password reset link", h.SendUserPasswordResetAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/users/{id}", true, "Admin", "Read a user", h.UserAsync);
-            Add(app, HttpMethod.PUT, "/v3.0/api/admin/users/{id}", true, "Admin", "Update a user", h.UpdateUserAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/admin/users/{id}", true, "Admin", "Delete a user", h.DeleteUserAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/machines", true, "Admin", "List all machines", h.MachinesAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/plans", true, "Admin", "List all plans", h.PlansAsync);
-            Add(app, HttpMethod.POST, "/v3.0/api/admin/plans", true, "Admin", "Create a plan", h.CreatePlanAsync);
-            Add(app, HttpMethod.PUT, "/v3.0/api/admin/plans/{id}", true, "Admin", "Update a plan", h.UpdatePlanAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/admin/accounts/{accountId}/overrides", true, "Admin", "List entitlement overrides", h.OverridesAsync);
-            Add(app, HttpMethod.POST, "/v3.0/api/admin/accounts/{accountId}/overrides", true, "Admin", "Create an entitlement override", h.CreateOverrideAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/admin/accounts/{accountId}/overrides/{id}", true, "Admin", "Delete an entitlement override", h.DeleteOverrideAsync);
-            Add(app, HttpMethod.POST, "/v3.0/api/admin/email/test", true, "Admin", "Send a test email", h.EmailTestAsync);
+            Add(app, RequestTypeEnum.AdminUserPasswordSet, "Admin", "Set a user's password (no email)", h.SetUserPasswordAsync);
+            Add(app, RequestTypeEnum.AdminUserPasswordReset, "Admin", "Email a user a password reset link", h.SendUserPasswordResetAsync);
+            Add(app, RequestTypeEnum.AdminUserRead, "Admin", "Read a user", h.UserAsync);
+            Add(app, RequestTypeEnum.AdminUserUpdate, "Admin", "Update a user", h.UpdateUserAsync);
+            Add(app, RequestTypeEnum.AdminUserDelete, "Admin", "Delete a user", h.DeleteUserAsync);
+            Add(app, RequestTypeEnum.AdminMachineList, "Admin", "List all machines", h.MachinesAsync);
+            Add(app, RequestTypeEnum.AdminPlanList, "Admin", "List all plans", h.PlansAsync);
+            Add(app, RequestTypeEnum.AdminPlanCreate, "Admin", "Create a plan", h.CreatePlanAsync);
+            Add(app, RequestTypeEnum.AdminPlanUpdate, "Admin", "Update a plan", h.UpdatePlanAsync);
+            Add(app, RequestTypeEnum.AdminOverrideList, "Admin", "List entitlement overrides", h.OverridesAsync);
+            Add(app, RequestTypeEnum.AdminOverrideCreate, "Admin", "Create an entitlement override", h.CreateOverrideAsync);
+            Add(app, RequestTypeEnum.AdminOverrideDelete, "Admin", "Delete an entitlement override", h.DeleteOverrideAsync);
+            Add(app, RequestTypeEnum.AdminEmailTest, "Admin", "Send a test email", h.EmailTestAsync);
         }
 
         #endregion

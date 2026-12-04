@@ -117,15 +117,31 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<List<Machine>> ListForUserAsync(string tenantId, string userId, CancellationToken token = default)
+        public Task<List<Machine>> ListForUserAsync(string? tenantId, string userId, CancellationToken token = default)
         {
-            return _Db.QueryAsync("SELECT " + MachineRow.Columns + " FROM machines WHERE tenant_id = @tenant_id AND user_id = @user_id ORDER BY created_utc", new SqlParameters().Add("tenant_id", tenantId).Add("user_id", userId), MachineRow.Map, token);
+            SqlParameters p = new SqlParameters().Add("user_id", userId);
+            string sql = "SELECT " + MachineRow.Columns + " FROM machines WHERE user_id = @user_id";
+            if (tenantId != null)
+            {
+                sql += " AND tenant_id = @tenant_id";
+                p.Add("tenant_id", tenantId);
+            }
+
+            return _Db.QueryAsync(sql + " ORDER BY created_utc, id", p, MachineRow.Map, token);
         }
 
         /// <inheritdoc />
-        public Task<long> CountActiveAsync(string tenantId, string userId, CancellationToken token = default)
+        public Task<long> CountActiveAsync(string tenantId, string? userId, CancellationToken token = default)
         {
-            return _Db.ScalarAsync("SELECT COUNT(*) FROM machines WHERE tenant_id = @tenant_id AND user_id = @user_id AND revoked_utc IS NULL", new SqlParameters().Add("tenant_id", tenantId).Add("user_id", userId), token);
+            SqlParameters p = new SqlParameters().Add("tenant_id", tenantId);
+            string sql = "SELECT COUNT(*) FROM machines WHERE tenant_id = @tenant_id AND revoked_utc IS NULL";
+            if (userId != null)
+            {
+                sql += " AND user_id = @user_id";
+                p.Add("user_id", userId);
+            }
+
+            return _Db.ScalarAsync(sql, p, token);
         }
 
         /// <inheritdoc />

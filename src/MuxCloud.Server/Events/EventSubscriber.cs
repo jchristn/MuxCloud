@@ -25,6 +25,11 @@ namespace MuxCloud.Server.Events
         public string UserId { get; }
 
         /// <summary>
+        /// Tenant of the session the socket was opened with; the subscriber hears only this tenant's events.
+        /// </summary>
+        public string TenantId { get; }
+
+        /// <summary>
         /// Socket.
         /// </summary>
         public WebSocketSession Session { get; }
@@ -43,10 +48,12 @@ namespace MuxCloud.Server.Events
         /// Instantiate.
         /// </summary>
         /// <param name="userId">User.</param>
+        /// <param name="tenantId">Tenant.</param>
         /// <param name="session">Socket.</param>
-        public EventSubscriber(string userId, WebSocketSession session)
+        public EventSubscriber(string userId, string tenantId, WebSocketSession session)
         {
             UserId = userId ?? String.Empty;
+            TenantId = tenantId ?? String.Empty;
             Session = session ?? throw new ArgumentNullException(nameof(session));
         }
 

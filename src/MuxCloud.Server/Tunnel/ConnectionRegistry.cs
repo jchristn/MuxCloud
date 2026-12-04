@@ -101,6 +101,16 @@ namespace MuxCloud.Server.Tunnel
         }
 
         /// <summary>
+        /// Identifiers of the machines with a live tunnel in a tenant.
+        /// </summary>
+        /// <param name="tenantId">Tenant.</param>
+        /// <returns>Machine identifiers.</returns>
+        public List<string> OnlineIdsForTenant(string tenantId)
+        {
+            return _Tunnels.Values.Where(t => t.TenantId == tenantId).Select(t => t.MachineId).ToList();
+        }
+
+        /// <summary>
         /// Every live tunnel of a user.
         /// </summary>
         /// <param name="userId">User.</param>

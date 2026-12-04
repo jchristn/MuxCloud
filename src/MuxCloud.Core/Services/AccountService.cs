@@ -4,6 +4,7 @@ namespace MuxCloud.Core.Services
     using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Helpers;
@@ -84,12 +85,21 @@ namespace MuxCloud.Core.Services
         /// <param name="machines">Machine service, used to revoke and delete the user's machines.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        /// <exception cref="MuxCloudException">409 for a protected user.</exception>
+        /// <exception cref="MuxCloudException">409 for a protected user, 409 LastOwner while the user is the last owner of a team tenant.</exception>
         public async Task DeleteUserAsync(User user, MachineService machines, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(machines);
             if (user.IsProtected) throw new ConflictException("The protected administrator cannot be deleted.");
+            foreach (UserTenant tenant in await _Db.Memberships.ListTenantsAsync(user.Id, token).ConfigureAwait(false))
+            {
+                if (tenant.IsPersonal || tenant.Membership.Role != RoleNames.Owner) continue;
+                if (await _Db.Memberships.CountOwnersAsync(tenant.Membership.TenantId, token).ConfigureAwait(false) <= 1)
+                {
+                    throw new ConflictException(ErrorCodes.LastOwner, "You are the last owner of " + tenant.TenantName + ". Transfer ownership or delete that tenant first.");
+                }
+            }
+
             // Revoking first closes the machines' tunnels; the rows then go in one transaction, so a failure leaves nothing
             // half deleted and the deletion can be repeated.
             List<Machine> revoked = await machines.RevokeAllForUserAsync(user, token).ConfigureAwait(false);
@@ -143,7 +153,7 @@ namespace MuxCloud.Core.Services
             await _Db.Users.UpdateAsync(user, token).ConfigureAwait(false);
             if (disabling)
             {
-                await _Db.Sessions.RevokeAllForUserAsync(user.TenantId, user.Id, null, "user disabled", DateTime.UtcNow, token).ConfigureAwait(false);
+                await _Db.Sessions.RevokeAllForUserAsync(null, user.Id, null, "user disabled", DateTime.UtcNow, token).ConfigureAwait(false);
                 UserDisconnected?.Invoke(this, user);
             }
 

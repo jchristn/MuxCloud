@@ -41,6 +41,12 @@ namespace MuxCloud.Core.Exceptions
         /// </summary>
         public string? ResourceId { get; init; } = null;
 
+        /// <summary>
+        /// Authorization result for the audit record: DeniedExplicit when a role denies the permission, DeniedImplicit when
+        /// nothing allows it. Null means DeniedImplicit.
+        /// </summary>
+        public string? AuthzResult { get; init; } = null;
+
         #endregion
 
         #region Constructors-and-Factories

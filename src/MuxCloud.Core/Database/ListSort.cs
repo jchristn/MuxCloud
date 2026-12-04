@@ -37,6 +37,11 @@ namespace MuxCloud.Core.Database
         /// </summary>
         public string TimeColumn { get; }
 
+        /// <summary>
+        /// Column that breaks ties, id unless the query joins tables. Never null.
+        /// </summary>
+        public string IdColumn { get; }
+
         #endregion
 
         #region Private-Members
@@ -58,7 +63,24 @@ namespace MuxCloud.Core.Database
         /// <exception cref="ArgumentNullException">columns, defaultField, or timeColumn is null.</exception>
         /// <exception cref="ArgumentException">defaultField is not one of the columns.</exception>
         public ListSort(IReadOnlyDictionary<string, string> columns, string defaultField, SortDirectionEnum defaultDirection, string timeColumn)
+            : this(columns, defaultField, defaultDirection, timeColumn, "id")
         {
+        }
+
+        /// <summary>
+        /// Instantiate with a qualified tie-break column, for queries that join tables.
+        /// </summary>
+        /// <param name="columns">API field name to SQL column (or expression). Must contain <paramref name="defaultField"/>.</param>
+        /// <param name="defaultField">Default sort field.</param>
+        /// <param name="defaultDirection">Default direction.</param>
+        /// <param name="timeColumn">Column for the time range.</param>
+        /// <param name="idColumn">Tie-break column, for example m.id.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="ArgumentException">defaultField is not one of the columns.</exception>
+        public ListSort(IReadOnlyDictionary<string, string> columns, string defaultField, SortDirectionEnum defaultDirection, string timeColumn, string idColumn)
+        {
+            ArgumentNullException.ThrowIfNull(idColumn);
+            IdColumn = idColumn;
             ArgumentNullException.ThrowIfNull(columns);
             ArgumentNullException.ThrowIfNull(defaultField);
             ArgumentNullException.ThrowIfNull(timeColumn);
@@ -112,8 +134,8 @@ namespace MuxCloud.Core.Database
             ArgumentNullException.ThrowIfNull(query);
             string direction = Direction(query);
             string column = Column(query.SortBy);
-            if (column == "id") return "id " + direction;
-            return "CASE WHEN " + column + " IS NULL THEN 1 ELSE 0 END ASC, " + column + " " + direction + ", id " + direction;
+            if (column == IdColumn) return IdColumn + " " + direction;
+            return "CASE WHEN " + column + " IS NULL THEN 1 ELSE 0 END ASC, " + column + " " + direction + ", " + IdColumn + " " + direction;
         }
 
         /// <summary>

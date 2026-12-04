@@ -115,6 +115,11 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether a confirmed TOTP factor is required at sign in and machine enrollment.
+        /// </summary>
+        public bool MfaEnabled { get; set; } = false;
+
         #endregion
     }
 }

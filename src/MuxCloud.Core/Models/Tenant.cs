@@ -45,6 +45,12 @@ namespace MuxCloud.Core.Models
         /// </summary>
         public DateTime LastUpdateUtc { get; set; } = DateTime.UtcNow;
 
+        /// <summary>
+        /// Whether this is a user's personal tenant, created at signup. A personal tenant cannot be deleted or left by its
+        /// user; deleting the account removes it.
+        /// </summary>
+        public bool IsPersonal { get; set; } = false;
+
         #endregion
     }
 }

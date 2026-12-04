@@ -1,5 +1,6 @@
 namespace MuxCloud.Server.Routes
 {
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Handlers;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -27,11 +28,11 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             RequestHistoryHandler h = new RequestHistoryHandler(Server);
-            Add(app, HttpMethod.GET, "/v3.0/api/request-history", true, "RequestHistory", "List requests", h.ListAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/request-history/summary", true, "RequestHistory", "Summarize requests", h.SummaryAsync);
-            Add(app, HttpMethod.GET, "/v3.0/api/request-history/{id}", true, "RequestHistory", "Read a request", h.GetAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/request-history/{id}", true, "RequestHistory", "Delete a request", h.DeleteAsync);
-            Add(app, HttpMethod.DELETE, "/v3.0/api/request-history", true, "RequestHistory", "Delete requests by filter", h.DeleteByFilterAsync);
+            Add(app, RequestTypeEnum.RequestHistoryList, "RequestHistory", "List requests", h.ListAsync);
+            Add(app, RequestTypeEnum.RequestHistorySummary, "RequestHistory", "Summarize requests", h.SummaryAsync);
+            Add(app, RequestTypeEnum.RequestHistoryRead, "RequestHistory", "Read a request", h.GetAsync);
+            Add(app, RequestTypeEnum.RequestHistoryDelete, "RequestHistory", "Delete a request", h.DeleteAsync);
+            Add(app, RequestTypeEnum.RequestHistoryDeleteByFilter, "RequestHistory", "Delete requests by filter", h.DeleteByFilterAsync);
         }
 
         #endregion

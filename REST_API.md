@@ -9,7 +9,7 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | Base URL | `https://app.usemux.ai`. A local server defaults to `http://127.0.0.1:8800`. |
 | Versioning | Every REST route is under `/v3.0/api/`. There is no second route tree. |
 | Format | JSON request and response bodies, `Content-Type: application/json`, camelCase names, UTC ISO 8601 timestamps. Null properties are omitted. |
-| IDs | PrettyId k-sortable strings with a type prefix: `usr_`, `ten_`, `acct_`, `ses_`, `mch_`, `mcn_`, `dev_`, `pln_`, `sub_`, `eno_`, `aud_`, `req_`. |
+| IDs | PrettyId k-sortable strings with a type prefix: `usr_`, `ten_`, `acct_`, `tmb_` (membership), `rol_`, `inv_`, `crd_` (API key credential), `ses_`, `mch_`, `mcn_`, `dev_`, `pln_`, `sub_`, `eno_`, `aud_`, `req_`. |
 | Errors | `ErrorResponse`: `{ "code": "<Code>", "message": "<human readable>", "requestId": "req_...", "errors": [...] }`. `code` is a stable code clients localize; `message` is English fallback text. See [Errors](#errors). |
 | Request ids | Every response carries `X-Request-Id` (the `req_` id in error bodies and request history). A caller may send `X-Correlation-Id` (1 to 128 letters, digits, and `.-_:`); it is echoed in the response header, else the request id is. A W3C `traceparent` header sets the trace id used in logs. |
 | Client version | Clients send `X-Mux-Client: web/<version>` or `mobile/<version>`. See [Client versions](#client-versions). |
@@ -22,14 +22,14 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | --- | --- |
 | 200 | OK |
 | 201 | Created |
-| 202 | Accepted (the request was queued, or a privacy-preserving answer that reveals nothing, for example "if that email exists, we sent a link") |
+| 202 | Accepted (the request was queued, or a privacy-preserving answer that reveals nothing, for example "if that email exists, we sent a link"). Sign in answers `202 MfaRequired` when the user has MFA on. |
 | 204 | No content |
-| 400 | `BadRequest`: validation failed. `field`, `detailCode`, and `errors` name the field. |
-| 401 | `Unauthorized`, `InvalidCredentials`, or `InvalidToken`. Every authenticated route answers an anonymous caller with `401 Unauthorized` before its handler runs. |
+| 400 | `BadRequest`: validation failed. `field`, `detailCode`, and `errors` name the field. `InvalidMfaCode` for a wrong or spent MFA code. |
+| 401 | `Unauthorized`, `InvalidCredentials`, `InvalidToken`, or `MfaRequired` (machine enrollment without `mfaCode`). Every authenticated route answers an anonymous caller with `401 Unauthorized` before its handler runs. |
 | 402 | `EntitlementExceeded`: the account's plan does not allow this (for example `machines.max`) |
 | 403 | `Forbidden`, `EmailNotVerified`, `OriginNotAllowed`, or `AccountDisabled` |
-| 404 | `NotFound`. Resources in another account are also reported as `NotFound`, never as `Forbidden`. |
-| 409 | `Conflict` or `EmailInUse` |
+| 404 | `NotFound`. Resources in another tenant, and `/v3.0/api/tenants/{id}` routes naming a tenant other than the session's, are reported as `NotFound`, never as `Forbidden`. |
+| 409 | `Conflict`, `EmailInUse`, `LastOwner` (the change would leave a tenant without an owner), or `TenantSelectionRequired` (machine enrollment by a user with several tenants and no `tenantId`) |
 | 413 | `BodyTooLarge` (relay) |
 | 426 | `ClientUpgradeRequired`: the client is older than the server accepts, or the request used a 2.x `/v1.0` path |
 | 429 | `TooManyAttempts`, with a `Retry-After` header in seconds |
@@ -91,6 +91,11 @@ A malformed number, boolean, or timestamp in any query parameter is `400 BadRequ
 | `GET /v3.0/api/admin/accounts/{accountId}/overrides` | `createdUtc` (asc), `featureKey`, `expiresUtc` | `createdUtc` |
 | `GET /v3.0/api/audit` | `createdUtc` (desc), `eventType`, `result`, `sourceIp` | `createdUtc` |
 | `GET /v3.0/api/request-history` | `createdUtc` (desc), `durationMs`, `statusCode`, `path` | `createdUtc` |
+| `GET /v3.0/api/tenants` | `createdUtc` (asc, when you joined), `name`, `role` | `createdUtc` |
+| `GET /v3.0/api/tenants/{id}/members` | `createdUtc` (asc), `email`, `role` | `createdUtc` |
+| `GET /v3.0/api/tenants/{id}/invitations`, `GET /v3.0/api/invitations` | `createdUtc` (desc), `email`, `expiresUtc`, `status` | `createdUtc` |
+| `GET /v3.0/api/account/credentials`, `GET /v3.0/api/admin/credentials` | `createdUtc` (desc), `name`, `lastUsedUtc`, `expiresUtc` | `createdUtc` |
+| `GET /v3.0/api/roles` | `name` (asc), `createdUtc` | `createdUtc` |
 
 Name sorts ignore case.
 
@@ -113,8 +118,27 @@ Mux Cloud accepts exactly one of these per request:
 | `muxcloud_session` cookie | Browser (cloud dashboard, relayed machine dashboard) | Set by `POST /v3.0/api/auth/login` with `"client": "web"`. `HttpOnly; SameSite=Strict; Path=/`, plus `Secure` when served over HTTPS. Holds the access token (60 minutes; 15 for administrators). |
 | `muxcloud_refresh` cookie | Browser | Set alongside the session cookie. `HttpOnly; SameSite=Strict; Path=/v3.0/api/auth`, plus `Secure` over HTTPS. Holds the refresh token (30 days; 12 hours for administrators). Only sent to the auth routes. |
 | `Authorization: Bearer <accessToken>` | Mobile app, scripts | Tokens are returned in the login body when `"client": "mobile"`. |
+| `x-access-key` with `x-secret-key`, or with `x-date`, `x-nonce`, and `x-signature` | Scripts and services | An API key credential (see [API key credentials](#api-key-credentials)). Never accepted from a browser: a request with an `Origin` header is not authenticated by a credential. |
 
 **Cookie requests that change state** (any method other than GET, HEAD, and OPTIONS) must carry an `Origin` header equal to the server's public origin (`https://app.usemux.ai` in production, `Server.PublicUrl` in settings). Otherwise the server returns `403 OriginNotAllowed`. Bearer requests are not Origin-checked.
+
+### Tenants and permissions
+
+A user is one identity (one email and password, one MFA setting) that can belong to several tenants. Every user has a personal tenant, created at signup, which only they belong to and which cannot be shared, transferred, left, or deleted on its own. Team tenants are created with `POST /v3.0/api/tenants` and shared by invitation.
+
+Every session, access token, refresh token, WebSocket ticket, and API key credential is bound to one tenant, and every request acts in that tenant. A token is refused in any other tenant; `/v3.0/api/tenants/{id}` routes for any tenant other than the session's answer `404`. To act in another tenant, switch with `POST /v3.0/api/auth/tenant`. Machines, devices, audit records, request history, and events belong to a tenant; everyone in the tenant with the right permission sees them.
+
+Each membership has one role. Roles grant permissions; a role may also deny one, and a deny on any role wins. Effective permissions are cached for up to `Auth.StatusCacheSeconds` and refreshed at once when a membership, role, or grant changes through the API.
+
+| Role | Permissions |
+| --- | --- |
+| `viewer` | `tenant.read`, `members.read`, `machines.read`, `billing.read`, `credentials.own`, `devices.own` |
+| `member` | viewer, plus `machines.enroll`, `machines.relay.own`, `machines.manage.own` (the machines they enrolled) |
+| `admin` | member, plus `machines.relay.any`, `machines.manage` (every machine of the tenant), `members.manage`, `invitations.manage`, `tenant.manage`, `audit.read`, `requests.read` |
+| `owner` | admin, plus `tenant.delete`, `tenant.transfer`, `audit.delete`, `requests.delete`, `billing.manage` |
+| `system` | `system.admin`: the `/v3.0/api/admin` routes and reading across tenants. Held by Mux Cloud administrators only, never by a tenant member. |
+
+A tenant always keeps at least one owner (`409 LastOwner`). `GET /v3.0/api/roles` lists the roles and `GET /v3.0/api/auth/permissions` the caller's effective permissions. Every operation, with its permission, is listed in [Operation scopes](#operation-scopes). A missing permission is `403 Forbidden` with `requiredPermission`. When a system administrator reads another tenant's audit records or request history, the read is itself audited as `authz.bypass`.
 
 Access tokens are opaque (AES-256 encrypted with a random IV, backed by a server-side session row) and revocable. Refresh tokens rotate on every use. A refresh token that has already been used revokes its whole session.
 
@@ -203,19 +227,27 @@ Anonymous. Sends a new verification email if the address belongs to an unverifie
 Anonymous.
 
 ```json
-{ "email": "ada@example.com", "password": "...", "client": "web", "deviceName": "Firefox on Linux" }
+{ "email": "ada@example.com", "password": "...", "client": "web", "deviceName": "Firefox on Linux", "tenantId": "ten_01JD..." }
 ```
 
 | Field | Rules |
 | --- | --- |
 | `client` | `web` (default) sets the cookies and omits tokens from the body. `mobile` returns tokens in the body and sets no cookies. |
 | `deviceName` | Optional label shown in the session list, at most 100 characters |
+| `tenantId` | Optional tenant to sign in to. Without it, a user with one tenant signs in to it, and a user with several gets a selection step. |
 
-Response (`client: "mobile"`):
+Sign in has three outcomes:
+
+1. **MFA on.** `202 MfaRequired` with `{ "code": "MfaRequired", "message": "...", "mfaToken": "mfc_...", "expiresUtc": "..." }`. Finish with [`POST /v3.0/api/auth/login/mfa`](#post-v30apiauthloginmfa) within 5 minutes; that answer is one of the two outcomes below.
+2. **Several tenants, none named.** `200` with `"status": "tenant_selection_required"`, the `tenants` list, and a `tenantSelectionToken` (`tsl_...`, valid 5 minutes, single use). No session is created and no cookie is set. Finish with [`POST /v3.0/api/auth/tenant`](#post-v30apiauthtenant).
+3. **Signed in.** `200` with `"status": "authenticated"`, the session's `tenant`, and the tokens (or cookies):
 
 ```json
 200
 {
+  "status": "authenticated",
+  "tenant": { "tenantId": "ten_01JD...", "name": "Ada Lovelace", "role": "owner", "isPersonal": true, "joinedUtc": "..." },
+  "tenants": [ { "tenantId": "ten_01JD...", "name": "Ada Lovelace", "role": "owner", "isPersonal": true, "joinedUtc": "..." } ],
   "sessionId": "ses_01JD...",
   "user": {
     "id": "usr_01JD...",
@@ -237,7 +269,42 @@ Response (`client: "mobile"`):
 
 For `client: "web"`, `accessToken` and `refreshToken` are omitted and the two cookies are set.
 
-`400 BadRequest`, `401 InvalidCredentials`, `403 EmailNotVerified`, `403 AccountDisabled`, `429 TooManyAttempts`.
+`user.tenantId` is the user's personal tenant; `tenant.tenantId` is the tenant the session acts in. `tenants` lists every tenant the user belongs to, the personal one first.
+
+`400 BadRequest`, `401 InvalidCredentials`, `403 EmailNotVerified`, `403 AccountDisabled`, `403 Forbidden` (`tenantId` names a tenant the user is not in), `429 TooManyAttempts`.
+
+### `POST /v3.0/api/auth/login/mfa`
+
+Anonymous, rate limited with login. Finishes a sign in that answered `202 MfaRequired`.
+
+```json
+{ "mfaToken": "mfc_...", "code": "123456", "client": "mobile", "deviceName": "Pixel 9" }
+```
+
+`code` is a current six-digit authenticator code or an unused recovery code (`xxxxx-xxxxx`). An authenticator code is accepted for 30 seconds either side of now, and only once. The answer is the login response above (or the tenant selection step). `400 InvalidToken` (unknown, used, or expired `mfaToken`), `400 InvalidMfaCode`.
+
+### `POST /v3.0/api/auth/tenant`
+
+Selects the tenant after a `tenant_selection_required` sign in, or switches a signed-in session to another tenant.
+
+```json
+{ "tenantId": "ten_01JD...", "tenantSelectionToken": "tsl_...", "client": "mobile", "deviceName": "Pixel 9" }
+```
+
+With `tenantSelectionToken` the route is anonymous and returns the login response for that tenant. Without it the caller must be signed in: a new session in the named tenant is returned (in the same form as the current session: cookies for web, tokens in the body for mobile) and the current session is revoked. `400 BadRequest` (`tenantId` missing), `400 InvalidToken`, `401` (no token and no session), `403 Forbidden` (not an active member of the tenant, the tenant is disabled, or the caller is an API key credential, which is bound to its tenant).
+
+### `GET /v3.0/api/auth/permissions`
+
+Authenticated. The caller's role and effective permissions in the session's tenant.
+
+```json
+200
+{ "tenantId": "ten_...", "tenantName": "Studio", "userId": "usr_...", "role": "member", "permissions": [ "billing.read", "credentials.own", "devices.own", "machines.enroll", "machines.manage.own", "machines.read", "machines.relay.own", "members.read", "tenant.read" ] }
+```
+
+### `GET /v3.0/api/roles`
+
+Authenticated. A page of the built-in roles with the permissions each allows: `{ "name": "member", "displayName": "Member", "description": "...", "scope": "tenant", "permissions": [ ... ] }`. The `system` role has scope `system`.
 
 ### `POST /v3.0/api/auth/refresh`
 
@@ -273,14 +340,16 @@ Anonymous.
 
 ### `GET /v3.0/api/auth/me`
 
-Authenticated. Returns the current user, session, and entitlements.
+Authenticated. Returns the current user, session, the session's tenant with the caller's role, the caller's effective permissions there, and the tenant account's entitlements.
 
 ```json
 200
 {
   "user": { "id": "usr_...", "email": "ada@example.com", "firstName": "Ada", "lastName": "Lovelace", "emailVerified": true, "isAdmin": false, "tenantId": "ten_...", "accountId": "acct_...", "createdUtc": "..." },
   "sessionId": "ses_...",
-  "entitlements": { "accountId": "acct_...", "planCode": "free", "features": [ { "key": "web.access", "enabled": true, "limit": null } ] }
+  "entitlements": { "accountId": "acct_...", "planCode": "free", "features": [ { "key": "web.access", "enabled": true, "limit": null } ] },
+  "tenant": { "tenantId": "ten_...", "name": "Studio", "role": "member", "isPersonal": false, "joinedUtc": "..." },
+  "permissions": [ "billing.read", "credentials.own", "devices.own", "machines.enroll", "machines.manage.own", "machines.read", "machines.relay.own", "members.read", "tenant.read" ]
 }
 ```
 
@@ -288,7 +357,7 @@ Authenticated. Returns the current user, session, and entitlements.
 
 ## Account
 
-All routes are authenticated and act on the current user.
+All routes are authenticated and act on the current user. API key credentials cannot call these routes (`403`); they need a signed-in session. Sessions are listed and revoked across all of the user's tenants.
 
 | Route | Request | Response |
 | --- | --- | --- |
@@ -297,7 +366,7 @@ All routes are authenticated and act on the current user.
 | `POST /v3.0/api/account/password` | `{ "currentPassword": "...", "newPassword": "..." }` | `204`. Revokes every other session and sends a "password changed" email. `401 InvalidCredentials` if the current password is wrong. |
 | `GET /v3.0/api/account/sessions` | paging | `200` page of session objects |
 | `DELETE /v3.0/api/account/sessions/{id}` | none | `204` |
-| `DELETE /v3.0/api/account` | `{ "password": "..." }` | `204`. Deletes the account, revokes every machine and closes its tunnel, deletes the user's data, and sends an "account deleted" email. |
+| `DELETE /v3.0/api/account` | `{ "password": "..." }` | `204`. Deletes the account, revokes every machine the user enrolled (in any tenant) and closes its tunnel, deletes the user's data and memberships, and sends an "account deleted" email. `409 LastOwner` while the user is the only owner of a team tenant: transfer or delete it first. |
 
 Session object:
 
@@ -314,6 +383,78 @@ Session object:
   "current": true
 }
 ```
+
+### API key credentials
+
+For scripts and services. A credential belongs to the user who created it and is bound to the session's tenant; it acts with that user's permissions there, and stops working when it is revoked, expires, or the user leaves the tenant. Each user may hold 25 active credentials per tenant. Credentials cannot call the sessions-only routes (account, password, sessions, MFA, creating credentials or tenants, transfer, leave, invitations inbox actions, billing checkout and portal, and switching tenant).
+
+| Route | Request | Response |
+| --- | --- | --- |
+| `POST /v3.0/api/account/credentials` | `{ "name": "ci", "expiresUtc": null }` (`name` 1 to 100 characters; `expiresUtc` in the future, or null for none) | `201 { "credential": { ...credential... }, "secretKey": "secret_..." }`. The secret key is shown only here. |
+| `GET /v3.0/api/account/credentials` | [list parameters](#lists) | `200` page of the caller's active credentials in the session's tenant |
+| `GET /v3.0/api/account/credentials/{id}` | none | `200` credential. `404 NotFound` for anyone else's. |
+| `DELETE /v3.0/api/account/credentials/{id}` | none | `204`, revoked |
+
+Credential object: `{ "id": "crd_...", "tenantId": "ten_...", "userId": "usr_...", "name": "ci", "accessKey": "access_...", "secretLast4": "Xa9Q", "expiresUtc": null, "lastUsedUtc": "...", "revokedUtc": null, "createdUtc": "..." }`.
+
+A request authenticates with `x-access-key` and either:
+
+- `x-secret-key: <secretKey>` (simple; the secret travels with every request), or
+- a signature, so the secret never leaves the caller: `x-date` (ISO 8601 UTC, within 300 seconds of the server clock), `x-nonce` (16 to 128 characters, never reused within 10 minutes), and `x-signature` = base64(HMAC-SHA256(key: UTF8(secretKey), message: UTF8(METHOD + "\n" + path + "\n" + query + "\n" + x-date + "\n" + x-nonce + "\n" + lowercase hex SHA-256 of the body bytes))). `path` excludes the query string and `query` is the raw query string without `?` (empty when none).
+
+A failed credential check is `401 Unauthorized`.
+
+### Multi-factor authentication
+
+Time-based one-time codes (RFC 6238: SHA-1, 6 digits, 30-second steps) from any authenticator app, plus ten single-use recovery codes. MFA belongs to the user, so it applies in every tenant. All routes are authenticated and sessions only.
+
+| Route | Request | Response |
+| --- | --- | --- |
+| `GET /v3.0/api/account/mfa` | none | `200 { "enabled": true, "pending": false, "recoveryCodesRemaining": 10 }` |
+| `POST /v3.0/api/account/mfa/enroll` | `{ "password": "..." }` | `200 { "secret": "BASE32...", "otpauthUri": "otpauth://totp/Mux%20Cloud:ada%40example.com?secret=...&issuer=Mux%20Cloud" }`, shown once. Starting again replaces an unconfirmed secret. `401 InvalidCredentials`, `409 Conflict` when MFA is already on. |
+| `POST /v3.0/api/account/mfa/confirm` | `{ "code": "123456" }` | `200 { "recoveryCodes": [ "abcde-fghij", ... ] }` (ten, shown once). MFA is on from now. `400 InvalidMfaCode`. |
+| `POST /v3.0/api/account/mfa/recovery-codes` | `{ "code": "123456" }` | `200` ten new recovery codes; the old ones stop working. `400 InvalidMfaCode`. |
+| `POST /v3.0/api/account/mfa/disable` | `{ "password": "...", "code": "123456 or a recovery code" }` | `204`. `401 InvalidCredentials`, `400 InvalidMfaCode`. |
+
+With MFA on, sign in answers `202 MfaRequired` (see [login](#post-v30apiauthlogin)) and machine enrollment needs `mfaCode`. Every MFA change is audited. A Mux Cloud administrator can turn a user's MFA off with `DELETE /v3.0/api/admin/users/{id}/mfa`.
+
+---
+
+## Tenants
+
+All routes are authenticated. Routes under `/v3.0/api/tenants/{id}` act only on the session's tenant: any other `{id}` answers `404`. The permission each needs is in [Operation scopes](#operation-scopes).
+
+| Route | Permission | Request | Response |
+| --- | --- | --- | --- |
+| `GET /v3.0/api/tenants` | signed in | [list parameters](#lists) | `200` page of the caller's tenants: `{ "tenantId", "name", "role", "isPersonal", "joinedUtc" }` |
+| `POST /v3.0/api/tenants` | signed in (sessions only) | `{ "name": "Studio" }` (1 to 100 characters) | `201` tenant. The caller is its owner. It gets its own billing account on the free plan. |
+| `GET /v3.0/api/tenants/{id}` | `tenant.read` | none | `200` tenant, with the caller's role |
+| `PUT /v3.0/api/tenants/{id}` | `tenant.manage` | `{ "name": "Studio" }` | `200` tenant |
+| `DELETE /v3.0/api/tenants/{id}` | `tenant.delete` (sessions only) | `{ "password": "..." }` | `204`. Deletes the tenant and its billing account with its machines (tunnels closed), memberships, invitations, credentials, devices, sessions, audit records, and request history. Members keep their users and other tenants. `409` for a personal tenant. `401 InvalidCredentials`. |
+| `POST /v3.0/api/tenants/{id}/transfer` | `tenant.transfer` (sessions only) | `{ "userId": "usr_..." }` | `204`. The member becomes owner and the caller becomes admin. `409` for a personal tenant. |
+| `POST /v3.0/api/tenants/{id}/leave` | signed in (sessions only) | none | `204`. Ends the caller's membership, sessions, and credentials in the tenant. `409 LastOwner`; `409` for a personal tenant. |
+
+### Members
+
+| Route | Permission | Request | Response |
+| --- | --- | --- | --- |
+| `GET /v3.0/api/tenants/{id}/members` | `members.read` | [list parameters](#lists) | `200` page of `{ "userId", "email", "firstName", "lastName", "role", "joinedUtc" }` |
+| `PUT /v3.0/api/tenants/{id}/members/{userId}` | `members.manage` (`tenant.transfer` to make or unmake an owner) | `{ "role": "admin" }` | `200` member. `409 LastOwner` when it would leave no owner. |
+| `DELETE /v3.0/api/tenants/{id}/members/{userId}` | `members.manage` (`tenant.transfer` to remove an owner) | none | `204`. Their sessions, credentials, and devices in the tenant end at once. Machines they enrolled stay with the tenant. Remove yourself with leave. |
+| `GET /v3.0/api/tenants/{id}/members/{userId}/permissions` | `members.read` | none | `200` effective permissions, as `GET /v3.0/api/auth/permissions` |
+
+### Invitations
+
+| Route | Permission | Request | Response |
+| --- | --- | --- | --- |
+| `GET /v3.0/api/tenants/{id}/invitations` | `invitations.manage` | [list parameters](#lists) | `200` page of invitations |
+| `POST /v3.0/api/tenants/{id}/invitations` | `invitations.manage` | `{ "email": "grace@example.com", "role": "member" }` (`admin`, `member`, or `viewer`; default `member`) | `201` invitation. An email with a link to the dashboard's invitations page is sent. `409` for a personal tenant, an existing member, or a pending invitation to the same email. |
+| `DELETE /v3.0/api/tenants/{id}/invitations/{invitationId}` | `invitations.manage` | none | `204`, revoked |
+| `GET /v3.0/api/invitations` | signed in | [list parameters](#lists) | `200` page of pending invitations to the caller's email, in any tenant |
+| `POST /v3.0/api/invitations/{id}/accept` | signed in (sessions only) | none | `200` the joined tenant. Switch to it with `POST /v3.0/api/auth/tenant`. |
+| `POST /v3.0/api/invitations/{id}/decline` | signed in (sessions only) | none | `204` |
+
+Invitation object: `{ "id": "inv_...", "tenantId": "ten_...", "tenantName": "Studio", "email": "grace@example.com", "role": "member", "status": "pending", "invitedByUserId": "usr_...", "expiresUtc": "...", "acceptedUtc": null, "createdUtc": "..." }`. `status` is `pending`, `accepted`, `declined`, `revoked`, or `expired`. An invitation expires after 7 days and can be used once, only by a user signed in with the invited email; anything else is `404`.
 
 ---
 
@@ -333,7 +474,9 @@ Request:
   "hostname": "studio.local",
   "os": "macOS 26.0 arm64",
   "muxVersion": "2.0.0",
-  "fingerprint": "3b9f0c...64 hex"
+  "fingerprint": "3b9f0c...64 hex",
+  "tenantId": "ten_01JD...",
+  "mfaCode": "123456"
 }
 ```
 
@@ -342,6 +485,8 @@ Request:
 | `email`, `password` | Required. The same credentials as login. |
 | `machineName` | Required, 1 to 100 characters |
 | `hostname`, `os`, `muxVersion` | Optional, at most 200 characters each |
+| `tenantId` | The tenant to enroll into, by id or by name. Optional when the user belongs to one tenant; otherwise `409 TenantSelectionRequired`. The machine belongs to the tenant, and its credential works only there. |
+| `mfaCode` | Required when the user has MFA on: an authenticator code or a recovery code |
 | `fingerprint` | Required, 16 to 128 characters. A stable per-installation value, such as SHA-256 of the machine name and mux config directory. If the same user enrolls the same fingerprint again, the existing machine is kept and its secret is rotated. |
 
 Response:
@@ -351,7 +496,9 @@ Response:
 {
   "machineId": "mch_01JD...",
   "machineSecret": "mcs_9tQe...48 characters",
-  "machineName": "studio-mac"
+  "machineName": "studio-mac",
+  "tenantId": "ten_01JD...",
+  "tenantName": "Studio"
 }
 ```
 
@@ -363,9 +510,12 @@ Errors:
 | --- | --- | --- |
 | 400 | `BadRequest` | Missing or invalid fields |
 | 401 | `InvalidCredentials` | Wrong email or password |
+| 401 | `MfaRequired` | The user has MFA on and `mfaCode` is missing (`InvalidMfaCode` 400 when it is wrong) |
+| 403 | `Forbidden` | The user is not a member of `tenantId`, or their role lacks `machines.enroll` |
+| 409 | `TenantSelectionRequired` | The user belongs to several tenants and sent no `tenantId` |
 | 403 | `EmailNotVerified` | The email address is not verified yet |
 | 403 | `AccountDisabled` | The user is disabled |
-| 402 | `EntitlementExceeded` | A new machine would exceed `machines.max` for the plan. Re-enrolling an existing fingerprint is always allowed. |
+| 402 | `EntitlementExceeded` | A new machine would exceed the tenant account's `machines.max`. Re-enrolling an existing fingerprint is always allowed. |
 | 429 | `TooManyAttempts` | Lockout, shared with login |
 
 ### `POST /v3.0/api/machines/sign-out`
@@ -391,7 +541,7 @@ Response: `204`. No email is sent, because the owner asked for it. Signing in ag
 
 ### `GET /v3.0/api/machines`
 
-Authenticated. Returns a page of the current user's machines, online first, then most recently seen, then by name.
+Authenticated (`machines.read`). Returns a page of the session tenant's machines, whoever enrolled them, online first, then most recently seen, then by name. Members rename, revoke, and delete the machines they enrolled (`machines.manage.own`); owners and admins any machine of the tenant (`machines.manage`). Each machine object's `userId` is the user who enrolled it.
 
 | Query | Description |
 | --- | --- |
@@ -432,7 +582,7 @@ Authenticated. Returns a page of the current user's machines, online first, then
 
 ### `GET /v3.0/api/machines/summary`
 
-Authenticated. Counts over all of the current user's machines, whatever the list's page and filters, for dashboard totals. `total`, `online`, and `offline` count machines that are not revoked; `activeRuns` and `awaitingApproval` add up the last status of online machines.
+Authenticated (`machines.read`). Counts over all of the session tenant's machines, whatever the list's page and filters, for dashboard totals. `total`, `online`, and `offline` count machines that are not revoked; `activeRuns` and `awaitingApproval` add up the last status of online machines.
 
 ```json
 200
@@ -498,13 +648,15 @@ Connection history, newest first, paged.
 
 ## Billing
 
+Billing belongs to the session tenant's account: a personal tenant uses the user's own account, and each team tenant has its own. Reading needs `billing.read`; checkout and the portal need `billing.manage` (owners).
+
 | Route | Auth | Response |
 | --- | --- | --- |
 | `GET /v3.0/api/billing/plans` | Anonymous | `200` page of plans, public active plans only, cheapest first |
-| `GET /v3.0/api/billing/subscription` | Authenticated | `200` subscription object, or `200 null` when the account has none |
-| `GET /v3.0/api/billing/entitlements` | Authenticated | `200` entitlements object |
-| `POST /v3.0/api/billing/checkout` | Authenticated | `{ "planCode": "pro" }`. Returns `200 { "url": "..." }` from the billing provider. `501 NotImplemented` while no provider is configured (2.0.0). |
-| `POST /v3.0/api/billing/portal` | Authenticated | `200 { "url": "..." }`, or `501 NotImplemented` |
+| `GET /v3.0/api/billing/subscription` | `billing.read` | `200` subscription object, or `200 null` when the account has none |
+| `GET /v3.0/api/billing/entitlements` | `billing.read` | `200` entitlements object |
+| `POST /v3.0/api/billing/checkout` | `billing.manage` | `{ "planCode": "pro" }`. Returns `200 { "url": "..." }` from the billing provider. `501 NotImplemented` while no provider is configured (2.0.0). |
+| `POST /v3.0/api/billing/portal` | `billing.manage` | `200 { "url": "..." }`, or `501 NotImplemented` |
 | `POST /v3.0/api/billing/webhooks/{provider}` | Provider signature | `200`. `404 NotFound` for a provider that is not configured. |
 
 Plan:
@@ -574,14 +726,14 @@ A ticket is single use and valid for 30 seconds. Pass it as `?ticket=` to `/v3.0
 
 ### `ANY /m/{machineId}/{path}`
 
-Authenticated, by cookie or bearer. Relays the request to the machine's local mux API through its tunnel.
+Authenticated, by cookie, bearer, or API key credential. Relays the request to the machine's local mux API through its tunnel. Needs `machines.relay.own` for a machine the caller enrolled and `machines.relay.any` for any other machine of the tenant (`403 Forbidden` otherwise).
 
 The path after `/m/{machineId}` is the machine-local path: `GET /m/mch_x/v3.0/api/sessions` reaches the machine's `GET /v3.0/api/sessions`, and `GET /m/mch_x/dashboard` returns that machine's own mux dashboard, rendered to call back through the relay. Under the parity rule the response is exactly what the machine returned. Streamed responses, such as the server-sent events from `POST /m/{id}/v3.0/api/chat/stream`, are flushed to the client as they arrive.
 
 Before relaying, Mux Cloud:
 
 1. Authenticates the user. The Origin check applies to cookie requests that change state.
-2. Loads the machine for the user's tenant. A missing machine, or another account's, is `404 NotFound`.
+2. Loads the machine in the session's tenant and checks the relay permission. A missing machine, or another tenant's, is `404 NotFound`.
 3. Checks the `web.access` entitlement (cookie requests) or `mobile.access` (bearer requests). Failure is `402 EntitlementExceeded`.
 4. Checks that the machine is online. Offline is `503 MachineOffline`.
 5. Checks the body size against `maxRequestBodyBytes` (default 8 MiB). Too large is `413 BodyTooLarge`.
@@ -597,7 +749,7 @@ Request history records method, path template (`/m/{machineId}/...`), status, du
 
 ## Devices
 
-Push devices for the mobile app. All routes are authenticated and scoped to the current user's tenant and user. The Expo push token is stored but never returned.
+Push devices for the mobile app. All routes are authenticated (`devices.own`) and scoped to the session's tenant and the current user; a device receives pushes for machines of that tenant the user can relay to. The Expo push token is stored but never returned.
 
 ### `POST /v3.0/api/devices`
 
@@ -645,7 +797,7 @@ Notifications never contain conversation content, including the conversation tit
 
 ## Admin
 
-Every admin route requires a user with `isAdmin: true`. Anyone else gets `403 Forbidden`.
+Every admin route requires `system.admin`, held by users with `isAdmin: true`. Anyone else gets `403 Forbidden` with `requiredPermission: "system.admin"`.
 
 | Route | Description |
 | --- | --- |
@@ -656,6 +808,9 @@ Every admin route requires a user with `isAdmin: true`. Anyone else gets `403 Fo
 | `DELETE /v3.0/api/admin/users/{id}` | Deletes the user and their account. `409 Conflict` for the protected seed admin. |
 | `PUT /v3.0/api/admin/users/{id}/password` | `{ "password": "..." }` sets the user's password (same length rules as signup). Sends no email. Revokes all of the user's sessions and refresh tokens; when an administrator sets their own password, the session making the call stays signed in. Returns `204`. Audited as `admin.user.password.set`. |
 | `POST /v3.0/api/admin/users/{id}/password-reset` | Emails the user the standard password reset link (valid one hour) and changes nothing else. Returns `202 { "accepted": true }`; `409 Conflict` when the user is disabled. Audited as `admin.user.password.reset`. |
+| `DELETE /v3.0/api/admin/users/{id}/mfa` | Turns the user's MFA off (a lost authenticator). `204`. Audited as `admin.user.mfa.reset`. |
+| `GET /v3.0/api/admin/credentials` | Paged API key credentials across tenants. Filters `tenantId`, `userId`, `includeRevoked`. |
+| `DELETE /v3.0/api/admin/credentials/{id}` | Revokes any credential. `204`. |
 | `GET /v3.0/api/admin/machines` | Paged machines across all accounts. Filter with `online`, `name`, `userId`, and `includeRevoked`; filters apply before paging. |
 | `GET /v3.0/api/admin/plans` | Paged plans, including inactive and private ones |
 | `POST /v3.0/api/admin/plans` | Create a plan: `{ "code": "pro", "name": "Pro", "priceCents": 900, "currency": "usd", "interval": "month", "active": true, "public": true, "features": [ { "key": "machines.max", "limit": 10 } ] }` |
@@ -771,14 +926,14 @@ Changes are written to the settings file in place (so a single-file Docker bind 
 
 ### Audit
 
-Audit records are tenant-scoped. A signed-in user sees only their own tenant's records (`403 Forbidden` for another `tenantId`, `404 NotFound` for another tenant's record). A system administrator sees every tenant, or one with `tenantId`. Only administrators delete. (Removed in 3.0.0: `GET /v3.0/api/admin/audit`.)
+Audit records are tenant-scoped. Reading needs `audit.read` (owners and admins) and deleting `audit.delete` (owners), in the session's tenant only (`403 Forbidden` for another `tenantId`, `404 NotFound` for another tenant's record). A system administrator sees and deletes across every tenant, or one with `tenantId`; each such read is audited as `authz.bypass`. (Removed in 3.0.0: `GET /v3.0/api/admin/audit`.)
 
 | Route | Description |
 | --- | --- |
 | `GET /v3.0/api/audit` | Paged audit records, newest first, with the [list parameters](#lists). Filters: `tenantId`, `eventType`, `result`, `userId`, `sourceIp`, `fromUtc`, `toUtc`. |
 | `GET /v3.0/api/audit/{id}` | One audit record |
-| `DELETE /v3.0/api/audit/{id}` | Administrators. `204`. |
-| `DELETE /v3.0/api/audit` | Administrators. Delete by the same filters; at least one is required (`400` otherwise). Returns `200 { "deletedCount": 42 }`. |
+| `DELETE /v3.0/api/audit/{id}` | `audit.delete`. `204`. |
+| `DELETE /v3.0/api/audit` | `audit.delete`. Delete by the same filters; at least one is required (`400` otherwise). Returns `200 { "deletedCount": 42 }`. |
 
 Audit record:
 
@@ -803,20 +958,20 @@ Audit record:
   "sessionId": "ses_...",
   "method": "GET",
   "path": "/v3.0/api/admin/stats",
-  "requestType": "/v3.0/api/admin/stats",
+  "requestType": "AdminStats",
   "authnResult": "Success",
   "authzResult": "DeniedImplicit",
-  "requiredPermission": "admin",
+  "requiredPermission": "system.admin",
   "statusCode": 403,
   "createdUtc": "2026-11-18T09:00:00.0000000Z"
 }
 ```
 
-`principal` is the acting user's email when known, the user identifier when the user no longer exists, `administrator` when an administrator outside the caller's tenant acted, and `system` when no user was involved. `result` is `success`, `failure`, or `denied`. The request fields (`method` through `statusCode`) are filled for denial records and empty (`0` for `statusCode`) otherwise. `principalType` is `User`, `Administrator`, or `Anonymous`; `authnResult` is `Success`, `Invalid` (a credential was sent but rejected), or `NotFound` (none was sent).
+`principal` is the acting user's email when known, the user identifier when the user no longer exists, `administrator` when an administrator outside the caller's tenant acted, and `system` when no user was involved. `result` is `success`, `failure`, or `denied`. The request fields (`method` through `statusCode`) are filled for denial records and empty (`0` for `statusCode`) otherwise. `requestType` is the operation name from [Operation scopes](#operation-scopes). `authzResult` is `DeniedImplicit`, `DeniedExplicit` (a role denies the permission), `NotFound`, or `Bypass`. `principalType` is `User`, `Administrator`, `Credential`, or `Anonymous`; `authnResult` is `Success`, `Invalid` (a credential was sent but rejected), or `NotFound` (none was sent).
 
 ### Request history
 
-Request history is tenant-scoped the same way as audit: a signed-in user sees, summarizes, and deletes only their own tenant's requests; a system administrator sees every tenant, or one with `tenantId`. Bodies are never captured for relay routes.
+Request history is tenant-scoped the same way as audit: `requests.read` to see and summarize and `requests.delete` to delete, in the session's tenant only; a system administrator sees every tenant, or one with `tenantId`. Bodies are never captured for relay routes.
 
 | Route | Description |
 | --- | --- |
@@ -853,3 +1008,134 @@ The detail route adds `requestHeaders`, `responseHeaders`, `requestBody`, `respo
 ```
 
 Only API traffic is recorded: `/v3.0/api/...` (except `/v3.0/api/health`), relayed `/m/{machineId}/...` traffic, and the `/v3.0/tunnel` and `/v3.0/events` sockets. Dashboard files and the dashboard page itself are never recorded.
+
+---
+
+## Operation scopes
+
+Every operation the server performs has a request type, used in audit records (`requestType`) and denial errors. `Access` is `Anonymous` (no caller), `Authenticated` (any signed-in caller, in their session's tenant), `Tenant` (the permission in the session's tenant), `System` (`system.admin`), or `Machine` (a machine's tunnel credential). "Sessions only" operations refuse API key credentials. `EVENT` rows are delivered on `/v3.0/events` only to subscribers with the permission, and `TUNNEL` rows are the tunnel messages (see WEBSOCKETS_API.md).
+
+| Operation | Method and path | Access | Permission | Sessions only |
+| --- | --- | --- | --- | --- |
+| `HealthRead` | `GET /v3.0/api/health` | Anonymous |  |  |
+| `AuthSignup` | `POST /v3.0/api/auth/signup` | Anonymous |  |  |
+| `AuthVerify` | `POST /v3.0/api/auth/verify` | Anonymous |  |  |
+| `AuthVerifyResend` | `POST /v3.0/api/auth/verify/resend` | Anonymous |  |  |
+| `AuthLogin` | `POST /v3.0/api/auth/login` | Anonymous |  |  |
+| `AuthLoginMfa` | `POST /v3.0/api/auth/login/mfa` | Anonymous |  |  |
+| `AuthTenant` | `POST /v3.0/api/auth/tenant` | Anonymous |  |  |
+| `AuthRefresh` | `POST /v3.0/api/auth/refresh` | Anonymous |  |  |
+| `AuthLogout` | `POST /v3.0/api/auth/logout` | Authenticated |  | yes |
+| `AuthPasswordForgot` | `POST /v3.0/api/auth/password/forgot` | Anonymous |  |  |
+| `AuthPasswordReset` | `POST /v3.0/api/auth/password/reset` | Anonymous |  |  |
+| `AuthMe` | `GET /v3.0/api/auth/me` | Authenticated |  |  |
+| `AuthPermissions` | `GET /v3.0/api/auth/permissions` | Authenticated |  |  |
+| `AccountRead` | `GET /v3.0/api/account` | Authenticated |  |  |
+| `AccountUpdate` | `PUT /v3.0/api/account` | Authenticated |  | yes |
+| `AccountDelete` | `DELETE /v3.0/api/account` | Authenticated |  | yes |
+| `AccountPassword` | `POST /v3.0/api/account/password` | Authenticated |  | yes |
+| `AccountSessionList` | `GET /v3.0/api/account/sessions` | Authenticated |  | yes |
+| `AccountSessionRevoke` | `DELETE /v3.0/api/account/sessions/{id}` | Authenticated |  | yes |
+| `MfaStatus` | `GET /v3.0/api/account/mfa` | Authenticated |  | yes |
+| `MfaEnroll` | `POST /v3.0/api/account/mfa/enroll` | Authenticated |  | yes |
+| `MfaConfirm` | `POST /v3.0/api/account/mfa/confirm` | Authenticated |  | yes |
+| `MfaRecoveryCodes` | `POST /v3.0/api/account/mfa/recovery-codes` | Authenticated |  | yes |
+| `MfaDisable` | `POST /v3.0/api/account/mfa/disable` | Authenticated |  | yes |
+| `CredentialCreate` | `POST /v3.0/api/account/credentials` | Tenant | `credentials.own` | yes |
+| `CredentialList` | `GET /v3.0/api/account/credentials` | Tenant | `credentials.own` |  |
+| `CredentialRead` | `GET /v3.0/api/account/credentials/{id}` | Tenant | `credentials.own` |  |
+| `CredentialRevoke` | `DELETE /v3.0/api/account/credentials/{id}` | Tenant | `credentials.own` |  |
+| `TenantList` | `GET /v3.0/api/tenants` | Authenticated |  |  |
+| `TenantCreate` | `POST /v3.0/api/tenants` | Authenticated |  | yes |
+| `TenantRead` | `GET /v3.0/api/tenants/{id}` | Tenant | `tenant.read` |  |
+| `TenantUpdate` | `PUT /v3.0/api/tenants/{id}` | Tenant | `tenant.manage` |  |
+| `TenantDelete` | `DELETE /v3.0/api/tenants/{id}` | Tenant | `tenant.delete` | yes |
+| `TenantTransfer` | `POST /v3.0/api/tenants/{id}/transfer` | Tenant | `tenant.transfer` | yes |
+| `TenantLeave` | `POST /v3.0/api/tenants/{id}/leave` | Tenant | `tenant.read` | yes |
+| `MemberList` | `GET /v3.0/api/tenants/{id}/members` | Tenant | `members.read` |  |
+| `MemberUpdate` | `PUT /v3.0/api/tenants/{id}/members/{userId}` | Tenant | `members.manage` |  |
+| `MemberRemove` | `DELETE /v3.0/api/tenants/{id}/members/{userId}` | Tenant | `members.manage` |  |
+| `MemberPermissions` | `GET /v3.0/api/tenants/{id}/members/{userId}/permissions` | Tenant | `members.read` |  |
+| `InvitationList` | `GET /v3.0/api/tenants/{id}/invitations` | Tenant | `invitations.manage` |  |
+| `InvitationCreate` | `POST /v3.0/api/tenants/{id}/invitations` | Tenant | `invitations.manage` |  |
+| `InvitationRevoke` | `DELETE /v3.0/api/tenants/{id}/invitations/{invitationId}` | Tenant | `invitations.manage` |  |
+| `InboxList` | `GET /v3.0/api/invitations` | Authenticated |  |  |
+| `InboxAccept` | `POST /v3.0/api/invitations/{id}/accept` | Authenticated |  | yes |
+| `InboxDecline` | `POST /v3.0/api/invitations/{id}/decline` | Authenticated |  | yes |
+| `RoleList` | `GET /v3.0/api/roles` | Authenticated |  |  |
+| `AuditList` | `GET /v3.0/api/audit` | Tenant | `audit.read` |  |
+| `AuditRead` | `GET /v3.0/api/audit/{id}` | Tenant | `audit.read` |  |
+| `AuditDelete` | `DELETE /v3.0/api/audit/{id}` | Tenant | `audit.delete` |  |
+| `AuditDeleteByFilter` | `DELETE /v3.0/api/audit` | Tenant | `audit.delete` |  |
+| `RequestHistoryList` | `GET /v3.0/api/request-history` | Tenant | `requests.read` |  |
+| `RequestHistorySummary` | `GET /v3.0/api/request-history/summary` | Tenant | `requests.read` |  |
+| `RequestHistoryRead` | `GET /v3.0/api/request-history/{id}` | Tenant | `requests.read` |  |
+| `RequestHistoryDelete` | `DELETE /v3.0/api/request-history/{id}` | Tenant | `requests.delete` |  |
+| `RequestHistoryDeleteByFilter` | `DELETE /v3.0/api/request-history` | Tenant | `requests.delete` |  |
+| `BillingPlans` | `GET /v3.0/api/billing/plans` | Anonymous |  |  |
+| `BillingSubscription` | `GET /v3.0/api/billing/subscription` | Tenant | `billing.read` |  |
+| `BillingEntitlements` | `GET /v3.0/api/billing/entitlements` | Tenant | `billing.read` |  |
+| `BillingCheckout` | `POST /v3.0/api/billing/checkout` | Tenant | `billing.manage` | yes |
+| `BillingPortal` | `POST /v3.0/api/billing/portal` | Tenant | `billing.manage` | yes |
+| `BillingWebhook` | `POST /v3.0/api/billing/webhooks/{provider}` | Anonymous |  |  |
+| `MachineEnroll` | `POST /v3.0/api/machines/enroll` | Anonymous |  |  |
+| `MachineSignOut` | `POST /v3.0/api/machines/sign-out` | Anonymous |  |  |
+| `MachineList` | `GET /v3.0/api/machines` | Tenant | `machines.read` |  |
+| `MachineSummary` | `GET /v3.0/api/machines/summary` | Tenant | `machines.read` |  |
+| `MachineRead` | `GET /v3.0/api/machines/{id}` | Tenant | `machines.read` |  |
+| `MachineRename` | `PUT /v3.0/api/machines/{id}` | Tenant | `machines.manage.own` |  |
+| `MachineDelete` | `DELETE /v3.0/api/machines/{id}` | Tenant | `machines.manage.own` |  |
+| `MachineRevoke` | `POST /v3.0/api/machines/{id}/revoke` | Tenant | `machines.manage.own` |  |
+| `MachineConnections` | `GET /v3.0/api/machines/{id}/connections` | Tenant | `machines.read` |  |
+| `DeviceRegister` | `POST /v3.0/api/devices` | Tenant | `devices.own` |  |
+| `DeviceList` | `GET /v3.0/api/devices` | Tenant | `devices.own` |  |
+| `DeviceDelete` | `DELETE /v3.0/api/devices/{id}` | Tenant | `devices.own` |  |
+| `TicketCreate` | `POST /v3.0/api/ws-tickets` | Tenant | `tenant.read` |  |
+| `AdminStats` | `GET /v3.0/api/admin/stats` | System | `system.admin` |  |
+| `AdminUserList` | `GET /v3.0/api/admin/users` | System | `system.admin` |  |
+| `AdminUserRead` | `GET /v3.0/api/admin/users/{id}` | System | `system.admin` |  |
+| `AdminUserUpdate` | `PUT /v3.0/api/admin/users/{id}` | System | `system.admin` |  |
+| `AdminUserDelete` | `DELETE /v3.0/api/admin/users/{id}` | System | `system.admin` |  |
+| `AdminUserPasswordSet` | `PUT /v3.0/api/admin/users/{id}/password` | System | `system.admin` |  |
+| `AdminUserPasswordReset` | `POST /v3.0/api/admin/users/{id}/password-reset` | System | `system.admin` |  |
+| `AdminUserMfaReset` | `DELETE /v3.0/api/admin/users/{id}/mfa` | System | `system.admin` |  |
+| `AdminMachineList` | `GET /v3.0/api/admin/machines` | System | `system.admin` |  |
+| `AdminPlanList` | `GET /v3.0/api/admin/plans` | System | `system.admin` |  |
+| `AdminPlanCreate` | `POST /v3.0/api/admin/plans` | System | `system.admin` |  |
+| `AdminPlanUpdate` | `PUT /v3.0/api/admin/plans/{id}` | System | `system.admin` |  |
+| `AdminOverrideList` | `GET /v3.0/api/admin/accounts/{accountId}/overrides` | System | `system.admin` |  |
+| `AdminOverrideCreate` | `POST /v3.0/api/admin/accounts/{accountId}/overrides` | System | `system.admin` |  |
+| `AdminOverrideDelete` | `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}` | System | `system.admin` |  |
+| `AdminEmailTest` | `POST /v3.0/api/admin/email/test` | System | `system.admin` |  |
+| `AdminCredentialList` | `GET /v3.0/api/admin/credentials` | System | `system.admin` |  |
+| `AdminCredentialRevoke` | `DELETE /v3.0/api/admin/credentials/{id}` | System | `system.admin` |  |
+| `AdminSettingsRead` | `GET /v3.0/api/admin/settings` | System | `system.admin` |  |
+| `AdminSettingsFields` | `GET /v3.0/api/admin/settings/fields` | System | `system.admin` |  |
+| `AdminSettingsUpdate` | `PUT /v3.0/api/admin/settings` | System | `system.admin` |  |
+| `AdminRestart` | `POST /v3.0/api/admin/restart` | System | `system.admin` |  |
+| `RelayHttp` | `ANY /m/{machineId}/*` | Tenant | `machines.relay.own` |  |
+| `RelayWebSocket` | `WS /m/{machineId}/v3.0/ws` | Tenant | `machines.relay.own` |  |
+| `EventsConnect` | `WS /v3.0/events` | Tenant | `machines.read` |  |
+| `EventMachineOnline` | `EVENT machine.online` | Tenant | `machines.read` |  |
+| `EventMachineOffline` | `EVENT machine.offline` | Tenant | `machines.read` |  |
+| `EventMachineUpdated` | `EVENT machine.updated` | Tenant | `machines.read` |  |
+| `EventMachineRemoved` | `EVENT machine.removed` | Tenant | `machines.read` |  |
+| `EventMachineStatus` | `EVENT machine.status` | Tenant | `machines.read` |  |
+| `EventSubscriptionUpdated` | `EVENT subscription.updated` | Tenant | `billing.read` |  |
+| `TunnelConnect` | `WS /v3.0/tunnel` | Machine |  |  |
+| `TunnelTunnelHello` | `TUNNEL tunnel.hello` | Machine |  |  |
+| `TunnelTunnelWelcome` | `TUNNEL tunnel.welcome` | Machine |  |  |
+| `TunnelTunnelPing` | `TUNNEL tunnel.ping` | Machine |  |  |
+| `TunnelTunnelPong` | `TUNNEL tunnel.pong` | Machine |  |  |
+| `TunnelTunnelGoaway` | `TUNNEL tunnel.goaway` | Machine |  |  |
+| `TunnelHttpRequest` | `TUNNEL http.request` | Machine |  |  |
+| `TunnelHttpResponseStart` | `TUNNEL http.response.start` | Machine |  |  |
+| `TunnelHttpResponseChunk` | `TUNNEL http.response.chunk` | Machine |  |  |
+| `TunnelHttpResponseEnd` | `TUNNEL http.response.end` | Machine |  |  |
+| `TunnelHttpCancel` | `TUNNEL http.cancel` | Machine |  |  |
+| `TunnelWsOpen` | `TUNNEL ws.open` | Machine |  |  |
+| `TunnelWsOpened` | `TUNNEL ws.opened` | Machine |  |  |
+| `TunnelWsFrame` | `TUNNEL ws.frame` | Machine |  |  |
+| `TunnelWsClose` | `TUNNEL ws.close` | Machine |  |  |
+| `TunnelStreamError` | `TUNNEL stream.error` | Machine |  |  |
+| `TunnelMachineStatus` | `TUNNEL machine.status` | Machine |  |  |

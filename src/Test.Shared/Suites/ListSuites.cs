@@ -69,7 +69,14 @@ namespace Test.Shared.Suites
                             "/v3.0/api/admin/plans",
                             "/v3.0/api/admin/accounts/" + admin!.AccountId + "/overrides",
                             "/v3.0/api/audit",
-                            "/v3.0/api/request-history"
+                            "/v3.0/api/request-history",
+                            "/v3.0/api/tenants",
+                            "/v3.0/api/tenants/" + login.Tenant!.TenantId + "/members",
+                            "/v3.0/api/tenants/" + login.Tenant!.TenantId + "/invitations",
+                            "/v3.0/api/invitations",
+                            "/v3.0/api/roles",
+                            "/v3.0/api/account/credentials",
+                            "/v3.0/api/admin/credentials"
                         };
                         using (HttpClient client = f.BearerClient(login.AccessToken))
                         {

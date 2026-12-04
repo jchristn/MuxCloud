@@ -84,9 +84,29 @@ export interface LoginRequest {
   password: string;
   client?: ClientKind;
   deviceName?: string;
+  /** Tenant to sign in to; without it a user with several tenants gets a selection step. */
+  tenantId?: string;
 }
 
+/** A tenant the user belongs to, with their role there (REST_API.md "Tenants and permissions"). */
+export interface TenantSummary {
+  tenantId: string;
+  name: string;
+  role: string;
+  isPersonal: boolean;
+  joinedUtc: string;
+}
+
+/** `authenticated` issued a session; `tenant_selection_required` needs POST /auth/tenant first. */
+export type LoginStatus = 'authenticated' | 'tenant_selection_required';
+
 export interface LoginResponse {
+  status?: LoginStatus;
+  /** The session's tenant; absent while a tenant must be selected. */
+  tenant?: TenantSummary;
+  tenants?: TenantSummary[];
+  tenantSelectionToken?: string;
+  tenantSelectionExpiresUtc?: string;
   sessionId: string;
   user: User;
   accessToken?: string;
@@ -99,6 +119,26 @@ export interface MeResponse {
   user: User;
   sessionId: string;
   entitlements: Entitlements;
+  /** The session's tenant with the caller's role. */
+  tenant?: TenantSummary;
+  /** Effective permissions in the session's tenant, sorted. */
+  permissions?: string[];
+}
+
+/** 202 answer to sign in when the user has MFA on; finish with POST /auth/login/mfa. */
+export interface MfaRequiredResponse {
+  code: 'MfaRequired';
+  message: string;
+  mfaToken: string;
+  expiresUtc: string;
+}
+
+export interface PermissionsResponse {
+  tenantId: string;
+  tenantName: string;
+  userId: string;
+  role: string;
+  permissions: string[];
 }
 
 export interface VerifyResponse {
@@ -295,6 +335,11 @@ export interface AuditRecord {
   sourceIp?: string;
   requestId?: string;
   detail?: string;
+  /** Operation name (REST_API.md "Operation scopes"), on denial and bypass records. */
+  requestType?: string;
+  /** DeniedImplicit, DeniedExplicit, NotFound, or Bypass. */
+  authzResult?: string;
+  requiredPermission?: string;
   createdUtc: string;
 }
 

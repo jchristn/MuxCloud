@@ -65,6 +65,17 @@ namespace MuxCloud.Core.Services.Interfaces
         Task SendMachineRevokedAsync(User user, Machine machine, CancellationToken token = default);
 
         /// <summary>
+        /// Invite someone to a tenant.
+        /// </summary>
+        /// <param name="invitation">Invitation.</param>
+        /// <param name="tenantName">Tenant name.</param>
+        /// <param name="invitedBy">Who invited them (name or email).</param>
+        /// <param name="link">Invitations page of the web app.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default);
+
+        /// <summary>
         /// Confirm that the account was deleted.
         /// </summary>
         /// <param name="user">The deleted user.</param>

@@ -40,6 +40,7 @@ namespace Test.Shared.Suites
                         new PasswordChangedEmail { SupportAddress = "hello@latticetech.ai" },
                         new MachineEnrolledEmail { MachineName = "studio <mac>", Os = "macOS", SourceIp = "198.51.100.1", ReviewLink = "https://app.usemux.ai/machines/mch_x" },
                         new MachineRevokedEmail { MachineName = "studio" },
+                        new TenantInvitationEmail { TenantName = "Acme", InvitedBy = "Ada", Role = "member", Link = "https://app.usemux.ai/invitations" },
                         new AccountDeletedEmail { SupportAddress = "hello@latticetech.ai" },
                         new AdminTestEmail { NodeId = "node-1", Provider = "file" }
                     };

@@ -1,6 +1,7 @@
 namespace MuxCloud.Core.Responses
 {
     using System;
+    using System.Collections.Generic;
     using System.Text.Json.Serialization;
     using MuxCloud.Core.Models;
 
@@ -28,6 +29,18 @@ namespace MuxCloud.Core.Responses
         /// </summary>
         [JsonPropertyName("entitlements")]
         public EffectiveEntitlements Entitlements { get; set; } = new EffectiveEntitlements();
+
+        /// <summary>
+        /// Tenant the session acts in, with the caller's role.
+        /// </summary>
+        [JsonPropertyName("tenant")]
+        public TenantDto Tenant { get; set; } = new TenantDto();
+
+        /// <summary>
+        /// The caller's effective permissions in the tenant, sorted. Never null.
+        /// </summary>
+        [JsonPropertyName("permissions")]
+        public List<string> Permissions { get; set; } = new List<string>();
 
         #endregion
     }

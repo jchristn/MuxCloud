@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Events
     using System.Net.WebSockets;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Authorization;
     using MuxCloud.Server.Http;
     using MuxCloud.Server.Relay;
     using WatsonWebserver.Core;
@@ -58,11 +59,11 @@ namespace MuxCloud.Server.Events
             ArgumentNullException.ThrowIfNull(ctx);
             ArgumentNullException.ThrowIfNull(session);
             RequestContext? rc = await WebSocketAuth.AuthenticateAsync(ctx, _Server).ConfigureAwait(false);
-            if (rc?.Principal == null)
+            if (rc?.Principal == null || !rc.Principal.Has(OperationScopeMap.Get(RequestTypeEnum.EventsConnect).Permission!))
             {
                 try
                 {
-                    await session.CloseAsync((WebSocketCloseStatus)4401, "authentication required", CancellationToken.None).ConfigureAwait(false);
+                    await session.CloseAsync((WebSocketCloseStatus)(rc?.Principal == null ? 4401 : 4403), rc?.Principal == null ? "authentication required" : "permission required", CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (Exception)
                 {
@@ -71,12 +72,12 @@ namespace MuxCloud.Server.Events
                 return;
             }
 
-            EventSubscriber subscriber = new EventSubscriber(rc.Principal.User.Id, session);
+            EventSubscriber subscriber = new EventSubscriber(rc.Principal.User.Id, rc.Principal.TenantId, session);
             using (CancellationTokenSource lifetime = CancellationTokenSource.CreateLinkedTokenSource(ctx.Token))
             {
                 Task pump = Task.Run(() => subscriber.PumpAsync(lifetime.Token), CancellationToken.None);
                 _Server.Events.Add(subscriber);
-                subscriber.Enqueue(ServerJson.Serialize(new EventMessage { Type = "server.connected", UserId = rc.Principal.User.Id, HeartbeatSeconds = HeartbeatSeconds }));
+                subscriber.Enqueue(ServerJson.Serialize(new EventMessage { Type = "server.connected", UserId = rc.Principal.User.Id, TenantId = rc.Principal.TenantId, HeartbeatSeconds = HeartbeatSeconds }));
                 Task beat = Task.Run(() => HeartbeatAsync(subscriber, lifetime.Token), CancellationToken.None);
                 try
                 {

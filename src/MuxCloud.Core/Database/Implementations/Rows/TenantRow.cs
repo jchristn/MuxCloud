@@ -20,17 +20,17 @@ namespace MuxCloud.Core.Database.Implementations.Rows
         /// <summary>
         /// Comma-separated column list.
         /// </summary>
-        public const string Columns = "id, account_id, name, active, is_protected, created_utc, last_update_utc";
+        public const string Columns = "id, account_id, name, active, is_protected, created_utc, last_update_utc, is_personal";
 
         /// <summary>
         /// Insert statement.
         /// </summary>
-        public const string Insert = "INSERT INTO tenants (id, account_id, name, active, is_protected, created_utc, last_update_utc) VALUES (@id, @account_id, @name, @active, @is_protected, @created_utc, @last_update_utc)";
+        public const string Insert = "INSERT INTO tenants (id, account_id, name, active, is_protected, created_utc, last_update_utc, is_personal) VALUES (@id, @account_id, @name, @active, @is_protected, @created_utc, @last_update_utc, @is_personal)";
 
         /// <summary>
         /// Update-by-identifier statement.
         /// </summary>
-        public const string Update = "UPDATE tenants SET account_id = @account_id, name = @name, active = @active, is_protected = @is_protected, created_utc = @created_utc, last_update_utc = @last_update_utc WHERE id = @id";
+        public const string Update = "UPDATE tenants SET account_id = @account_id, name = @name, active = @active, is_protected = @is_protected, created_utc = @created_utc, last_update_utc = @last_update_utc, is_personal = @is_personal WHERE id = @id";
 
         #endregion
 
@@ -52,7 +52,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 Active = Converters.Bool(reader, "active"),
                 IsProtected = Converters.Bool(reader, "is_protected"),
                 CreatedUtc = Converters.Utc(reader, "created_utc"),
-                LastUpdateUtc = Converters.Utc(reader, "last_update_utc")
+                LastUpdateUtc = Converters.Utc(reader, "last_update_utc"),
+                IsPersonal = Converters.Bool(reader, "is_personal")
             };
         }
 
@@ -71,7 +72,8 @@ namespace MuxCloud.Core.Database.Implementations.Rows
                 .Add("active", item.Active)
                 .Add("is_protected", item.IsProtected)
                 .Add("created_utc", item.CreatedUtc)
-                .Add("last_update_utc", item.LastUpdateUtc);
+                .Add("last_update_utc", item.LastUpdateUtc)
+                .Add("is_personal", item.IsPersonal);
         }
 
         #endregion

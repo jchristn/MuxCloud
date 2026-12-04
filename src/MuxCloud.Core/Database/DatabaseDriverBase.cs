@@ -95,6 +95,31 @@ namespace MuxCloud.Core.Database
         public IDeviceMethods Devices { get; protected set; }
 
         /// <summary>
+        /// Tenant membership methods.
+        /// </summary>
+        public ITenantMembershipMethods Memberships { get; protected set; }
+
+        /// <summary>
+        /// Role, permission, and grant methods.
+        /// </summary>
+        public IRoleMethods Roles { get; protected set; }
+
+        /// <summary>
+        /// Tenant invitation methods.
+        /// </summary>
+        public IInvitationMethods Invitations { get; protected set; }
+
+        /// <summary>
+        /// API key credential methods.
+        /// </summary>
+        public ICredentialMethods Credentials { get; protected set; }
+
+        /// <summary>
+        /// MFA factor and recovery code methods.
+        /// </summary>
+        public IMfaMethods Mfa { get; protected set; }
+
+        /// <summary>
         /// Cascading deletes, each in one transaction.
         /// </summary>
         public ICascadeMethods Cascades { get; protected set; }
@@ -136,6 +161,11 @@ namespace MuxCloud.Core.Database
             Audit = new AuditMethods(Executor);
             RequestHistory = new RequestHistoryMethods(Executor);
             Devices = new DeviceMethods(Executor);
+            Memberships = new TenantMembershipMethods(Executor);
+            Roles = new RoleMethods(Executor);
+            Invitations = new InvitationMethods(Executor);
+            Credentials = new CredentialMethods(Executor);
+            Mfa = new MfaMethods(Executor);
             Cascades = new CascadeMethods(Executor);
         }
 

@@ -130,6 +130,26 @@ namespace MuxCloud.Core.Exceptions
         /// </summary>
         public const string Timeout = "Timeout";
 
+        /// <summary>
+        /// The password was right and the account uses MFA: finish with the code (202 at login).
+        /// </summary>
+        public const string MfaRequired = "MfaRequired";
+
+        /// <summary>
+        /// The MFA code or recovery code is wrong, already used, or MFA is not set up (400).
+        /// </summary>
+        public const string InvalidMfaCode = "InvalidMfaCode";
+
+        /// <summary>
+        /// The user belongs to several tenants and the request did not say which (409).
+        /// </summary>
+        public const string TenantSelectionRequired = "TenantSelectionRequired";
+
+        /// <summary>
+        /// The change would leave a tenant without an owner (409).
+        /// </summary>
+        public const string LastOwner = "LastOwner";
+
         #endregion
     }
 }

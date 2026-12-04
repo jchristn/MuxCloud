@@ -257,7 +257,8 @@ namespace MuxCloud.Core.Database.Mysql.Queries
                     "CREATE INDEX ix_devices_user ON devices (tenant_id, user_id)",
                     "CREATE INDEX ix_devices_token ON devices (expo_push_token)"
                 })),
-                new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3()))
+                new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3())),
+                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(MysqlMigration4Queries.Statements()))
             };
         }
 

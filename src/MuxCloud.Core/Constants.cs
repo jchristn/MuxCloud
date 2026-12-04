@@ -61,6 +61,66 @@ namespace MuxCloud.Core
         public const string PasswordResetTokenPrefix = "pwr_";
 
         /// <summary>
+        /// Tenant membership identifier prefix.
+        /// </summary>
+        public const string MembershipPrefix = "tmb_";
+
+        /// <summary>
+        /// Role identifier prefix.
+        /// </summary>
+        public const string RolePrefix = "rol_";
+
+        /// <summary>
+        /// Permission identifier prefix.
+        /// </summary>
+        public const string PermissionPrefix = "prm_";
+
+        /// <summary>
+        /// Role permission grant identifier prefix.
+        /// </summary>
+        public const string RolePermissionPrefix = "rpm_";
+
+        /// <summary>
+        /// Invitation identifier prefix.
+        /// </summary>
+        public const string InvitationPrefix = "inv_";
+
+        /// <summary>
+        /// Credential identifier prefix.
+        /// </summary>
+        public const string CredentialPrefix = "crd_";
+
+        /// <summary>
+        /// Credential access key prefix.
+        /// </summary>
+        public const string AccessKeyPrefix = "access_";
+
+        /// <summary>
+        /// Credential secret key prefix.
+        /// </summary>
+        public const string SecretKeyPrefix = "secret_";
+
+        /// <summary>
+        /// MFA factor identifier prefix.
+        /// </summary>
+        public const string MfaFactorPrefix = "mfa_";
+
+        /// <summary>
+        /// MFA recovery code identifier prefix.
+        /// </summary>
+        public const string RecoveryCodePrefix = "mrc_";
+
+        /// <summary>
+        /// Tenant selection token value prefix (sign in with several tenants).
+        /// </summary>
+        public const string TenantSelectionTokenPrefix = "tsl_";
+
+        /// <summary>
+        /// MFA challenge token value prefix (sign in with MFA on).
+        /// </summary>
+        public const string MfaChallengeTokenPrefix = "mfc_";
+
+        /// <summary>
         /// Machine identifier prefix.
         /// </summary>
         public const string MachinePrefix = "mch_";
