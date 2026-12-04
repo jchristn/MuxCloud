@@ -146,28 +146,28 @@ namespace MuxCloud.Email
         public Task SendVerificationAsync(User user, string link, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new VerifyEmailEmail { FirstName = user.FirstName, Link = link }, token);
+            return SendAsync(user.Email, new VerifyEmailEmail { Locale = user.Locale, FirstName = user.FirstName, Link = link }, token);
         }
 
         /// <inheritdoc />
         public Task SendWelcomeAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new WelcomeEmail { FirstName = user.FirstName, DashboardUrl = _Settings.Server.PublicUrl + "/machines" }, token);
+            return SendAsync(user.Email, new WelcomeEmail { Locale = user.Locale, FirstName = user.FirstName, DashboardUrl = _Settings.Server.PublicUrl + "/machines" }, token);
         }
 
         /// <inheritdoc />
         public Task SendPasswordResetAsync(User user, string link, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new PasswordResetEmail { FirstName = user.FirstName, Link = link }, token);
+            return SendAsync(user.Email, new PasswordResetEmail { Locale = user.Locale, FirstName = user.FirstName, Link = link }, token);
         }
 
         /// <inheritdoc />
         public Task SendPasswordChangedAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new PasswordChangedEmail { FirstName = user.FirstName, ChangedUtc = DateTime.UtcNow, SupportAddress = _Settings.Email.SupportAddress }, token);
+            return SendAsync(user.Email, new PasswordChangedEmail { Locale = user.Locale, FirstName = user.FirstName, ChangedUtc = DateTime.UtcNow, SupportAddress = _Settings.Email.SupportAddress }, token);
         }
 
         /// <inheritdoc />
@@ -177,6 +177,7 @@ namespace MuxCloud.Email
             ArgumentNullException.ThrowIfNull(machine);
             return SendAsync(user.Email, new MachineEnrolledEmail
             {
+                Locale = user.Locale,
                 FirstName = user.FirstName,
                 MachineName = machine.Name,
                 Hostname = machine.Hostname,
@@ -192,27 +193,27 @@ namespace MuxCloud.Email
         {
             ArgumentNullException.ThrowIfNull(user);
             ArgumentNullException.ThrowIfNull(machine);
-            return SendAsync(user.Email, new MachineRevokedEmail { FirstName = user.FirstName, MachineName = machine.Name }, token);
+            return SendAsync(user.Email, new MachineRevokedEmail { Locale = user.Locale, FirstName = user.FirstName, MachineName = machine.Name }, token);
         }
 
         /// <inheritdoc />
-        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, string locale, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(invitation);
-            return SendAsync(invitation.Email, new TenantInvitationEmail { TenantName = tenantName, InvitedBy = invitedBy, Role = invitation.Role, Link = link, ExpiresDays = InvitationService.ExpiryDays }, token);
+            return SendAsync(invitation.Email, new TenantInvitationEmail { Locale = locale, TenantName = tenantName, InvitedBy = invitedBy, Role = invitation.Role, Link = link, ExpiresDays = InvitationService.ExpiryDays }, token);
         }
 
         /// <inheritdoc />
         public Task SendAccountDeletedAsync(User user, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new AccountDeletedEmail { FirstName = user.FirstName, SupportAddress = _Settings.Email.SupportAddress }, token);
+            return SendAsync(user.Email, new AccountDeletedEmail { Locale = user.Locale, FirstName = user.FirstName, SupportAddress = _Settings.Email.SupportAddress }, token);
         }
 
         /// <inheritdoc />
-        public Task<bool> SendTestAsync(string to, CancellationToken token = default)
+        public Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default)
         {
-            return SendAsync(to, new AdminTestEmail { NodeId = _Settings.Server.NodeId, Provider = Provider.Name }, token);
+            return SendAsync(to, new AdminTestEmail { Locale = locale, NodeId = _Settings.Server.NodeId, Provider = Provider.Name }, token);
         }
 
         #endregion

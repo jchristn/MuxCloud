@@ -69,11 +69,34 @@ namespace MuxCloud.Core.Services
         /// <param name="token">Cancellation token.</param>
         /// <returns>Updated user.</returns>
         /// <exception cref="MuxCloudException">400 when a value is too long.</exception>
-        public async Task<User> UpdateProfileAsync(User user, string? firstName, string? lastName, CancellationToken token = default)
+        public Task<User> UpdateProfileAsync(User user, string? firstName, string? lastName, CancellationToken token = default)
+        {
+            return UpdateProfileAsync(user, firstName, lastName, null, token);
+        }
+
+        /// <summary>
+        /// Update a user's name and preferred locale.
+        /// </summary>
+        /// <param name="user">User.</param>
+        /// <param name="firstName">First name, or null to keep.</param>
+        /// <param name="lastName">Last name, or null to keep.</param>
+        /// <param name="locale">Locale (a supported code or a regional tag of one), or null to keep.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Updated user.</returns>
+        /// <exception cref="MuxCloudException">400 when a value is too long or the locale is not supported.</exception>
+        public async Task<User> UpdateProfileAsync(User user, string? firstName, string? lastName, string? locale, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
+            string? code = null;
+            if (locale != null)
+            {
+                code = SupportedLocales.TryNormalize(locale);
+                if (code == null) throw InvalidInputException.ForField("locale", "Invalid", "locale must be one of " + String.Join(", ", SupportedLocales.All) + ".");
+            }
+
             if (firstName != null) user.FirstName = AccountInput.Limit(firstName, 100, "firstName");
             if (lastName != null) user.LastName = AccountInput.Limit(lastName, 100, "lastName");
+            if (code != null) user.Locale = code;
             return await _Db.Users.UpdateAsync(user, token).ConfigureAwait(false);
         }
 

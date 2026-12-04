@@ -34,10 +34,10 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Your Mux Cloud account was deleted", Preheader = "Your machines were disconnected and your account data removed.", Heading = "Your account was deleted" };
+            EmailDocument d = NewDocument();
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock("Your Mux Cloud account and its machine list were deleted, and every machine was disconnected. Conversations were never stored by Mux Cloud; they remain on your machines."));
-            d.Blocks.Add(new EmailParagraphBlock("If you did not ask for this, email " + SupportAddress + "."));
+            d.Blocks.Add(new EmailParagraphBlock(Text("account_deleted.body")));
+            d.Blocks.Add(new EmailParagraphBlock(Text("account_deleted.support", "supportAddress", SupportAddress)));
             return d;
         }
 

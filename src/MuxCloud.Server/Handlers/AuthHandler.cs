@@ -7,6 +7,7 @@ namespace MuxCloud.Server.Handlers
     using MuxCloud.Core;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
+    using MuxCloud.Core.Helpers;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Responses;
@@ -48,6 +49,7 @@ namespace MuxCloud.Server.Handlers
         public async Task SignupAsync(HttpContextBase ctx, RequestContext rc)
         {
             SignupRequest request = Api.ReadJson<SignupRequest>(ctx, rc);
+            request.Locale = SupportedLocales.TryNormalize(request.Locale) ?? SupportedLocales.FromAcceptLanguage(ctx.Request.RetrieveHeaderValue("Accept-Language")) ?? SupportedLocales.Default;
             User user = await _Server.Signups.SignupAsync(request, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 201, new SignupResponse { UserId = user.Id, Email = user.Email, Status = user.EmailVerifiedUtc == null ? "pending_verification" : "active" }).ConfigureAwait(false);
         }

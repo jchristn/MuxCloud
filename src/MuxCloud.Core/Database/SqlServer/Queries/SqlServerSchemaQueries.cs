@@ -286,7 +286,8 @@ namespace MuxCloud.Core.Database.SqlServer.Queries
                     "CREATE INDEX ix_devices_token ON devices (expo_push_token)"
                 }),
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3()),
-                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", SqlServerMigration4Queries.Statements())
+                new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", SqlServerMigration4Queries.Statements()),
+                new SchemaMigration(5, "User locale", new List<string> { "IF COL_LENGTH(N'users', N'locale') IS NULL\nALTER TABLE users ADD locale NVARCHAR(16) NOT NULL CONSTRAINT df_users_locale DEFAULT N'en'" })
             };
         }
 

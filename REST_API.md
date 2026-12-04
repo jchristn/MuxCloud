@@ -177,7 +177,8 @@ Request:
   "password": "correct horse battery staple",
   "firstName": "Ada",
   "lastName": "Lovelace",
-  "acceptTerms": true
+  "acceptTerms": true,
+  "locale": "de"
 }
 ```
 
@@ -187,6 +188,9 @@ Request:
 | `password` | Required, 10 to 256 characters |
 | `firstName`, `lastName` | Optional, at most 100 characters each |
 | `acceptTerms` | Must be `true`. The accepted terms version is recorded on the user. |
+| `locale` | Optional. The language for the user's email, a BCP 47 tag. When absent or unsupported, the best supported language in the request's `Accept-Language` header is stored (q weights honored), else `en`. |
+
+Supported locales, the same 12 as the dashboard: `en`, `es`, `pt`, `fr`, `it`, `de`, `zh`, `ar`, `ru`, `ms`, `hi`, `ja`. A regional tag stores its language (`pt-BR` stores `pt`, `zh-Hans` stores `zh`). Every email Mux Cloud sends (verification, welcome, password reset and change, machine connected and revoked, and account deleted) is written in the recipient's stored locale. The administrator test message uses the requesting administrator's locale, and an invitation is written in the invitee's locale when they already have an account, else in the inviter's.
 
 Responses:
 
@@ -345,7 +349,7 @@ Authenticated. Returns the current user, session, the session's tenant with the 
 ```json
 200
 {
-  "user": { "id": "usr_...", "email": "ada@example.com", "firstName": "Ada", "lastName": "Lovelace", "emailVerified": true, "isAdmin": false, "tenantId": "ten_...", "accountId": "acct_...", "createdUtc": "..." },
+  "user": { "id": "usr_...", "email": "ada@example.com", "firstName": "Ada", "lastName": "Lovelace", "emailVerified": true, "isAdmin": false, "tenantId": "ten_...", "accountId": "acct_...", "createdUtc": "...", "locale": "en" },
   "sessionId": "ses_...",
   "entitlements": { "accountId": "acct_...", "planCode": "free", "features": [ { "key": "web.access", "enabled": true, "limit": null } ] },
   "tenant": { "tenantId": "ten_...", "name": "Studio", "role": "member", "isPersonal": false, "joinedUtc": "..." },
@@ -362,7 +366,7 @@ All routes are authenticated and act on the current user. API key credentials ca
 | Route | Request | Response |
 | --- | --- | --- |
 | `GET /v3.0/api/account` | none | `200` user object |
-| `PUT /v3.0/api/account` | `{ "firstName": "Ada", "lastName": "Lovelace" }` | `200` user object |
+| `PUT /v3.0/api/account` | `{ "firstName": "Ada", "lastName": "Lovelace", "locale": "ja" }`; each field is optional and an absent or null field is unchanged | `200` user object. `locale` must be a supported locale or a regional tag of one (see signup); anything else is `400 BadRequest` with `field` `locale`, and nothing changes. |
 | `POST /v3.0/api/account/password` | `{ "currentPassword": "...", "newPassword": "..." }` | `204`. Revokes every other session and sends a "password changed" email. `401 InvalidCredentials` if the current password is wrong. |
 | `GET /v3.0/api/account/sessions` | paging | `200` page of session objects |
 | `DELETE /v3.0/api/account/sessions/{id}` | none | `204` |
@@ -838,11 +842,12 @@ User object (the admin routes and `GET /v3.0/api/account` return the same shape)
   "tenantId": "ten_...",
   "accountId": "acct_...",
   "lastLoginUtc": "2026-11-18T09:00:00.0000000Z",
-  "createdUtc": "2026-11-17T18:00:00.0000000Z"
+  "createdUtc": "2026-11-17T18:00:00.0000000Z",
+  "locale": "en"
 }
 ```
 
-`active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in.
+`active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in. `locale` is the language of the user's email (see signup).
 
 Entitlement override (the override routes return these; `limit` and `expiresUtc` are always present):
 

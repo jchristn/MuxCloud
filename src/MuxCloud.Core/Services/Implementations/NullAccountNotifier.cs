@@ -49,7 +49,7 @@ namespace MuxCloud.Core.Services.Implementations
         }
 
         /// <inheritdoc />
-        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, string locale, CancellationToken token = default)
         {
             return Task.CompletedTask;
         }
@@ -61,7 +61,7 @@ namespace MuxCloud.Core.Services.Implementations
         }
 
         /// <inheritdoc />
-        public Task<bool> SendTestAsync(string to, CancellationToken token = default)
+        public Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default)
         {
             return Task.FromResult(false);
         }

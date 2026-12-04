@@ -30,6 +30,11 @@ namespace MuxCloud.Email
         /// </summary>
         public List<EmailBlock> Blocks { get; } = new List<EmailBlock>();
 
+        /// <summary>
+        /// Locale the document is written in; the layout's footer and the page language follow it. Default en.
+        /// </summary>
+        public string Locale { get; set; } = "en";
+
         #endregion
     }
 }

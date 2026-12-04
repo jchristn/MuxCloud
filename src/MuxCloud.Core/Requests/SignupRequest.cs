@@ -40,6 +40,13 @@ namespace MuxCloud.Core.Requests
         [JsonPropertyName("acceptTerms")]
         public bool AcceptTerms { get; set; } = false;
 
+        /// <summary>
+        /// Preferred locale for email, a BCP 47 tag; optional. When absent the request's Accept-Language header decides,
+        /// and en is the fallback. Unsupported values fall back the same way.
+        /// </summary>
+        [JsonPropertyName("locale")]
+        public string? Locale { get; set; } = null;
+
         #endregion
     }
 }

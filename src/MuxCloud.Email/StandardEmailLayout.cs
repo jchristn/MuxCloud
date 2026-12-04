@@ -5,6 +5,8 @@ namespace MuxCloud.Email
     using System.Linq;
     using System.Text;
     using HtmlPageBuilder;
+    using MuxCloud.Core.Helpers;
+    using MuxCloud.Email.Localization;
 
     /// <summary>
     /// The Mux Cloud email layout (modeled on TrellisKit's): a complete, inline-styled HTML document with the logo, heading, body blocks,
@@ -81,20 +83,20 @@ namespace MuxCloud.Email
                 StringBuilder footer = new StringBuilder();
                 footer.Append(b.ParagraphText(brand.Name, classId: "muted", style: muted + ";font-weight:600"));
                 if (!String.IsNullOrWhiteSpace(brand.SupportEmail))
-                    footer.Append(b.ParagraphHtml(builder.Text("Questions? ").ToString() + b.LinkText(brand.SupportEmail.Trim(), "mailto:" + brand.SupportEmail.Trim(), false, style: "color:" + primary), classId: "muted", style: muted));
+                    footer.Append(b.ParagraphHtml(builder.Text(EmailStrings.Format(document.Locale, "layout.questions") + " ").ToString() + b.LinkText(brand.SupportEmail.Trim(), "mailto:" + brand.SupportEmail.Trim(), false, style: "color:" + primary), classId: "muted", style: muted));
                 if (!String.IsNullOrWhiteSpace(brand.PostalAddress))
                     footer.Append(b.ParagraphText(brand.PostalAddress.Trim(), classId: "muted", style: muted));
                 List<string> links = new List<string>();
-                if (brand.PrivacyUrl != null && EmailStyle.IsHttpUrl(brand.PrivacyUrl)) links.Add(b.LinkText("Privacy policy", brand.PrivacyUrl, false, style: "color:" + primary));
-                if (brand.TermsUrl != null && EmailStyle.IsHttpUrl(brand.TermsUrl)) links.Add(b.LinkText("Terms of service", brand.TermsUrl, false, style: "color:" + primary));
-                if (brand.PreferencesUrl != null && EmailStyle.IsHttpUrl(brand.PreferencesUrl)) links.Add(b.LinkText("Email preferences", brand.PreferencesUrl, false, style: "color:" + primary));
+                if (brand.PrivacyUrl != null && EmailStyle.IsHttpUrl(brand.PrivacyUrl)) links.Add(b.LinkText(EmailStrings.Format(document.Locale, "layout.privacy"), brand.PrivacyUrl, false, style: "color:" + primary));
+                if (brand.TermsUrl != null && EmailStyle.IsHttpUrl(brand.TermsUrl)) links.Add(b.LinkText(EmailStrings.Format(document.Locale, "layout.terms"), brand.TermsUrl, false, style: "color:" + primary));
+                if (brand.PreferencesUrl != null && EmailStyle.IsHttpUrl(brand.PreferencesUrl)) links.Add(b.LinkText(EmailStrings.Format(document.Locale, "layout.preferences"), brand.PreferencesUrl, false, style: "color:" + primary));
                 if (links.Count > 0) footer.Append(b.ParagraphHtml(String.Join(builder.Text(" | ").ToString(), links), classId: "muted", style: muted));
 
                 string card = b.DivHtml(inner.ToString() + b.ElementHtml("hr", String.Empty, style: "border:0;border-top:1px solid " + EmailStyle.BorderColor + ";margin:24px 0") + footer.ToString(),
-                    classId: "card", style: "max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px;box-sizing:border-box");
+                    classId: "card", style: (SupportedLocales.IsRightToLeft(document.Locale) ? "direction:rtl;text-align:right;" : String.Empty) + "max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;padding:32px;box-sizing:border-box");
                 string preheader = OneLine(document.Preheader);
                 return builder.Page()
-                    .WithLanguage("en")
+                    .WithLanguage(SupportedLocales.Normalize(document.Locale))
                     .WithTitle(OneLine(document.Subject))
                     .WithHead(h => h
                         .AddRawElement("<meta charset=\"utf-8\">")
@@ -122,7 +124,7 @@ namespace MuxCloud.Email
             text.Append("-- \n").Append(brand.Name).Append('\n');
             if (!String.IsNullOrWhiteSpace(brand.SupportEmail)) text.Append(brand.SupportEmail.Trim()).Append('\n');
             if (!String.IsNullOrWhiteSpace(brand.PostalAddress)) text.Append(brand.PostalAddress.Trim()).Append('\n');
-            if (brand.PreferencesUrl != null) text.Append("Email preferences: ").Append(brand.PreferencesUrl).Append('\n');
+            if (brand.PreferencesUrl != null) text.Append(EmailStrings.Format(document.Locale, "layout.preferences")).Append(": ").Append(brand.PreferencesUrl).Append('\n');
             return text.ToString();
         }
 

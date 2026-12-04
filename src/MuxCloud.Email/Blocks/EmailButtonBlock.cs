@@ -25,6 +25,11 @@ namespace MuxCloud.Email.Blocks
         /// </summary>
         public bool ShowFallbackLink { get; set; } = true;
 
+        /// <summary>
+        /// Text before the fallback link. Default the English line; templates set the localized one.
+        /// </summary>
+        public string FallbackText { get; set; } = "If the button does not work, copy this link into your browser:";
+
         #endregion
 
         #region Constructors-and-Factories
@@ -53,7 +58,7 @@ namespace MuxCloud.Email.Blocks
             string html = "<p style=\"margin:8px 0 24px\"><a href=\"" + href + "\" style=\"display:inline-block;background:" + style.Primary + ";color:" + style.OnPrimary +
                 ";text-decoration:none;font-weight:600;padding:12px 20px;border-radius:6px;font-family:" + EmailStyle.FontFamily + "\">" + EmailStyle.Encode(Label) + "</a></p>";
             if (ShowFallbackLink)
-                html += "<p class=\"muted\" style=\"" + style.Muted + "\">" + EmailStyle.Encode("If the button does not work, copy this link into your browser: ") +
+                html += "<p class=\"muted\" style=\"" + style.Muted + "\">" + EmailStyle.Encode((FallbackText ?? String.Empty).Trim() + " ") +
                     "<a href=\"" + href + "\" style=\"color:" + style.Primary + ";word-break:break-all\">" + href + "</a></p>";
             return html;
         }

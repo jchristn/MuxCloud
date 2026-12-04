@@ -102,6 +102,7 @@ namespace MuxCloud.Core.Services
                 TermsVersion = _Settings.Auth.TermsVersion,
                 TermsAcceptedUtc = now,
                 IsTenantAdmin = true,
+                Locale = SupportedLocales.Normalize(request.Locale),
                 EmailVerifiedUtc = _Settings.Auth.RequireEmailVerification ? null : now
             };
             _Passwords.ApplyPassword(user, request.Password!);

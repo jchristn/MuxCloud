@@ -34,11 +34,11 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Confirm your email for Mux Cloud", Preheader = "One click and your machines are a sign-in away.", Heading = "Confirm your email address" };
+            EmailDocument d = NewDocument();
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock("Thanks for signing up for Mux Cloud. Confirm this address and you can connect your machines and use mux from your browser or phone."));
-            d.Blocks.Add(new EmailButtonBlock("Confirm email", Link));
-            d.Blocks.Add(new EmailParagraphBlock("The link works once and expires in 48 hours. If you did not create an account, ignore this email."));
+            d.Blocks.Add(new EmailParagraphBlock(Text("verify_email.intro")));
+            d.Blocks.Add(Button("verify_email.button", Link));
+            d.Blocks.Add(new EmailParagraphBlock(Text("verify_email.expiry")));
             return d;
         }
 

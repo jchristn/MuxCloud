@@ -32,7 +32,8 @@ namespace MuxCloud.Core.Responses
                 TenantId = user.TenantId,
                 AccountId = user.AccountId,
                 LastLoginUtc = user.LastLoginUtc,
-                CreatedUtc = user.CreatedUtc
+                CreatedUtc = user.CreatedUtc,
+                Locale = user.Locale
             };
         }
 

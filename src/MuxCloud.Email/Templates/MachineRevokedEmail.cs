@@ -34,9 +34,9 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = "Machine removed from Mux Cloud: " + MachineName, Preheader = "It can no longer connect until it signs in again.", Heading = "A machine was revoked" };
+            EmailDocument d = NewDocument("machineName", MachineName);
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
-            d.Blocks.Add(new EmailParagraphBlock(MachineName + " was revoked and disconnected from your Mux Cloud account. To use it remotely again, sign in to Mux Cloud from mux on that machine."));
+            d.Blocks.Add(new EmailParagraphBlock(Text("machine_revoked.body", "machineName", MachineName)));
             return d;
         }
 

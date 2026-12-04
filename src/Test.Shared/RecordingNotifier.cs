@@ -77,7 +77,7 @@ namespace Test.Shared
         }
 
         /// <inheritdoc />
-        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default)
+        public Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, string locale, CancellationToken token = default)
         {
             Sent.Enqueue("invitation|" + invitation.Email + "|" + invitation.Id + "|" + tenantName);
             return Task.CompletedTask;
@@ -91,7 +91,7 @@ namespace Test.Shared
         }
 
         /// <inheritdoc />
-        public Task<bool> SendTestAsync(string to, CancellationToken token = default)
+        public Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default)
         {
             Sent.Enqueue("test|" + to + "|");
             return Task.FromResult(true);

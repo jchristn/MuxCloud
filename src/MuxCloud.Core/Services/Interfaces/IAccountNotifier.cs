@@ -71,9 +71,10 @@ namespace MuxCloud.Core.Services.Interfaces
         /// <param name="tenantName">Tenant name.</param>
         /// <param name="invitedBy">Who invited them (name or email).</param>
         /// <param name="link">Invitations page of the web app.</param>
+        /// <param name="locale">Locale to write in: the invitee's when they already have an account, else the inviter's.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
-        Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, CancellationToken token = default);
+        Task SendInvitationAsync(Invitation invitation, string tenantName, string invitedBy, string link, string locale, CancellationToken token = default);
 
         /// <summary>
         /// Confirm that the account was deleted.
@@ -87,8 +88,9 @@ namespace MuxCloud.Core.Services.Interfaces
         /// Send the administrative test message.
         /// </summary>
         /// <param name="to">Recipient.</param>
+        /// <param name="locale">Locale to write in, normally the requesting administrator's.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>True when the message was accepted for delivery.</returns>
-        Task<bool> SendTestAsync(string to, CancellationToken token = default);
+        Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default);
     }
 }

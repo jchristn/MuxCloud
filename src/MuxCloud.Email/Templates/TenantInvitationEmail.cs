@@ -48,10 +48,10 @@ namespace MuxCloud.Email.Templates
         /// <inheritdoc />
         public override EmailDocument Compose()
         {
-            EmailDocument d = new EmailDocument { Subject = InvitedBy + " invited you to " + TenantName + " on Mux Cloud", Preheader = "Join as " + Role + ".", Heading = "You are invited to " + TenantName };
-            d.Blocks.Add(new EmailParagraphBlock(InvitedBy + " invited you to join " + TenantName + " on Mux Cloud as " + Role + ". Sign in or create an account with this email address, then accept the invitation."));
-            d.Blocks.Add(new EmailButtonBlock("Review the invitation", Link));
-            d.Blocks.Add(new EmailParagraphBlock("The invitation expires in " + ExpiresDays + " days. If you did not expect it, you can ignore this email."));
+            EmailDocument d = NewDocument("invitedBy", InvitedBy, "tenantName", TenantName, "role", Role);
+            d.Blocks.Add(new EmailParagraphBlock(Text("tenant_invitation.body", "invitedBy", InvitedBy, "tenantName", TenantName, "role", Role)));
+            d.Blocks.Add(Button("tenant_invitation.button", Link));
+            d.Blocks.Add(new EmailParagraphBlock(Text("tenant_invitation.expiry", "days", ExpiresDays.ToString(System.Globalization.CultureInfo.InvariantCulture))));
             return d;
         }
 
