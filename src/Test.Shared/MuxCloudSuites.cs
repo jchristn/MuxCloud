@@ -44,6 +44,7 @@ namespace Test.Shared
                     PipelineSuites.LegacyClients(),
                     ListSuites.ListConventions(),
                     OpenApiSuites.OpenApi(),
+                    DocsParitySuites.DocsParity(),
                     SettingsAdminSuites.SettingsAdmin(),
                     TunnelSuites.Tunnel(),
                     TunnelProtocolSuites.TunnelProtocol3(),

@@ -44,6 +44,52 @@
       ]
     },
     {
+      "name": "API documents",
+      "description": "The OpenAPI document and its browser UI. Anonymous.",
+      "item": [
+        {
+          "name": "OpenAPI document",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/openapi.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            },
+            "description": "OpenAPI 3 document for every REST operation, with operation ids, parameters, bodies, responses, and component schemas.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/swagger",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "swagger"
+              ]
+            },
+            "description": "Swagger UI over /openapi.json (HTML).",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "Auth",
       "description": "Sign up, verify, sign in, refresh, sign out, and password reset. Login with client \"mobile\" returns tokens in the body (saved to collection variables by the test script); client \"web\" sets HttpOnly cookies instead.",
       "item": [
@@ -2490,7 +2536,7 @@
                 "checkout"
               ]
             },
-            "description": "501 NotImplemented in 2.0.0.",
+            "description": "Returns the billing provider's checkout URL. 404 NotFound for an unknown planCode; 501 NotImplemented while no billing provider is configured.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"planCode\": \"pro\"\n}",
@@ -2519,7 +2565,45 @@
                 "portal"
               ]
             },
-            "description": "501 NotImplemented in 2.0.0."
+            "description": "Returns the billing provider's customer portal URL. 501 NotImplemented while no billing provider is configured."
+          }
+        },
+        {
+          "name": "Webhook (billing provider)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/billing/webhooks/{{billingProvider}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "billing",
+                "webhooks",
+                "{{billingProvider}}"
+              ]
+            },
+            "description": "Called by the configured billing provider, not by clients. The body is the provider's own payload, verified with its signature header. 404 NotFound when {provider} is not the configured provider; 400 BadRequest when the signature or payload is rejected.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"example\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           }
         }
       ]
@@ -4084,6 +4168,12 @@
       "value": "",
       "type": "string",
       "description": "Set by create credential (secret)"
+    },
+    {
+      "key": "billingProvider",
+      "value": "example",
+      "type": "string",
+      "description": "Name of the configured billing provider (webhook path)"
     }
   ]
 }

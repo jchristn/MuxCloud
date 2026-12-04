@@ -361,18 +361,220 @@ Authenticated. Returns the current user, session, the session's tenant with the 
 
 ## Account
 
-All routes are authenticated and act on the current user. API key credentials cannot call these routes (`403`); they need a signed-in session. Sessions are listed and revoked across all of the user's tenants.
+All routes are authenticated and act on the current user. Except for reading the profile, they need a signed-in session: an API key credential gets `403 Forbidden`. Sessions are listed and revoked across all of the user's tenants.
 
-| Route | Request | Response |
+### `GET /v3.0/api/account`
+
+Read the current user's profile.
+
+Access: any signed-in caller.
+
+Response `200 OK`, the [user object](#user-object):
+
+```json
+{
+  "id": "usr_...",
+  "email": "ada@example.com",
+  "firstName": "Ada",
+  "lastName": "Lovelace",
+  "emailVerified": true,
+  "isAdmin": false,
+  "active": true,
+  "tenantId": "ten_...",
+  "accountId": "acct_...",
+  "lastLoginUtc": "2026-11-18T10:15:00.0000000Z",
+  "createdUtc": "2026-11-18T09:00:00.0000000Z",
+  "locale": "en"
+}
+```
+
+| Status | Code | When |
 | --- | --- | --- |
-| `GET /v3.0/api/account` | none | `200` user object |
-| `PUT /v3.0/api/account` | `{ "firstName": "Ada", "lastName": "Lovelace", "locale": "ja" }`; each field is optional and an absent or null field is unchanged | `200` user object. `locale` must be a supported locale or a regional tag of one (see signup); anything else is `400 BadRequest` with `field` `locale`, and nothing changes. |
-| `POST /v3.0/api/account/password` | `{ "currentPassword": "...", "newPassword": "..." }` | `204`. Revokes every other session and sends a "password changed" email. `401 InvalidCredentials` if the current password is wrong. |
-| `GET /v3.0/api/account/sessions` | paging | `200` page of session objects |
-| `DELETE /v3.0/api/account/sessions/{id}` | none | `204` |
-| `DELETE /v3.0/api/account` | `{ "password": "..." }` | `204`. Deletes the account, revokes every machine the user enrolled (in any tenant) and closes its tunnel, deletes the user's data and memberships, and sends an "account deleted" email. `409 LastOwner` while the user is the only owner of a team tenant: transfer or delete it first. |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
 
-Session object:
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/account" -H "Authorization: Bearer $TOKEN"
+```
+
+### `PUT /v3.0/api/account`
+
+Update the current user's profile. Each field is optional; an absent or null field is unchanged. `locale` is the language of the user's email: a supported locale or a regional tag of one (see [signup](#post-v30apiauthsignup)).
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "firstName": "Ada", "lastName": "Lovelace", "locale": "ja" }
+```
+
+Response `200 OK`, the updated user:
+
+```json
+{
+  "id": "usr_...",
+  "email": "ada@example.com",
+  "firstName": "Ada",
+  "lastName": "Lovelace",
+  "emailVerified": true,
+  "isAdmin": false,
+  "active": true,
+  "tenantId": "ten_...",
+  "accountId": "acct_...",
+  "lastLoginUtc": "2026-11-18T10:15:00.0000000Z",
+  "createdUtc": "2026-11-18T09:00:00.0000000Z",
+  "locale": "ja"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `firstName` or `lastName` too long, or `locale` not supported (`field: "locale"`); nothing changes |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/account" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"firstName":"Ada","lastName":"Lovelace","locale":"ja"}'
+```
+
+### `POST /v3.0/api/account/password`
+
+Change the current user's password. Every other session of the user is revoked and a "password changed" email is sent.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "currentPassword": "correct horse battery", "newPassword": "another long password" }
+```
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `newPassword` is shorter than `Auth.MinimumPasswordLength` (default 10) |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 401 | `InvalidCredentials` | `currentPassword` is wrong |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/account/password" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"currentPassword":"correct horse battery","newPassword":"another long password"}'
+```
+
+### `GET /v3.0/api/account/sessions`
+
+The current user's active sessions across all of their tenants, newest first. `current` marks the session making the call.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of sessions:
+
+```json
+{
+  "items": [
+    {
+      "id": "ses_...",
+      "client": "web",
+      "deviceName": "Firefox on Linux",
+      "sourceIp": "203.0.113.7",
+      "userAgent": "Mozilla/5.0 ...",
+      "createdUtc": "2026-11-18T09:00:00.0000000Z",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/account/sessions" -H "Authorization: Bearer $TOKEN"
+```
+
+### `DELETE /v3.0/api/account/sessions/{id}`
+
+Revoke one of the current user's sessions, in any tenant. Its access and refresh tokens stop working at once. Revoking the current session signs the caller out.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Session id (`ses_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+| 404 | `NotFound` | No session with that id belongs to the caller |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/account/sessions/ses_..." -H "Authorization: Bearer $TOKEN"
+```
+
+### `DELETE /v3.0/api/account`
+
+Delete the current user. Every machine the user enrolled (in any tenant) is revoked and its tunnel closed, the user's data and memberships are deleted, and an "account deleted" email is sent. Team tenants the user belonged to keep their other members.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "password": "correct horse battery" }
+```
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 401 | `InvalidCredentials` | `password` is missing or wrong |
+| 403 | `Forbidden` | Called with an API key credential |
+| 409 | `LastOwner` | The user is the only owner of a team tenant: transfer it or delete it first |
+| 409 | `Conflict` | The protected seed administrator |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/account" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"password":"correct horse battery"}'
+```
+
+### Session object
 
 ```json
 {
@@ -392,14 +594,169 @@ Session object:
 
 For scripts and services. A credential belongs to the user who created it and is bound to the session's tenant; it acts with that user's permissions there, and stops working when it is revoked, expires, or the user leaves the tenant. Each user may hold 25 active credentials per tenant. Credentials cannot call the sessions-only routes (account, password, sessions, MFA, creating credentials or tenants, transfer, leave, invitations inbox actions, billing checkout and portal, and switching tenant).
 
-| Route | Request | Response |
-| --- | --- | --- |
-| `POST /v3.0/api/account/credentials` | `{ "name": "ci", "expiresUtc": null }` (`name` 1 to 100 characters; `expiresUtc` in the future, or null for none) | `201 { "credential": { ...credential... }, "secretKey": "secret_..." }`. The secret key is shown only here. |
-| `GET /v3.0/api/account/credentials` | [list parameters](#lists) | `200` page of the caller's active credentials in the session's tenant |
-| `GET /v3.0/api/account/credentials/{id}` | none | `200` credential. `404 NotFound` for anyone else's. |
-| `DELETE /v3.0/api/account/credentials/{id}` | none | `204`, revoked |
+#### `POST /v3.0/api/account/credentials`
 
-Credential object: `{ "id": "crd_...", "tenantId": "ten_...", "userId": "usr_...", "name": "ci", "accessKey": "access_...", "secretLast4": "Xa9Q", "expiresUtc": null, "lastUsedUtc": "...", "revokedUtc": null, "createdUtc": "..." }`.
+Create an API key credential for the current user in the session's tenant. The secret key is returned only in this response.
+
+Access: permission `credentials.own` in the session's tenant; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "name": "ci", "expiresUtc": null }
+```
+
+| Field | Rules |
+| --- | --- |
+| `name` | Required, 1 to 100 characters |
+| `expiresUtc` | Optional. A future UTC time, or null for no expiry |
+
+Response `201 Created`, the credential and its secret key:
+
+```json
+{
+  "credential": {
+    "id": "crd_...",
+    "tenantId": "ten_...",
+    "userId": "usr_...",
+    "name": "ci",
+    "accessKey": "access_...",
+    "secretLast4": "Xa9Q",
+    "expiresUtc": null,
+    "lastUsedUtc": null,
+    "revokedUtc": null,
+    "createdUtc": "2026-11-18T09:00:00.0000000Z"
+  },
+  "secretKey": "secret_..."
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `name` is missing or too long, or `expiresUtc` is not in the future |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `credentials.own` (`requiredPermission`), or called with an API key credential |
+| 409 | `Conflict` | The user already holds 25 active credentials in this tenant |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/account/credentials" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"ci","expiresUtc":null}'
+```
+
+#### `GET /v3.0/api/account/credentials`
+
+The caller's active (not revoked) credentials in the session's tenant. Secrets are never returned; `secretLast4` identifies one.
+
+Access: permission `credentials.own` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of credentials:
+
+```json
+{
+  "items": [
+    {
+      "id": "crd_...",
+      "tenantId": "ten_...",
+      "userId": "usr_...",
+      "name": "ci",
+      "accessKey": "access_...",
+      "secretLast4": "Xa9Q",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `credentials.own` (`requiredPermission`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/account/credentials" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/account/credentials/{id}`
+
+Read one of the caller's credentials.
+
+Access: permission `credentials.own` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Credential id (`crd_...`) |
+
+Response `200 OK`, the credential:
+
+```json
+{
+  "id": "crd_...",
+  "tenantId": "ten_...",
+  "userId": "usr_...",
+  "name": "ci",
+  "accessKey": "access_...",
+  "secretLast4": "Xa9Q",
+  "expiresUtc": null,
+  "lastUsedUtc": "2026-11-18T10:15:00.0000000Z",
+  "revokedUtc": null,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `credentials.own` (`requiredPermission`) |
+| 404 | `NotFound` | Missing, revoked, or another user's credential |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/account/credentials/crd_..." -H "Authorization: Bearer $TOKEN"
+```
+
+#### `DELETE /v3.0/api/account/credentials/{id}`
+
+Revoke one of the caller's credentials. Requests signed with it fail from now on.
+
+Access: permission `credentials.own` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Credential id (`crd_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `credentials.own` (`requiredPermission`) |
+| 404 | `NotFound` | Missing, already revoked, or another user's credential |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/account/credentials/crd_..." -H "Authorization: Bearer $TOKEN"
+```
+
+#### Credential object
+
+`{ "id": "crd_...", "tenantId": "ten_...", "userId": "usr_...", "name": "ci", "accessKey": "access_...", "secretLast4": "Xa9Q", "expiresUtc": null, "lastUsedUtc": "...", "revokedUtc": null, "createdUtc": "..." }`.
 
 A request authenticates with `x-access-key` and either:
 
@@ -412,13 +769,165 @@ A failed credential check is `401 Unauthorized`.
 
 Time-based one-time codes (RFC 6238: SHA-1, 6 digits, 30-second steps) from any authenticator app, plus ten single-use recovery codes. MFA belongs to the user, so it applies in every tenant. All routes are authenticated and sessions only.
 
-| Route | Request | Response |
+#### `GET /v3.0/api/account/mfa`
+
+The current user's MFA state. `pending` is true between enroll and confirm.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Response `200 OK`:
+
+```json
+{ "enabled": true, "pending": false, "recoveryCodesRemaining": 10 }
+```
+
+| Status | Code | When |
 | --- | --- | --- |
-| `GET /v3.0/api/account/mfa` | none | `200 { "enabled": true, "pending": false, "recoveryCodesRemaining": 10 }` |
-| `POST /v3.0/api/account/mfa/enroll` | `{ "password": "..." }` | `200 { "secret": "BASE32...", "otpauthUri": "otpauth://totp/Mux%20Cloud:ada%40example.com?secret=...&issuer=Mux%20Cloud" }`, shown once. Starting again replaces an unconfirmed secret. `401 InvalidCredentials`, `409 Conflict` when MFA is already on. |
-| `POST /v3.0/api/account/mfa/confirm` | `{ "code": "123456" }` | `200 { "recoveryCodes": [ "abcde-fghij", ... ] }` (ten, shown once). MFA is on from now. `400 InvalidMfaCode`. |
-| `POST /v3.0/api/account/mfa/recovery-codes` | `{ "code": "123456" }` | `200` ten new recovery codes; the old ones stop working. `400 InvalidMfaCode`. |
-| `POST /v3.0/api/account/mfa/disable` | `{ "password": "...", "code": "123456 or a recovery code" }` | `204`. `401 InvalidCredentials`, `400 InvalidMfaCode`. |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/account/mfa" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `POST /v3.0/api/account/mfa/enroll`
+
+Start MFA enrollment. Returns a new TOTP secret, shown once, as base32 and as an `otpauth://` URI for a QR code. Starting again replaces an unconfirmed secret. MFA is not on until [confirm](#post-v30apiaccountmfaconfirm).
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "password": "correct horse battery" }
+```
+
+Response `200 OK`:
+
+```json
+{
+  "secret": "JBSWY3DPEHPK3PXP...",
+  "otpauthUri": "otpauth://totp/Mux%20Cloud:ada%40example.com?secret=JBSWY3DPEHPK3PXP...&issuer=Mux%20Cloud"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 401 | `InvalidCredentials` | `password` is missing or wrong |
+| 403 | `Forbidden` | Called with an API key credential |
+| 409 | `Conflict` | MFA is already on |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/account/mfa/enroll" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"password":"correct horse battery"}'
+```
+
+#### `POST /v3.0/api/account/mfa/confirm`
+
+Finish enrollment with a current code from the authenticator. MFA is on from now, and ten single-use recovery codes are returned once.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "code": "123456" }
+```
+
+Response `200 OK`:
+
+```json
+{ "recoveryCodes": ["abcde-fghij", "klmno-pqrst", "..."] }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 400 | `InvalidMfaCode` | The code is wrong, or no enrollment is pending (`field: "code"`) |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/account/mfa/confirm" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"code":"123456"}'
+```
+
+#### `POST /v3.0/api/account/mfa/recovery-codes`
+
+Replace the recovery codes. The old ones stop working.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "code": "123456" }
+```
+
+Response `200 OK`:
+
+```json
+{ "recoveryCodes": ["abcde-fghij", "klmno-pqrst", "..."] }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 400 | `InvalidMfaCode` | The code is wrong or already used, or MFA is not on |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/account/mfa/recovery-codes" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"code":"123456"}'
+```
+
+#### `POST /v3.0/api/account/mfa/disable`
+
+Turn MFA off. Needs the password and a current code or a recovery code.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "password": "correct horse battery", "code": "123456" }
+```
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 400 | `InvalidMfaCode` | The code is wrong or already used, or MFA is not on |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 401 | `InvalidCredentials` | `password` is missing or wrong |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/account/mfa/disable" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"password":"correct horse battery","code":"123456"}'
+```
 
 With MFA on, sign in answers `202 MfaRequired` (see [login](#post-v30apiauthlogin)) and machine enrollment needs `mfaCode`. Every MFA change is audited. A Mux Cloud administrator can turn a user's MFA off with `DELETE /v3.0/api/admin/users/{id}/mfa`.
 
@@ -428,37 +937,675 @@ With MFA on, sign in answers `202 MfaRequired` (see [login](#post-v30apiauthlogi
 
 All routes are authenticated. Routes under `/v3.0/api/tenants/{id}` act only on the session's tenant: any other `{id}` answers `404`. The permission each needs is in [Operation scopes](#operation-scopes).
 
-| Route | Permission | Request | Response |
-| --- | --- | --- | --- |
-| `GET /v3.0/api/tenants` | signed in | [list parameters](#lists) | `200` page of the caller's tenants: `{ "tenantId", "name", "role", "isPersonal", "joinedUtc" }` |
-| `POST /v3.0/api/tenants` | signed in (sessions only) | `{ "name": "Studio" }` (1 to 100 characters) | `201` tenant. The caller is its owner. It gets its own billing account on the free plan. |
-| `GET /v3.0/api/tenants/{id}` | `tenant.read` | none | `200` tenant, with the caller's role |
-| `PUT /v3.0/api/tenants/{id}` | `tenant.manage` | `{ "name": "Studio" }` | `200` tenant |
-| `DELETE /v3.0/api/tenants/{id}` | `tenant.delete` (sessions only) | `{ "password": "..." }` | `204`. Deletes the tenant and its billing account with its machines (tunnels closed), memberships, invitations, credentials, devices, sessions, audit records, and request history. Members keep their users and other tenants. `409` for a personal tenant. `401 InvalidCredentials`. |
-| `POST /v3.0/api/tenants/{id}/transfer` | `tenant.transfer` (sessions only) | `{ "userId": "usr_..." }` | `204`. The member becomes owner and the caller becomes admin. `409` for a personal tenant. |
-| `POST /v3.0/api/tenants/{id}/leave` | signed in (sessions only) | none | `204`. Ends the caller's membership, sessions, and credentials in the tenant. `409 LastOwner`; `409` for a personal tenant. |
+### `GET /v3.0/api/tenants`
+
+The tenants the caller belongs to, with the caller's role in each. The personal tenant is always listed.
+
+Access: any signed-in caller.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of tenants:
+
+```json
+{
+  "items": [
+    {
+      "tenantId": "ten_...",
+      "name": "Studio",
+      "role": "owner",
+      "isPersonal": false,
+      "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 2,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/tenants" -H "Authorization: Bearer $TOKEN"
+```
+
+### `POST /v3.0/api/tenants`
+
+Create a team tenant. The caller becomes its owner, and it gets its own billing account on the free plan. Switch to it with [`POST /v3.0/api/auth/tenant`](#post-v30apiauthtenant).
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "name": "Studio" }
+```
+
+| Field | Rules |
+| --- | --- |
+| `name` | Required, 1 to 100 characters |
+
+Response `201 Created`, the tenant, with the caller's role:
+
+```json
+{
+  "tenantId": "ten_...",
+  "name": "Studio",
+  "role": "owner",
+  "isPersonal": false,
+  "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `name` is missing or too long |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/tenants" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Studio"}'
+```
+
+### `GET /v3.0/api/tenants/{id}`
+
+Read the session's tenant, with the caller's role.
+
+Access: permission `tenant.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+
+Response `200 OK`:
+
+```json
+{
+  "tenantId": "ten_...",
+  "name": "Studio",
+  "role": "owner",
+  "isPersonal": false,
+  "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `tenant.read` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/tenants/ten_..." -H "Authorization: Bearer $TOKEN"
+```
+
+### `PUT /v3.0/api/tenants/{id}`
+
+Rename the session's tenant.
+
+Access: permission `tenant.manage` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+
+Request body:
+
+```json
+{ "name": "Studio" }
+```
+
+| Field | Rules |
+| --- | --- |
+| `name` | Required, 1 to 100 characters |
+
+Response `200 OK`, the tenant:
+
+```json
+{
+  "tenantId": "ten_...",
+  "name": "Studio",
+  "role": "owner",
+  "isPersonal": false,
+  "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `name` is missing or too long |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `tenant.manage` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/tenants/ten_..." \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Studio"}'
+```
+
+### `DELETE /v3.0/api/tenants/{id}`
+
+Delete a team tenant and its billing account, with its machines (their tunnels close), memberships, invitations, credentials, devices, sessions, audit records, and request history. Members keep their users and their other tenants.
+
+Access: permission `tenant.delete` in the session's tenant; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+
+Request body:
+
+```json
+{ "password": "correct horse battery" }
+```
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 401 | `InvalidCredentials` | `password` is missing or wrong |
+| 403 | `Forbidden` | The caller lacks `tenant.delete` (`requiredPermission`), or called with an API key credential |
+| 404 | `NotFound` | `id` is not the session's tenant |
+| 409 | `Conflict` | A personal tenant |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/tenants/ten_..." \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"password":"correct horse battery"}'
+```
+
+### `POST /v3.0/api/tenants/{id}/transfer`
+
+Make another member the owner. The caller becomes an admin.
+
+Access: permission `tenant.transfer` in the session's tenant; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+
+Request body:
+
+```json
+{ "userId": "usr_..." }
+```
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `userId` is missing or is the caller (`detailCode: "Self"`) |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `tenant.transfer` (`requiredPermission`), or called with an API key credential |
+| 404 | `NotFound` | `id` is not the session's tenant, or `userId` is not a member |
+| 409 | `Conflict` | A personal tenant |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../transfer" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"userId":"usr_..."}'
+```
+
+### `POST /v3.0/api/tenants/{id}/leave`
+
+End the caller's membership. The caller's sessions and credentials in the tenant end with it.
+
+Access: permission `tenant.read` in the session's tenant; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `tenant.read` (`requiredPermission`), or called with an API key credential |
+| 404 | `NotFound` | `id` is not the session's tenant |
+| 409 | `LastOwner` | The caller is the only owner |
+| 409 | `Conflict` | A personal tenant |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../leave" -H "Authorization: Bearer $TOKEN"
+```
 
 ### Members
 
-| Route | Permission | Request | Response |
-| --- | --- | --- | --- |
-| `GET /v3.0/api/tenants/{id}/members` | `members.read` | [list parameters](#lists) | `200` page of `{ "userId", "email", "firstName", "lastName", "role", "joinedUtc" }` |
-| `PUT /v3.0/api/tenants/{id}/members/{userId}` | `members.manage` (`tenant.transfer` to make or unmake an owner) | `{ "role": "admin" }` | `200` member. `409 LastOwner` when it would leave no owner. |
-| `DELETE /v3.0/api/tenants/{id}/members/{userId}` | `members.manage` (`tenant.transfer` to remove an owner) | none | `204`. Their sessions, credentials, and devices in the tenant end at once. Machines they enrolled stay with the tenant. Remove yourself with leave. |
-| `GET /v3.0/api/tenants/{id}/members/{userId}/permissions` | `members.read` | none | `200` effective permissions, as `GET /v3.0/api/auth/permissions` |
+#### `GET /v3.0/api/tenants/{id}/members`
+
+Members of the session's tenant.
+
+Access: permission `members.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of members:
+
+```json
+{
+  "items": [
+    {
+      "userId": "usr_...",
+      "email": "grace@example.com",
+      "firstName": "Grace",
+      "lastName": "Hopper",
+      "role": "admin",
+      "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 3,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `members.read` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../members" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `PUT /v3.0/api/tenants/{id}/members/{userId}`
+
+Change a member's role. Making or unmaking an owner also needs `tenant.transfer`.
+
+Access: permission `members.manage` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+| `userId` | path | The member's user id (`usr_...`) |
+
+Request body:
+
+```json
+{ "role": "admin" }
+```
+
+| Field | Rules |
+| --- | --- |
+| `role` | `owner`, `admin`, `member`, or `viewer` |
+
+Response `200 OK`, the member:
+
+```json
+{
+  "userId": "usr_...",
+  "email": "grace@example.com",
+  "firstName": "Grace",
+  "lastName": "Hopper",
+  "role": "admin",
+  "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `role` is not a tenant role |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `members.manage` (`requiredPermission`), or an owner change without `tenant.transfer` |
+| 404 | `NotFound` | `id` is not the session's tenant, or `userId` is not a member |
+| 409 | `LastOwner` | The change would leave no owner |
+| 409 | `Conflict` | A personal tenant |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../members/usr_..." \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"role":"admin"}'
+```
+
+#### `DELETE /v3.0/api/tenants/{id}/members/{userId}`
+
+Remove a member. Their sessions, credentials, and devices in the tenant end at once. Machines they enrolled stay with the tenant but are refused (`4403`) on their next connect. Removing an owner also needs `tenant.transfer`; to remove yourself, [leave](#post-v30apitenantsidleave).
+
+Access: permission `members.manage` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+| `userId` | path | The member's user id (`usr_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `userId` is the caller (`detailCode: "Self"`) |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `members.manage` (`requiredPermission`), or removing an owner without `tenant.transfer` |
+| 404 | `NotFound` | `id` is not the session's tenant, or `userId` is not a member |
+| 409 | `LastOwner` | The member is the only owner |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../members/usr_..." \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/tenants/{id}/members/{userId}/permissions`
+
+A member's role and effective permissions in the session's tenant, in the shape of [`GET /v3.0/api/auth/permissions`](#get-v30apiauthpermissions).
+
+Access: permission `members.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+| `userId` | path | The member's user id (`usr_...`) |
+
+Response `200 OK`:
+
+```json
+{
+  "tenantId": "ten_...",
+  "tenantName": "Studio",
+  "userId": "usr_...",
+  "role": "member",
+  "permissions": [
+    "billing.read",
+    "credentials.own",
+    "devices.own",
+    "machines.enroll",
+    "machines.manage.own",
+    "machines.read",
+    "machines.relay.own",
+    "members.read",
+    "tenant.read"
+  ]
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `members.read` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant, or `userId` is not a member |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../members/usr_.../permissions" \
+  -H "Authorization: Bearer $TOKEN"
+```
 
 ### Invitations
 
-| Route | Permission | Request | Response |
-| --- | --- | --- | --- |
-| `GET /v3.0/api/tenants/{id}/invitations` | `invitations.manage` | [list parameters](#lists) | `200` page of invitations |
-| `POST /v3.0/api/tenants/{id}/invitations` | `invitations.manage` | `{ "email": "grace@example.com", "role": "member" }` (`admin`, `member`, or `viewer`; default `member`) | `201` invitation. An email with a link to the dashboard's invitations page is sent. `409` for a personal tenant, an existing member, or a pending invitation to the same email. |
-| `DELETE /v3.0/api/tenants/{id}/invitations/{invitationId}` | `invitations.manage` | none | `204`, revoked |
-| `GET /v3.0/api/invitations` | signed in | [list parameters](#lists) | `200` page of pending invitations to the caller's email, in any tenant |
-| `POST /v3.0/api/invitations/{id}/accept` | signed in (sessions only) | none | `200` the joined tenant. Switch to it with `POST /v3.0/api/auth/tenant`. |
-| `POST /v3.0/api/invitations/{id}/decline` | signed in (sessions only) | none | `204` |
+#### `GET /v3.0/api/tenants/{id}/invitations`
 
-Invitation object: `{ "id": "inv_...", "tenantId": "ten_...", "tenantName": "Studio", "email": "grace@example.com", "role": "member", "status": "pending", "invitedByUserId": "usr_...", "expiresUtc": "...", "acceptedUtc": null, "createdUtc": "..." }`. `status` is `pending`, `accepted`, `declined`, `revoked`, or `expired`. An invitation expires after 7 days and can be used once, only by a user signed in with the invited email; anything else is `404`.
+Invitations of the session's tenant, in every status.
+
+Access: permission `invitations.manage` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of [invitations](#invitation-object):
+
+```json
+{
+  "items": [
+    {
+      "id": "inv_...",
+      "tenantId": "ten_...",
+      "tenantName": "Studio",
+      "email": "grace@example.com",
+      "role": "member",
+      "status": "pending",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `invitations.manage` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../invitations" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `POST /v3.0/api/tenants/{id}/invitations`
+
+Invite someone by email. An email with a link to the dashboard's invitations page is sent; it carries no token, and the invitation is accepted by a user signed in with that email.
+
+Access: permission `invitations.manage` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+
+Request body:
+
+```json
+{ "email": "grace@example.com", "role": "member" }
+```
+
+| Field | Rules |
+| --- | --- |
+| `email` | Required, a valid email address |
+| `role` | `admin`, `member`, or `viewer`. Default `member` |
+
+Response `201 Created`, the invitation:
+
+```json
+{
+  "id": "inv_...",
+  "tenantId": "ten_...",
+  "tenantName": "Studio",
+  "email": "grace@example.com",
+  "role": "member",
+  "status": "pending",
+  "invitedByUserId": "usr_...",
+  "expiresUtc": "2026-11-25T09:00:00.0000000Z",
+  "acceptedUtc": null,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `email` is invalid or `role` is not allowed |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `invitations.manage` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant |
+| 409 | `Conflict` | A personal tenant, an existing member, or a pending invitation to the same email |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../invitations" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"email":"grace@example.com","role":"member"}'
+```
+
+#### `DELETE /v3.0/api/tenants/{id}/invitations/{invitationId}`
+
+Revoke a pending invitation.
+
+Access: permission `invitations.manage` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | The session's tenant id (`ten_...`) |
+| `invitationId` | path | Invitation id (`inv_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `invitations.manage` (`requiredPermission`) |
+| 404 | `NotFound` | `id` is not the session's tenant, or no pending invitation has that id |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../invitations/inv_..." \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/invitations`
+
+Pending invitations sent to the caller's email, in any tenant.
+
+Access: any signed-in caller.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of invitations:
+
+```json
+{
+  "items": [
+    {
+      "id": "inv_...",
+      "tenantId": "ten_...",
+      "tenantName": "Studio",
+      "email": "grace@example.com",
+      "role": "member",
+      "status": "pending",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/invitations" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `POST /v3.0/api/invitations/{id}/accept`
+
+Accept an invitation sent to the caller's email. The caller joins the tenant with the invited role; switch to it with [`POST /v3.0/api/auth/tenant`](#post-v30apiauthtenant).
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Invitation id (`inv_...`) |
+
+Response `200 OK`, the joined tenant:
+
+```json
+{
+  "tenantId": "ten_...",
+  "name": "Studio",
+  "role": "member",
+  "isPersonal": false,
+  "joinedUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+| 404 | `NotFound` | Missing, expired, already used, revoked, or sent to another email |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/invitations/inv_.../accept" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `POST /v3.0/api/invitations/{id}/decline`
+
+Decline an invitation sent to the caller's email.
+
+Access: any signed-in caller; sessions only (no API key credentials).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Invitation id (`inv_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | Called with an API key credential |
+| 404 | `NotFound` | Missing, expired, already used, revoked, or sent to another email |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/invitations/inv_.../decline" -H "Authorization: Bearer $TOKEN"
+```
+
+#### Invitation object
+
+`{ "id": "inv_...", "tenantId": "ten_...", "tenantName": "Studio", "email": "grace@example.com", "role": "member", "status": "pending", "invitedByUserId": "usr_...", "expiresUtc": "...", "acceptedUtc": null, "createdUtc": "..." }`. `status` is `pending`, `accepted`, `declined`, `revoked`, or `expired`. An invitation expires after 7 days and can be used once, only by a user signed in with the invited email; anything else is `404`.
 
 ---
 
@@ -654,14 +1801,222 @@ Connection history, newest first, paged.
 
 Billing belongs to the session tenant's account: a personal tenant uses the user's own account, and each team tenant has its own. Reading needs `billing.read`; checkout and the portal need `billing.manage` (owners).
 
-| Route | Auth | Response |
+### `GET /v3.0/api/billing/plans`
+
+Public, active plans, cheapest first. Anonymous, so a pricing page can call it.
+
+Access: Anonymous.
+
+| Parameter | In | Description |
 | --- | --- | --- |
-| `GET /v3.0/api/billing/plans` | Anonymous | `200` page of plans, public active plans only, cheapest first |
-| `GET /v3.0/api/billing/subscription` | `billing.read` | `200` subscription object, or `200 null` when the account has none |
-| `GET /v3.0/api/billing/entitlements` | `billing.read` | `200` entitlements object |
-| `POST /v3.0/api/billing/checkout` | `billing.manage` | `{ "planCode": "pro" }`. Returns `200 { "url": "..." }` from the billing provider. `501 NotImplemented` while no provider is configured (2.0.0). |
-| `POST /v3.0/api/billing/portal` | `billing.manage` | `200 { "url": "..." }`, or `501 NotImplemented` |
-| `POST /v3.0/api/billing/webhooks/{provider}` | Provider signature | `200`. `404 NotFound` for a provider that is not configured. |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of plans:
+
+```json
+{
+  "items": [
+    {
+      "id": "pln_...",
+      "code": "free",
+      "name": "Free",
+      "priceCents": 0,
+      "currency": "usd",
+      "interval": "month",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/billing/plans"
+```
+
+### `GET /v3.0/api/billing/subscription`
+
+The session tenant's account subscription. `status` is `Trialing`, `Active`, `PastDue`, `Canceled`, or `Expired`.
+
+Access: permission `billing.read` in the session's tenant.
+
+Response `200 OK`, the subscription, or `null` when the account has none:
+
+```json
+{
+  "id": "sub_...",
+  "planId": "pln_...",
+  "planCode": "free",
+  "status": "Active",
+  "provider": "none",
+  "currentPeriodEndUtc": null,
+  "cancelAtPeriodEnd": false,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `billing.read` (`requiredPermission`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/billing/subscription" -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /v3.0/api/billing/entitlements`
+
+The session tenant's account entitlements: every active subscription merged with the account's administrator overrides. Features are checked by key, never by plan name.
+
+Access: permission `billing.read` in the session's tenant.
+
+Response `200 OK`:
+
+```json
+{
+  "accountId": "acct_...",
+  "planCode": "free",
+  "features": [
+    {
+      "key": "web.access",
+      "enabled": true,
+      "limit": null
+    },
+    {
+      "key": "mobile.access",
+      "enabled": true,
+      "limit": null
+    },
+    {
+      "key": "machines.max",
+      "enabled": true,
+      "limit": null
+    },
+    {
+      "key": "relay.concurrentStreams.max",
+      "enabled": true,
+      "limit": null
+    }
+  ]
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `billing.read` (`requiredPermission`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/billing/entitlements" -H "Authorization: Bearer $TOKEN"
+```
+
+### `POST /v3.0/api/billing/checkout`
+
+Start a checkout for a plan with the billing provider and return its URL.
+
+Access: permission `billing.manage` in the session's tenant; sessions only (no API key credentials).
+
+Request body:
+
+```json
+{ "planCode": "pro" }
+```
+
+Response `200 OK`:
+
+```json
+{ "url": "https://billing.example.com/checkout/..." }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The body is not valid JSON, or a field is invalid |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `billing.manage` (`requiredPermission`), or called with an API key credential |
+| 404 | `NotFound` | No plan has that `planCode` |
+| 501 | `NotImplemented` | No billing provider is configured |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/billing/checkout" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"planCode":"pro"}'
+```
+
+### `POST /v3.0/api/billing/portal`
+
+Open the billing provider's customer portal and return its URL.
+
+Access: permission `billing.manage` in the session's tenant; sessions only (no API key credentials).
+
+Response `200 OK`:
+
+```json
+{ "url": "https://billing.example.com/portal/..." }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `billing.manage` (`requiredPermission`), or called with an API key credential |
+| 501 | `NotImplemented` | No billing provider is configured |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/billing/portal" -H "Authorization: Bearer $TOKEN"
+```
+
+### `POST /v3.0/api/billing/webhooks/{provider}`
+
+Called by the billing provider, not by clients. The body is the provider's own payload and is verified with the provider's signature header.
+
+Access: Anonymous; verified by the provider's signature.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `provider` | path | The configured billing provider's name |
+
+Request body:
+
+```json
+{ ...provider payload... }
+```
+
+Response `200 OK`:
+
+```json
+{ "accepted": true }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | The signature or payload is rejected |
+| 404 | `NotFound` | `provider` is not the configured billing provider |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/billing/webhooks/example" \
+  -H "Content-Type: application/json" -H "<provider signature header>: ..." -d @payload.json
+```
+
+### Plan, subscription, and entitlements objects
 
 Plan:
 
@@ -803,32 +2158,9 @@ Notifications never contain conversation content, including the conversation tit
 
 Every admin route requires `system.admin`, held by users with `isAdmin: true`. Anyone else gets `403 Forbidden` with `requiredPermission: "system.admin"`.
 
-| Route | Description |
-| --- | --- |
-| `GET /v3.0/api/admin/stats` | `200 { "users": 12, "machines": 30, "onlineMachines": 18, "liveConnections": 18, "relayStreams": 4, "eventSubscribers": 7 }` |
-| `GET /v3.0/api/admin/users` | Paged users. Filter with `email` (substring). |
-| `GET /v3.0/api/admin/users/{id}` | User object |
-| `PUT /v3.0/api/admin/users/{id}` | `{ "active": true, "isAdmin": false, "emailVerified": true, "firstName": "...", "lastName": "..." }`. Disabling a user revokes their sessions and closes their machines' tunnels. |
-| `DELETE /v3.0/api/admin/users/{id}` | Deletes the user and their account. `409 Conflict` for the protected seed admin. |
-| `PUT /v3.0/api/admin/users/{id}/password` | `{ "password": "..." }` sets the user's password (same length rules as signup). Sends no email. Revokes all of the user's sessions and refresh tokens; when an administrator sets their own password, the session making the call stays signed in. Returns `204`. Audited as `admin.user.password.set`. |
-| `POST /v3.0/api/admin/users/{id}/password-reset` | Emails the user the standard password reset link (valid one hour) and changes nothing else. Returns `202 { "accepted": true }`; `409 Conflict` when the user is disabled. Audited as `admin.user.password.reset`. |
-| `DELETE /v3.0/api/admin/users/{id}/mfa` | Turns the user's MFA off (a lost authenticator). `204`. Audited as `admin.user.mfa.reset`. |
-| `GET /v3.0/api/admin/credentials` | Paged API key credentials across tenants. Filters `tenantId`, `userId`, `includeRevoked`. |
-| `DELETE /v3.0/api/admin/credentials/{id}` | Revokes any credential. `204`. |
-| `GET /v3.0/api/admin/machines` | Paged machines across all accounts. Filter with `online`, `name`, `userId`, and `includeRevoked`; filters apply before paging. |
-| `GET /v3.0/api/admin/plans` | Paged plans, including inactive and private ones |
-| `POST /v3.0/api/admin/plans` | Create a plan: `{ "code": "pro", "name": "Pro", "priceCents": 900, "currency": "usd", "interval": "month", "active": true, "public": true, "features": [ { "key": "machines.max", "limit": 10 } ] }` |
-| `PUT /v3.0/api/admin/plans/{id}` | Update a plan. The same body as create. |
-| `GET /v3.0/api/admin/accounts/{accountId}/overrides` | Paged entitlement overrides for an account |
-| `POST /v3.0/api/admin/accounts/{accountId}/overrides` | `{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }` returns `201` with the override |
-| `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}` | `204` |
-| `GET /v3.0/api/admin/settings` | Saved server settings with secrets shown as `"(set)"` or `"(not set)"`, plus field metadata and status. See [Runtime settings](#runtime-settings). |
-| `GET /v3.0/api/admin/settings/fields` | Field metadata only: an array of field objects. |
-| `PUT /v3.0/api/admin/settings` | Change settings. `200` with the saved settings, `400 ValidationFailed` with per-field `errors`, `409 SettingsNotWritable`. Audited as `admin.settings.update`. |
-| `POST /v3.0/api/admin/restart` | `202 { "accepted": true }`, then the server drains its tunnels and exits so its supervisor starts it again. `409 RestartUnavailable` when the host cannot restart it. Audited as `admin.restart`. |
-| `POST /v3.0/api/admin/email/test` | `{ "to": "ops@example.com" }` sends the admin test email. Returns `202`. |
+### User object
 
-User object (the admin routes and `GET /v3.0/api/account` return the same shape):
+The admin routes and `GET /v3.0/api/account` return this shape:
 
 ```json
 {
@@ -849,10 +2181,766 @@ User object (the admin routes and `GET /v3.0/api/account` return the same shape)
 
 `active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in. `locale` is the language of the user's email (see signup).
 
-Entitlement override (the override routes return these; `limit` and `expiresUtc` are always present):
+### Entitlement override
+
+The override routes return these; `limit` and `expiresUtc` are always present:
 
 ```json
 { "id": "eno_...", "accountId": "acct_...", "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null, "createdUtc": "2026-11-18T09:00:00.0000000Z" }
+```
+
+### `GET /v3.0/api/admin/stats`
+
+Service counters for the administrator overview.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Response `200 OK`:
+
+```json
+{
+  "users": 12,
+  "machines": 30,
+  "onlineMachines": 18,
+  "liveConnections": 18,
+  "relayStreams": 4,
+  "eventSubscribers": 7
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/stats" -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /v3.0/api/admin/users`
+
+Every user, across tenants.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `email` | query | Email contains (case-insensitive) |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of [users](#user-object):
+
+```json
+{
+  "items": [
+    {
+      "id": "usr_...",
+      "email": "ada@example.com",
+      "firstName": "Ada",
+      "lastName": "Lovelace",
+      "emailVerified": true,
+      "isAdmin": false,
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 12,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/users?email=example.com&pageSize=50" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /v3.0/api/admin/users/{id}`
+
+Read any user.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | User id (`usr_...`) |
+
+Response `200 OK`, the [user](#user-object):
+
+```json
+{
+  "id": "usr_...",
+  "email": "ada@example.com",
+  "firstName": "Ada",
+  "lastName": "Lovelace",
+  "emailVerified": true,
+  "isAdmin": false,
+  "active": true,
+  "tenantId": "ten_...",
+  "accountId": "acct_...",
+  "lastLoginUtc": "2026-11-18T10:15:00.0000000Z",
+  "createdUtc": "2026-11-18T09:00:00.0000000Z",
+  "locale": "en"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No user has that id |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/users/usr_..." -H "Authorization: Bearer $TOKEN"
+```
+
+### `PUT /v3.0/api/admin/users/{id}`
+
+Update a user. Each field is optional. Disabling a user (`active: false`) revokes their sessions and closes their machines' tunnels.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | User id (`usr_...`) |
+
+Request body:
+
+```json
+{ "active": true, "isAdmin": false, "emailVerified": true, "firstName": "Ada", "lastName": "Lovelace" }
+```
+
+Response `200 OK`, the updated [user](#user-object):
+
+```json
+{
+  "id": "usr_...",
+  "email": "ada@example.com",
+  "firstName": "Ada",
+  "lastName": "Lovelace",
+  "emailVerified": true,
+  "isAdmin": false,
+  "active": true,
+  "tenantId": "ten_...",
+  "accountId": "acct_...",
+  "lastLoginUtc": "2026-11-18T10:15:00.0000000Z",
+  "createdUtc": "2026-11-18T09:00:00.0000000Z",
+  "locale": "en"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A name is too long |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No user has that id |
+| 409 | `Conflict` | Disabling or demoting the protected seed administrator |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/admin/users/usr_..." \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"active":true,"isAdmin":false,"emailVerified":true,"firstName":"Ada","lastName":"Lovelace"}'
+```
+
+### `DELETE /v3.0/api/admin/users/{id}`
+
+Delete a user and their account, as [`DELETE /v3.0/api/account`](#delete-v30apiaccount) does.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | User id (`usr_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No user has that id |
+| 409 | `Conflict` | The protected seed administrator |
+| 409 | `LastOwner` | The user is the only owner of a team tenant |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/admin/users/usr_..." -H "Authorization: Bearer $TOKEN"
+```
+
+### `PUT /v3.0/api/admin/users/{id}/password`
+
+Set a user's password (the same length rules as signup) without sending an email. All of the user's sessions and refresh tokens are revoked; when administrators set their own password, the calling session stays signed in. Audited as `admin.user.password.set`.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | User id (`usr_...`) |
+
+Request body:
+
+```json
+{ "password": "another long password" }
+```
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `password` is too short |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No user has that id |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/admin/users/usr_.../password" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"password":"another long password"}'
+```
+
+### `POST /v3.0/api/admin/users/{id}/password-reset`
+
+Email the user the standard password reset link (valid one hour). Nothing else changes. Audited as `admin.user.password.reset`.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | User id (`usr_...`) |
+
+Response `202 Accepted`:
+
+```json
+{ "accepted": true }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No user has that id |
+| 409 | `Conflict` | The user is disabled |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/admin/users/usr_.../password-reset" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### `DELETE /v3.0/api/admin/users/{id}/mfa`
+
+Turn a user's MFA off, for a lost authenticator. Audited as `admin.user.mfa.reset`.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | User id (`usr_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No user has that id |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/admin/users/usr_.../mfa" -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /v3.0/api/admin/credentials`
+
+API key credentials of every tenant.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `tenantId` | query | Tenant id |
+| `userId` | query | Owning user id |
+| `includeRevoked` | query | `true` to include revoked credentials. Default `false` |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of credentials:
+
+```json
+{
+  "items": [
+    {
+      "id": "crd_...",
+      "tenantId": "ten_...",
+      "userId": "usr_...",
+      "name": "ci",
+      "accessKey": "access_...",
+      "secretLast4": "Xa9Q",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/credentials?tenantId=ten_...&includeRevoked=true" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### `DELETE /v3.0/api/admin/credentials/{id}`
+
+Revoke any credential.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Credential id (`crd_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | Missing or already revoked |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/admin/credentials/crd_..." -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /v3.0/api/admin/machines`
+
+Machines of every tenant. Filters apply before paging.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `online` | query | `true` for machines connected now, `false` for the others |
+| `name` | query | Name contains (case-insensitive) |
+| `userId` | query | Enrolling user id |
+| `includeRevoked` | query | `true` to include revoked machines. Default `false` |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of [machines](#get-v30apimachines):
+
+```json
+{
+  "items": [
+    {
+      "id": "mch_...",
+      "name": "studio",
+      "hostname": "studio.lan",
+      "os": "macOS 15.2",
+      "muxVersion": "3.0.0",
+      "protocolVersion": 3,
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 30,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/machines?online=true&name=studio" -H "Authorization: Bearer $TOKEN"
+```
+
+### `GET /v3.0/api/admin/plans`
+
+Every plan, including inactive and private ones.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of plans:
+
+```json
+{
+  "items": [
+    {
+      "id": "pln_...",
+      "code": "pro",
+      "name": "Pro",
+      "priceCents": 900,
+      "currency": "usd",
+      "interval": "month",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 3,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/plans" -H "Authorization: Bearer $TOKEN"
+```
+
+### `POST /v3.0/api/admin/plans`
+
+Create a plan.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Request body:
+
+```json
+{
+  "code": "pro",
+  "name": "Pro",
+  "priceCents": 900,
+  "currency": "usd",
+  "interval": "month",
+  "active": true,
+  "public": true,
+  "features": [
+    {
+      "key": "machines.max",
+      "limit": 10
+    },
+    {
+      "key": "web.access",
+      "limit": null
+    }
+  ]
+}
+```
+
+| Field | Rules |
+| --- | --- |
+| `code` | Required, 1 to 64 characters, unique |
+| `name` | Required, 1 to 100 characters |
+| `priceCents` | 0 or more |
+| `currency` | ISO 4217 code, default `usd` |
+| `interval` | `month` or `year` |
+| `active` | Offered to new subscriptions |
+| `public` | Listed by `GET /v3.0/api/billing/plans` |
+| `features` | Each `key` once, from `web.access`, `mobile.access`, `machines.max`, `relay.concurrentStreams.max`. `limit`: null for unlimited, 0 for disabled, or a cap |
+
+Response `201 Created`, the plan:
+
+```json
+{
+  "id": "pln_...",
+  "code": "pro",
+  "name": "Pro",
+  "priceCents": 900,
+  "currency": "usd",
+  "interval": "month",
+  "active": true,
+  "public": true,
+  "features": [
+    {
+      "key": "machines.max",
+      "limit": 10
+    },
+    {
+      "key": "web.access",
+      "limit": null
+    }
+  ]
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A field breaks the rules above |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 409 | `Conflict` | A plan with that `code` exists |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/admin/plans" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"code":"pro","name":"Pro","priceCents":900,"currency":"usd","interval":"month","active":true,"public":true,"features":[{"key":"machines.max","limit":10},{"key":"web.access","limit":null}]}'
+```
+
+### `PUT /v3.0/api/admin/plans/{id}`
+
+Update a plan. The body is the same as [create](#post-v30apiadminplans); the features are replaced.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Plan id (`pln_...`) |
+
+Request body:
+
+```json
+{
+  "code": "pro",
+  "name": "Pro",
+  "priceCents": 1200,
+  "currency": "usd",
+  "interval": "month",
+  "active": true,
+  "public": true,
+  "features": [
+    {
+      "key": "machines.max",
+      "limit": 20
+    }
+  ]
+}
+```
+
+Response `200 OK`, the plan:
+
+```json
+{
+  "id": "pln_...",
+  "code": "pro",
+  "name": "Pro",
+  "priceCents": 1200,
+  "currency": "usd",
+  "interval": "month",
+  "active": true,
+  "public": true,
+  "features": [
+    {
+      "key": "machines.max",
+      "limit": 20
+    }
+  ]
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A field breaks the create rules |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No plan has that id |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/admin/plans/pln_..." \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"code":"pro","name":"Pro","priceCents":1200,"currency":"usd","interval":"month","active":true,"public":true,"features":[{"key":"machines.max","limit":20}]}'
+```
+
+### `GET /v3.0/api/admin/accounts/{accountId}/overrides`
+
+Entitlement overrides of an account.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `accountId` | path | Account id (`acct_...`) |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of [overrides](#entitlement-override):
+
+```json
+{
+  "items": [
+    {
+      "id": "eno_...",
+      "accountId": "acct_...",
+      "featureKey": "machines.max",
+      "limit": null,
+      "reason": "comp",
+      "expiresUtc": null,
+      "createdUtc": "2026-11-18T09:00:00.0000000Z"
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 1,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No account has that id |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/accounts/acct_.../overrides" -H "Authorization: Bearer $TOKEN"
+```
+
+### `POST /v3.0/api/admin/accounts/{accountId}/overrides`
+
+Grant or restrict a feature for one account, on top of its plans.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `accountId` | path | Account id (`acct_...`) |
+
+Request body:
+
+```json
+{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }
+```
+
+| Field | Rules |
+| --- | --- |
+| `featureKey` | Required: `web.access`, `mobile.access`, `machines.max`, or `relay.concurrentStreams.max` |
+| `limit` | null for unlimited, 0 for disabled, or a cap |
+| `reason` | Free text for the audit trail |
+| `expiresUtc` | Optional end time, or null for none |
+
+Response `201 Created`, the override:
+
+```json
+{
+  "id": "eno_...",
+  "accountId": "acct_...",
+  "featureKey": "machines.max",
+  "limit": null,
+  "reason": "comp",
+  "expiresUtc": null,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `featureKey` is not a feature key |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No account has that id |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/admin/accounts/acct_.../overrides" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"featureKey":"machines.max","limit":null,"reason":"comp","expiresUtc":null}'
+```
+
+### `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}`
+
+Delete an override.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `accountId` | path | Account id (`acct_...`) |
+| `id` | path | Override id (`eno_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 404 | `NotFound` | No override with that id belongs to the account |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/admin/accounts/acct_.../overrides/eno_..." \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### `POST /v3.0/api/admin/email/test`
+
+Send the administrator test email through the configured provider. `accepted` is false when the provider refused it or email is disabled.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Request body:
+
+```json
+{ "to": "ops@example.com" }
+```
+
+Response `202 Accepted`:
+
+```json
+{ "accepted": true }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `to` is missing (`detailCode: "Required"`) |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/admin/email/test" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"to":"ops@example.com"}'
 ```
 
 ### Runtime settings
@@ -929,18 +3017,349 @@ Changes are written to the settings file in place (so a single-file Docker bind 
 
 `POST /v3.0/api/admin/restart` answers `202`, drains machine tunnels (machines reconnect after `tunnel.drainRetryAfterSeconds`), and exits with code 75. The Docker compose file's `restart: unless-stopped` policy, or a systemd unit with `Restart=on-failure`, starts the server again. Run outside a supervisor, the process simply exits.
 
+#### `GET /v3.0/api/admin/settings`
+
+The saved server settings, with secrets shown as `"(set)"` or `"(not set)"`, plus field metadata and status. See [Runtime settings](#runtime-settings).
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Response `200 OK`:
+
+```json
+{
+  "settings": {
+    "server": {
+      "publicUrl": "https://app.usemux.ai",
+      "...": "..."
+    },
+    "auth": {
+      "signingKey": "(set)",
+      "accessTokenMinutes": 60,
+      "...": "..."
+    },
+    "...": {}
+  },
+  "environmentOverrides": [
+    "Database.Password"
+  ],
+  "fields": [
+    {
+      "path": "auth.accessTokenMinutes",
+      "...": "..."
+    }
+  ],
+  "pendingRestart": [],
+  "writable": true,
+  "restartAvailable": true,
+  "changed": []
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/settings" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/admin/settings/fields`
+
+Field metadata only. See [Runtime settings](#runtime-settings) for the field object.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Response `200 OK`, an array of field objects:
+
+```json
+[
+  {
+    "path": "auth.accessTokenMinutes",
+    "section": "auth",
+    "type": "integer",
+    "applyMode": "live",
+    "secret": false,
+    "minimum": 15,
+    "maximum": 60,
+    "default": 60,
+    "allowedValues": [],
+    "format": "any",
+    "environmentVariable": null,
+    "environmentOverridden": false,
+    "pendingRestart": false,
+    "description": "Access token lifetime in minutes."
+  }
+]
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/admin/settings/fields" -H "Authorization: Bearer $TOKEN"
+```
+
+#### `PUT /v3.0/api/admin/settings`
+
+Change settings: any subset of sections and fields, in the shape of `settings`. The rules (secrets, environment overrides, live and restart fields) are in [Runtime settings](#runtime-settings). Audited as `admin.settings.update`; the body is never captured in request history.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Request body:
+
+```json
+{ "auth": { "accessTokenMinutes": 30 }, "push": { "enabled": false } }
+```
+
+Response `200 OK`, the saved settings, with the changed paths in `changed`:
+
+```json
+{
+  "settings": {
+    "server": {
+      "publicUrl": "https://app.usemux.ai",
+      "...": "..."
+    },
+    "auth": {
+      "signingKey": "(set)",
+      "accessTokenMinutes": 60,
+      "...": "..."
+    },
+    "...": {}
+  },
+  "environmentOverrides": [
+    "Database.Password"
+  ],
+  "fields": [
+    {
+      "path": "auth.accessTokenMinutes",
+      "...": "..."
+    }
+  ],
+  "pendingRestart": [],
+  "writable": true,
+  "restartAvailable": true,
+  "changed": [
+    "auth.accessTokenMinutes",
+    "push.enabled"
+  ]
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `ValidationFailed` | One or more fields are invalid; `errors` has one entry per field and nothing changes |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 409 | `SettingsNotWritable` | The settings file is missing or read only |
+
+Example:
+
+```sh
+curl -X PUT "http://127.0.0.1:8800/v3.0/api/admin/settings" \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"auth":{"accessTokenMinutes":30},"push":{"enabled":false}}'
+```
+
+#### `POST /v3.0/api/admin/restart`
+
+Restart the server: it answers, drains machine tunnels (machines reconnect after `tunnel.drainRetryAfterSeconds`), and exits with code 75 so its supervisor starts it again. Audited as `admin.restart`.
+
+Access: Mux Cloud administrators (`system.admin`).
+
+Response `202 Accepted`:
+
+```json
+{ "accepted": true }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller is not an administrator (`requiredPermission: "system.admin"`) |
+| 409 | `RestartUnavailable` | The host cannot restart the process |
+
+Example:
+
+```sh
+curl -X POST "http://127.0.0.1:8800/v3.0/api/admin/restart" -H "Authorization: Bearer $TOKEN"
+```
 ### Audit
 
 Audit records are tenant-scoped. Reading needs `audit.read` (owners and admins) and deleting `audit.delete` (owners), in the session's tenant only (`403 Forbidden` for another `tenantId`, `404 NotFound` for another tenant's record). A system administrator sees and deletes across every tenant, or one with `tenantId`; each such read is audited as `authz.bypass`. (Removed in 3.0.0: `GET /v3.0/api/admin/audit`.)
 
-| Route | Description |
-| --- | --- |
-| `GET /v3.0/api/audit` | Paged audit records, newest first, with the [list parameters](#lists). Filters: `tenantId`, `eventType`, `result`, `userId`, `sourceIp`, `fromUtc`, `toUtc`. |
-| `GET /v3.0/api/audit/{id}` | One audit record |
-| `DELETE /v3.0/api/audit/{id}` | `audit.delete`. `204`. |
-| `DELETE /v3.0/api/audit` | `audit.delete`. Delete by the same filters; at least one is required (`400` otherwise). Returns `200 { "deletedCount": 42 }`. |
+#### `GET /v3.0/api/audit`
 
-Audit record:
+Audit records of the session's tenant, newest first. A system administrator sees every tenant, or one with `tenantId`, and each such read is itself audited as `authz.bypass`.
+
+Access: permission `audit.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `tenantId` | query | Tenant id. System administrators only; anyone else may give only the session's tenant |
+| `eventType` | query | Event type, for example `auth.login` or `authorization.denied` |
+| `result` | query | `success`, `failure`, or `denied` |
+| `userId` | query | Acting user id |
+| `sourceIp` | query | Source IP address |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of [audit records](#audit-record):
+
+```json
+{
+  "items": [
+    {
+      "id": "aud_...",
+      "eventType": "auth.login",
+      "result": "success",
+      "reason": "",
+      "userId": "usr_...",
+      "tenantId": "ten_...",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 42,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `audit.read` (`requiredPermission`), or `tenantId` names another tenant and the caller is not a system administrator |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/audit?eventType=authorization.denied&fromUtc=2026-11-18T00:00:00Z" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/audit/{id}`
+
+Read one audit record.
+
+Access: permission `audit.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Audit record id (`aud_...`) |
+
+Response `200 OK`, the [audit record](#audit-record):
+
+```json
+{
+  "id": "aud_...",
+  "eventType": "auth.login",
+  "result": "success",
+  "reason": "",
+  "userId": "usr_...",
+  "tenantId": "ten_...",
+  "principal": "ada@example.com",
+  "resourceType": "session",
+  "resourceId": "ses_...",
+  "sourceIp": "203.0.113.7",
+  "requestId": "req_...",
+  "message": "Signed in.",
+  "correlationId": "",
+  "traceId": "",
+  "authScheme": "",
+  "principalType": "User",
+  "sessionId": "ses_...",
+  "method": "",
+  "path": "",
+  "requestType": "AuthLogin",
+  "authnResult": "",
+  "authzResult": "",
+  "requiredPermission": "",
+  "statusCode": 0,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `audit.read` (`requiredPermission`) |
+| 404 | `NotFound` | Missing, or in another tenant |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/audit/aud_..." -H "Authorization: Bearer $TOKEN"
+```
+
+#### `DELETE /v3.0/api/audit/{id}`
+
+Delete one audit record.
+
+Access: permission `audit.delete` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Audit record id (`aud_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `audit.delete` (`requiredPermission`) |
+| 404 | `NotFound` | Missing, or in another tenant |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/audit/aud_..." -H "Authorization: Bearer $TOKEN"
+```
+
+#### `DELETE /v3.0/api/audit`
+
+Delete every record matching the filters. At least one filter (including `fromUtc` or `toUtc`) is required.
+
+Access: permission `audit.delete` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `tenantId` | query | Tenant id. System administrators only; anyone else may give only the session's tenant |
+| `eventType` | query | Event type, for example `auth.login` or `authorization.denied` |
+| `result` | query | `success`, `failure`, or `denied` |
+| `userId` | query | Acting user id |
+| `sourceIp` | query | Source IP address |
+| `fromUtc` | query | Created at or after (ISO 8601) |
+| `toUtc` | query | Created before (ISO 8601) |
+
+Response `200 OK`:
+
+```json
+{ "deletedCount": 42 }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | No filter was given, or a filter is malformed |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `audit.delete` (`requiredPermission`), or `tenantId` names another tenant and the caller is not a system administrator |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/audit?eventType=authorization.denied&toUtc=2026-11-01T00:00:00Z" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### Audit record
 
 ```json
 {
@@ -978,15 +3397,216 @@ Audit record:
 
 Request history is tenant-scoped the same way as audit: `requests.read` to see and summarize and `requests.delete` to delete, in the session's tenant only; a system administrator sees every tenant, or one with `tenantId`. Bodies are never captured for relay routes.
 
-| Route | Description |
-| --- | --- |
-| `GET /v3.0/api/request-history` | Paged list without bodies. Filters: `tenantId`, `method`, `statusCode` (exact), `statusMin` and `statusMax` (inclusive), `failed` (`true` for 400 and above, `false` for below), `minDurationMs` and `maxDurationMs` (inclusive), `requestId` (the `X-Request-Id` the request was answered with), `pathContains`, `fromUtc`, `toUtc`, `userId`. |
-| `GET /v3.0/api/request-history/summary?fromUtc=&toUtc=&bucketMinutes=` | `{ "totalCount", "totalSuccess", "totalFailure", "averageDurationMs", "buckets": [ { "bucketStartUtc", "bucketEndUtc", "successCount", "failureCount", "averageDurationMs" } ] }`. Counted in the database; empty buckets are filled in (at most 2000). Accepts the list filters. |
-| `GET /v3.0/api/request-history/{id}` | Full entry, including captured (truncated, redacted) bodies for non-relay routes |
-| `DELETE /v3.0/api/request-history/{id}` | `204` |
-| `DELETE /v3.0/api/request-history` | Delete by the same filters. Returns `200 { "deletedCount": 42 }`. |
+#### `GET /v3.0/api/request-history`
 
-A request history entry:
+Recorded API requests of the session's tenant, newest first, without headers or bodies. A system administrator sees every tenant, or one with `tenantId`.
+
+Access: permission `requests.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `tenantId` | query | Tenant id. System administrators only |
+| `method` | query | HTTP method, for example `GET` |
+| `statusCode` | query | Exact status code |
+| `statusMin` | query | Lowest status code, inclusive |
+| `statusMax` | query | Highest status code, inclusive |
+| `failed` | query | `true` for status 400 and above, `false` for below |
+| `minDurationMs` | query | Shortest duration in milliseconds, inclusive |
+| `maxDurationMs` | query | Longest duration in milliseconds, inclusive |
+| `requestId` | query | The `X-Request-Id` the request was answered with |
+| `pathContains` | query | Path contains |
+| `userId` | query | Calling user id |
+| `pageNumber`, `pageSize`, `sortBy`, `sortDir`, `fromUtc`, `toUtc` | query | The [list parameters](#lists) |
+
+Response `200 OK`, a page of [request history entries](#request-history-entry):
+
+```json
+{
+  "items": [
+    {
+      "id": "req_...",
+      "tenantId": "ten_...",
+      "userId": "usr_...",
+      "method": "GET",
+      "path": "/v3.0/api/machines",
+      "pathTemplate": "/v3.0/api/machines",
+      "...": "..."
+    }
+  ],
+  "pageNumber": 1,
+  "pageSize": 25,
+  "totalCount": 248,
+  "totalPages": 1
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A query parameter is malformed, or `sortBy` is not in the sort list |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `requests.read` (`requiredPermission`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/request-history?failed=true&pathContains=/machines" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/request-history/summary`
+
+Counts and average duration over a time range, in buckets, counted in the database. Empty buckets are filled in; at most 2000 buckets are returned. Accepts the list filters above.
+
+Access: permission `requests.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `fromUtc` | query | Required. Range start (ISO 8601), inclusive |
+| `toUtc` | query | Required. Range end, exclusive; after `fromUtc` |
+| `bucketMinutes` | query | Required. Bucket width in minutes, 1 or more |
+
+Response `200 OK`:
+
+```json
+{
+  "totalCount": 248,
+  "totalSuccess": 240,
+  "totalFailure": 8,
+  "averageDurationMs": 4.2,
+  "buckets": [
+    {
+      "bucketStartUtc": "2026-11-18T00:00:00.0000000Z",
+      "bucketEndUtc": "2026-11-18T01:00:00.0000000Z",
+      "successCount": 10,
+      "failureCount": 1,
+      "averageDurationMs": 3.9
+    }
+  ]
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | `fromUtc`, `toUtc`, or `bucketMinutes` is missing or invalid, or `toUtc` is not after `fromUtc` |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `requests.read` (`requiredPermission`) |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/request-history/summary?fromUtc=2026-11-18T00:00:00Z&toUtc=2026-11-19T00:00:00Z&bucketMinutes=60" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### `GET /v3.0/api/request-history/{id}`
+
+One entry with its headers (credentials redacted) and, for non-relay routes, the captured (truncated, redacted) bodies.
+
+Access: permission `requests.read` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Request id (`req_...`), equal to the request's `X-Request-Id` |
+
+Response `200 OK`:
+
+```json
+{
+  "id": "req_...",
+  "tenantId": "ten_...",
+  "userId": "usr_...",
+  "method": "GET",
+  "path": "/v3.0/api/machines",
+  "pathTemplate": "/v3.0/api/machines",
+  "statusCode": 200,
+  "durationMs": 3.41,
+  "requestBytes": 0,
+  "responseBytes": 812,
+  "sourceIp": "203.0.113.7",
+  "userAgent": "Mozilla/5.0 ...",
+  "isRelay": false,
+  "requestHeaders": {
+    "Accept": "application/json",
+    "Authorization": "(redacted)"
+  },
+  "responseHeaders": {
+    "Content-Type": "application/json",
+    "X-Request-Id": "req_..."
+  },
+  "requestBodyTruncated": false,
+  "responseBodyTruncated": false,
+  "createdUtc": "2026-11-18T09:00:00.0000000Z",
+  "requestBody": "",
+  "responseBody": "{\"items\":[...]}"
+}
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `requests.read` (`requiredPermission`) |
+| 404 | `NotFound` | Missing, or in another tenant |
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/v3.0/api/request-history/req_..." -H "Authorization: Bearer $TOKEN"
+```
+
+#### `DELETE /v3.0/api/request-history/{id}`
+
+Delete one entry.
+
+Access: permission `requests.delete` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| `id` | path | Request id (`req_...`) |
+
+Response `204 No content`, with no body.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `requests.delete` (`requiredPermission`) |
+| 404 | `NotFound` | Missing, or in another tenant |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/request-history/req_..." -H "Authorization: Bearer $TOKEN"
+```
+
+#### `DELETE /v3.0/api/request-history`
+
+Delete every entry matching the filters of [the list](#get-v30apirequest-history), plus `fromUtc` and `toUtc`.
+
+Access: permission `requests.delete` in the session's tenant.
+
+| Parameter | In | Description |
+| --- | --- | --- |
+| filters | query | The list filters, `fromUtc`, and `toUtc` |
+
+Response `200 OK`:
+
+```json
+{ "deletedCount": 42 }
+```
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `BadRequest` | A filter is malformed |
+| 401 | `Unauthorized` | Not signed in, or the token or credential is not valid |
+| 403 | `Forbidden` | The caller lacks `requests.delete` (`requiredPermission`) |
+
+Example:
+
+```sh
+curl -X DELETE "http://127.0.0.1:8800/v3.0/api/request-history?statusCode=404&toUtc=2026-11-01T00:00:00Z" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+#### Request history entry
 
 ```json
 {
@@ -1014,6 +3634,71 @@ The detail route adds `requestHeaders`, `responseHeaders`, `requestBody`, `respo
 
 Only API traffic is recorded: `/v3.0/api/...` (except `/v3.0/api/health`), relayed `/m/{machineId}/...` traffic, and the `/v3.0/tunnel` and `/v3.0/events` sockets. Dashboard files and the dashboard page itself are never recorded.
 
+---
+
+## API documents
+
+### `GET /openapi.json`
+
+The OpenAPI 3 document for every REST operation: operation ids (the names in [Operation scopes](#operation-scopes)), path and query parameters, request bodies, responses, and the component schemas. The dashboard's API Explorer and the documentation parity test read it.
+
+Access: Anonymous.
+
+Response `200 OK`, the OpenAPI document (abridged):
+
+```json
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Mux Cloud",
+    "version": "3.0.0"
+  },
+  "paths": {
+    "/v3.0/api/health": {
+      "get": {
+        "operationId": "HealthRead",
+        "summary": "Health check",
+        "...": "..."
+      }
+    },
+    "...": {}
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "...": "..."
+      },
+      "...": {}
+    }
+  }
+}
+```
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/openapi.json"
+```
+
+### `GET /swagger`
+
+A browser UI (Swagger UI) over `GET /openapi.json`.
+
+Access: Anonymous.
+
+Response `200 OK`, an HTML page (`Content-Type: text/html`):
+
+```html
+<!DOCTYPE html>
+<html>...Swagger UI...</html>
+```
+
+Example:
+
+```sh
+curl "http://127.0.0.1:8800/swagger"
+```
 ---
 
 ## Operation scopes
