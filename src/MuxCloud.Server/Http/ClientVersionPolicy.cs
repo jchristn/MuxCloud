@@ -88,15 +88,15 @@ namespace MuxCloud.Server.Http
         }
 
         /// <summary>
-        /// Whether a path is subject to the version check: the REST API and the events socket, except health and the
-        /// machine routes (enroll and sign-out), which machines call without the header.
+        /// Whether a path is subject to the version check: the REST API, except health and the machine routes (enroll
+        /// and sign-out), which machines call without the header. WebSockets are not checked because browsers cannot set
+        /// request headers on them; a retired client is stopped by its REST calls.
         /// </summary>
         /// <param name="path">Request path without the query.</param>
         /// <returns>True when checked.</returns>
         public static bool AppliesTo(string path)
         {
             if (String.IsNullOrEmpty(path)) return false;
-            if (path.StartsWith("/v3.0/events", StringComparison.OrdinalIgnoreCase)) return true;
             if (!path.StartsWith("/v3.0/api/", StringComparison.OrdinalIgnoreCase)) return false;
             string rest = path.Substring("/v3.0/api/".Length).TrimEnd('/');
             return !rest.Equals("health", StringComparison.OrdinalIgnoreCase)

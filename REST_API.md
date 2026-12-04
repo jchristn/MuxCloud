@@ -68,7 +68,7 @@ The 2.x shape `{ "error", "message" }` is used only for the `426` answer to `/v1
 
 ### Client versions
 
-The web dashboard sends `X-Mux-Client: web/<version>` and the mobile app sends `X-Mux-Client: mobile/<version>` on every REST call. A request without the header counts as an unidentified 2.0.0 client. The settings `Clients.MinimumWebVersion`, `Clients.MinimumMobileVersion`, and `Clients.MinimumUnidentifiedVersion` (all empty by default, so nothing is retired) set the lowest accepted versions. A client below its minimum gets `426 ClientUpgradeRequired` with `args.client` and `args.minimumVersion`. Health, the machine routes (`enroll` and `sign-out`), the relay, and the dashboard files are never checked.
+The web dashboard sends `X-Mux-Client: web/<version>` and the mobile app sends `X-Mux-Client: mobile/<version>` on every REST call. A request without the header counts as an unidentified 2.0.0 client. The settings `Clients.MinimumWebVersion`, `Clients.MinimumMobileVersion`, and `Clients.MinimumUnidentifiedVersion` (all empty by default, so nothing is retired) set the lowest accepted versions. A client below its minimum gets `426 ClientUpgradeRequired` with `args.client` and `args.minimumVersion`. Health, the machine routes (`enroll` and `sign-out`), the relay, WebSockets (browsers cannot set headers on them), and the dashboard files are never checked.
 
 Every request to a `/v1.0` path (REST, events, enroll, sign-out) gets `426` in the 2.x shape that 2.x clients already display:
 

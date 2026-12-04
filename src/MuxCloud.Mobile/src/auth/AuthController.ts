@@ -16,6 +16,8 @@ export interface AuthControllerOptions {
   /** Label for this device in the account's session list. */
   deviceName?: string;
   getLocale?: () => string | null;
+  /** `X-Mux-Client` value, for example `mobile/3.0.0`. */
+  client?: string;
   fetchImpl?: typeof fetch;
   /** Clock, injectable for tests. */
   now?: () => number;
@@ -52,6 +54,7 @@ export class AuthController {
         void this.clearSession();
       },
       getLocale: options.getLocale,
+      client: options.client,
       fetchImpl: options.fetchImpl,
     });
   }

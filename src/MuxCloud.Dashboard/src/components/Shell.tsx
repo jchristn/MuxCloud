@@ -5,13 +5,13 @@ import { useAuth } from '../context/AuthContext';
 import { useEvents } from '../context/EventsContext';
 import { useCurrentTitle } from '../context/PageTitleContext';
 import { usePersistentState } from '../hooks/usePersistentState';
+import { APP_VERSION } from '../appVersion';
 import { Icon } from './Icon';
 import { LanguageSelector } from './LanguageSelector';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { TopbarSlotProvider, useTopbarSlotHost } from '../context/TopbarSlotContext';
 
-export const APP_VERSION = '3.0.0';
 const GITHUB_URL = 'https://github.com/jchristn/MuxCloud';
 
 interface NavItem {

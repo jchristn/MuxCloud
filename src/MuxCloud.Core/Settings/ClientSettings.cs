@@ -3,7 +3,7 @@ namespace MuxCloud.Core.Settings
     using System;
 
     /// <summary>
-    /// Minimum versions of the clients that call the REST API and the events socket. Each client sends
+    /// Minimum versions of the clients that call the REST API. Each client sends
     /// <c>X-Mux-Client: web/&lt;version&gt;</c> or <c>mobile/&lt;version&gt;</c>; a request without the header counts as an
     /// unidentified 2.0.0 client. An empty minimum (the default for all three) retires nothing.
     /// </summary>

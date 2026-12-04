@@ -190,7 +190,7 @@ namespace Test.Shared.Suites
                     ClientVersionPolicy.Identify("web/latest", rc);
                     TestAssert.True(rc.ClientKind == "unidentified" && rc.ClientVersion == "2.0.0", "malformed version");
                     TestAssert.Equal(new Version(3, 1, 0), ClientVersionPolicy.ParseVersion("3.1"), "two-part version");
-                    TestAssert.True(ClientVersionPolicy.AppliesTo("/v3.0/api/machines") && ClientVersionPolicy.AppliesTo("/v3.0/events"), "API and events are checked");
+                    TestAssert.True(ClientVersionPolicy.AppliesTo("/v3.0/api/machines") && !ClientVersionPolicy.AppliesTo("/v3.0/events"), "the REST API is checked, sockets are not");
                     TestAssert.True(!ClientVersionPolicy.AppliesTo("/v3.0/api/health") && !ClientVersionPolicy.AppliesTo("/v3.0/api/machines/enroll") && !ClientVersionPolicy.AppliesTo("/m/mch_1/v3.0/api/sessions") && !ClientVersionPolicy.AppliesTo("/"), "health, machines, relay, and the dashboard are not");
                 }),
                 Cases.Async(suite, "NothingRetiredByDefault", "With no minimums configured every client is accepted", async (CancellationToken token) =>

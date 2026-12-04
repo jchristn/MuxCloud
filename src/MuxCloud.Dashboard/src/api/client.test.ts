@@ -94,6 +94,13 @@ describe('ApiClient', () => {
     expect(error.message).toBe('slow down');
   });
 
+  it('sends X-Mux-Client when configured', async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => json(200, {}));
+    await new ApiClient({ fetchImpl, client: 'web/3.0.0' }).get('/v3.0/api/account');
+    const init = fetchImpl.mock.calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>)['X-Mux-Client']).toBe('web/3.0.0');
+  });
+
   it('reads the request id, field detail, and the 2.x error key', async () => {
     const fetchImpl = vi.fn(async () =>
       json(400, { code: 'BadRequest', message: 'too short', requestId: 'req_1', field: 'password', detailCode: 'TooShort' }),

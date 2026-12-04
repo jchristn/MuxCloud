@@ -21,6 +21,11 @@ export interface ApiClientOptions {
   onUnauthorized?: () => void;
   /** Value for `Accept-Language`, for example the active UI locale. */
   getLocale?: () => string | null;
+  /**
+   * Value for `X-Mux-Client`: `web/<version>` or `mobile/<version>`. The server answers a client below its configured
+   * minimum with `426 ClientUpgradeRequired`.
+   */
+  client?: string;
   /** Extra headers on every request. */
   headers?: Record<string, string>;
   /** fetch implementation. Defaults to the global fetch. */
@@ -191,6 +196,7 @@ export class ApiClient {
     if (hasBody) headers['Content-Type'] = 'application/json';
     const locale = this.options.getLocale?.();
     if (locale) headers['Accept-Language'] = locale;
+    if (this.options.client) headers['X-Mux-Client'] = this.options.client;
     if (this.authMode === 'bearer') {
       const token = await this.options.getAccessToken?.();
       if (token) headers['Authorization'] = 'Bearer ' + token;
