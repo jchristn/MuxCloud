@@ -590,6 +590,13 @@ export const ms: Catalog = {
       telemetry_enableMetrics: 'Keluarkan metrik',
       telemetry_enableTraces: 'Keluarkan jejak',
       telemetry_propagateContext: 'Guna konteks jejak masuk',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'Titik akhir OTLP',
+      telemetry_otlpTracesOnly: 'Hantar jejak sahaja melalui OTLP',
+      telemetry_prometheusEnable: 'Sediakan metrik Prometheus dalaman',
+      telemetry_prometheusHostname: 'Nama hos pendengar Prometheus',
+      telemetry_prometheusPort: 'Port pendengar Prometheus',
+      telemetry_lokiEndpoint: 'Titik akhir Loki untuk log',
       push_enabled: 'Hantar pemberitahuan tolak',
       push_expoAccessToken: 'Token akses Expo',
       push_expoUrl: 'URL tolak Expo',

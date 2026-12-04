@@ -5,9 +5,11 @@ namespace Test.Shared.Suites
     using System.Collections.Generic;
     using System.Diagnostics;
     using System.Diagnostics.Metrics;
+    using System.IO;
     using System.Linq;
     using System.Net;
     using System.Net.Http;
+    using System.Text.Json;
     using System.Text.RegularExpressions;
     using System.Threading;
     using System.Threading.Tasks;
@@ -157,7 +159,36 @@ namespace Test.Shared.Suites
                         }
                     }
                 }),
-                Cases.Sync(suite, "CollectorDefaults", "The collector exports nothing by default, rejects a malformed endpoint, and serves Prometheus only when asked", () =>
+                Cases.Sync(suite, "DashboardsMatchCatalog", "Every Grafana dashboard parses, uses the provisioned datasource UIDs, and queries only instruments that exist", () =>
+                {
+                    IReadOnlyDictionary<string, IReadOnlyList<string>> catalog = TelemetryCatalog.Instruments();
+                    string[] files = Directory.GetFiles(RepositoryRoot.Combine("assets", "grafana"), "*.json");
+                    TestAssert.True(files.Length >= 7, "a dashboard per domain");
+                    Regex metric = new Regex(@"muxcloud_[a-z0-9_]+", RegexOptions.CultureInvariant);
+                    HashSet<string> uids = new HashSet<string>(StringComparer.Ordinal);
+                    foreach (string file in files)
+                    {
+                        string text = File.ReadAllText(file);
+                        using (JsonDocument doc = JsonDocument.Parse(text))
+                        {
+                            string uid = doc.RootElement.GetProperty("uid").GetString() ?? String.Empty;
+                            TestAssert.True(uid.StartsWith("muxcloud-", StringComparison.Ordinal) && uids.Add(uid), Path.GetFileName(file) + " has a unique uid");
+                        }
+
+                        foreach (Match match in metric.Matches(text))
+                        {
+                            string name = Regex.Replace(match.Value, "_(bucket|count|sum)$", String.Empty);
+                            TestAssert.True(catalog.ContainsKey(name), Path.GetFileName(file) + " queries " + name + ", which exists");
+                        }
+
+                        foreach (Match match in Regex.Matches(text, "\"uid\": \"([a-z]+)\"")) TestAssert.True(match.Groups[1].Value == "prometheus" || match.Groups[1].Value == "loki" || match.Groups[1].Value == "tempo", Path.GetFileName(file) + " datasource " + match.Groups[1].Value);
+                    }
+
+                    string datasources = RepositoryRoot.ReadText("docker/observability/grafana/provisioning/datasources/datasources.yaml");
+                    foreach (string uid in new[] { "prometheus", "tempo", "loki" }) TestAssert.True(datasources.Contains("uid: " + uid, StringComparison.Ordinal), "datasource " + uid + " provisioned");
+                    TestAssert.True(RepositoryRoot.ReadText("docker/observability/prometheus.yaml").Contains("muxcloud-server:9464", StringComparison.Ordinal), "Prometheus scrapes the internal endpoint");
+                }),
+                Cases.Sync(suite, "CollectorDefaults", "The collector exports nothing by default, rejects a malformed endpoint, reads its environment variables, and serves Prometheus only when asked", () =>
                 {
                     using (TelemetryCollector off = TelemetryCollector.Start(new TelemetrySettings(), "node-1", null))
                     {
@@ -179,6 +210,21 @@ namespace Test.Shared.Suites
                     TelemetrySettings defaults = new TelemetrySettings();
                     TestAssert.True(defaults.PrometheusHostname == "127.0.0.1" && defaults.PrometheusPort == 9464 && !defaults.PrometheusEnable, "scrape endpoint defaults to loopback and off");
                     TestAssert.Equal(65535, new TelemetrySettings { PrometheusPort = 70000 }.PrometheusPort, "port clamped");
+                    TelemetrySettings fromEnv = new MuxCloudSettings().Telemetry;
+                    MuxCloudSettings applied = new MuxCloudSettings();
+                    SettingsLoader.ApplyEnvironment(applied, new System.Collections.Hashtable
+                    {
+                        { "MUXCLOUD_OTLP_ENDPOINT", "http://tempo:4317" },
+                        { "MUXCLOUD_OTLP_TRACES_ONLY", "true" },
+                        { "MUXCLOUD_PROMETHEUS_ENABLE", "true" },
+                        { "MUXCLOUD_PROMETHEUS_HOSTNAME", "muxcloud-server" },
+                        { "MUXCLOUD_PROMETHEUS_PORT", "9465" },
+                        { "MUXCLOUD_LOKI_ENDPOINT", "http://loki:3100/otlp" }
+                    });
+                    TestAssert.True(applied.Telemetry.OtlpEndpoint == "http://tempo:4317" && applied.Telemetry.OtlpTracesOnly && applied.Telemetry.PrometheusEnable, "environment sets the exports");
+                    TestAssert.True(applied.Telemetry.PrometheusHostname == "muxcloud-server" && applied.Telemetry.PrometheusPort == 9465 && applied.Telemetry.LokiEndpoint == "http://loki:3100/otlp", "environment sets the listener and Loki");
+                    TestAssert.True(applied.EnvironmentOverrides.Contains("Telemetry.OtlpEndpoint") && applied.EnvironmentOverrides.Contains("Telemetry.LokiEndpoint"), "overrides recorded");
+                    TestAssert.True(String.IsNullOrEmpty(fromEnv.OtlpEndpoint), "no endpoint by default");
                     using (TelemetryCollector scrape = TelemetryCollector.Start(new TelemetrySettings { PrometheusEnable = true, PrometheusPort = ServerFixture.FreePort() }, "node-1", null))
                     {
                         TestAssert.Equal("prometheus", String.Join(",", scrape.Exports), "only the scrape endpoint");

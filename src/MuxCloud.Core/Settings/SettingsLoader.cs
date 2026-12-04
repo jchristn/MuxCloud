@@ -115,7 +115,8 @@ namespace MuxCloud.Core.Settings
         /// MUXCLOUD_DB_DATABASE, MUXCLOUD_DB_USERNAME, MUXCLOUD_DB_PASSWORD, MUXCLOUD_DB_CONNECTION_STRING,
         /// MUXCLOUD_AUTH_SIGNING_KEY, MUXCLOUD_ADMIN_EMAIL, MUXCLOUD_ADMIN_PASSWORD, MUXCLOUD_EMAIL_PROVIDER,
         /// MUXCLOUD_MAILGUN_API_KEY, MUXCLOUD_MAILGUN_DOMAIN, MUXCLOUD_EXPO_ACCESS_TOKEN, MUXCLOUD_PUSH_ENABLED,
-        /// MUXCLOUD_TRUST_FORWARDED_HEADERS.
+        /// MUXCLOUD_TRUST_FORWARDED_HEADERS, MUXCLOUD_OTLP_ENDPOINT, MUXCLOUD_OTLP_TRACES_ONLY, MUXCLOUD_PROMETHEUS_ENABLE,
+        /// MUXCLOUD_PROMETHEUS_HOSTNAME, MUXCLOUD_PROMETHEUS_PORT, MUXCLOUD_LOKI_ENDPOINT.
         /// </summary>
         /// <param name="settings">Settings to modify.</param>
         /// <param name="environment">Environment variables.</param>
@@ -170,6 +171,13 @@ namespace MuxCloud.Core.Settings
                 settings.Push.Enabled = enabled;
                 settings.EnvironmentOverrides.Add("Push.Enabled");
             }
+
+            if ((v = Get(environment, "MUXCLOUD_OTLP_ENDPOINT")) != null) { settings.Telemetry.OtlpEndpoint = v; settings.EnvironmentOverrides.Add("Telemetry.OtlpEndpoint"); }
+            if ((v = Get(environment, "MUXCLOUD_OTLP_TRACES_ONLY")) != null) { settings.Telemetry.OtlpTracesOnly = ParseBool(v, "MUXCLOUD_OTLP_TRACES_ONLY"); settings.EnvironmentOverrides.Add("Telemetry.OtlpTracesOnly"); }
+            if ((v = Get(environment, "MUXCLOUD_PROMETHEUS_ENABLE")) != null) { settings.Telemetry.PrometheusEnable = ParseBool(v, "MUXCLOUD_PROMETHEUS_ENABLE"); settings.EnvironmentOverrides.Add("Telemetry.PrometheusEnable"); }
+            if ((v = Get(environment, "MUXCLOUD_PROMETHEUS_HOSTNAME")) != null) { settings.Telemetry.PrometheusHostname = v; settings.EnvironmentOverrides.Add("Telemetry.PrometheusHostname"); }
+            if ((v = Get(environment, "MUXCLOUD_PROMETHEUS_PORT")) != null) { settings.Telemetry.PrometheusPort = ParseInt(v, "MUXCLOUD_PROMETHEUS_PORT"); settings.EnvironmentOverrides.Add("Telemetry.PrometheusPort"); }
+            if ((v = Get(environment, "MUXCLOUD_LOKI_ENDPOINT")) != null) { settings.Telemetry.LokiEndpoint = v; settings.EnvironmentOverrides.Add("Telemetry.LokiEndpoint"); }
         }
 
         /// <summary>
@@ -190,6 +198,12 @@ namespace MuxCloud.Core.Settings
             object? value = environment.Contains(name) ? environment[name] : null;
             string? text = value as string;
             return String.IsNullOrWhiteSpace(text) ? null : text;
+        }
+
+        private static bool ParseBool(string value, string name)
+        {
+            if (!Boolean.TryParse(value, out bool parsed)) throw new InvalidDataException(name + " '" + value + "' is not true or false.");
+            return parsed;
         }
 
         private static int ParseInt(string value, string name)

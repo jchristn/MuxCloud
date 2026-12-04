@@ -585,6 +585,13 @@ export const es: Catalog = {
       telemetry_enableMetrics: 'Emitir métricas',
       telemetry_enableTraces: 'Emitir trazas',
       telemetry_propagateContext: 'Adoptar el contexto de traza entrante',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'Endpoint de OTLP',
+      telemetry_otlpTracesOnly: 'Enviar solo trazas por OTLP',
+      telemetry_prometheusEnable: 'Servir métricas internas de Prometheus',
+      telemetry_prometheusHostname: 'Nombre de host del agente de escucha de Prometheus',
+      telemetry_prometheusPort: 'Puerto del agente de escucha de Prometheus',
+      telemetry_lokiEndpoint: 'Endpoint de Loki para registros',
       push_enabled: 'Enviar notificaciones push',
       push_expoAccessToken: 'Token de acceso de Expo',
       push_expoUrl: 'URL de push de Expo',

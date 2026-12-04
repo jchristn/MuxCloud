@@ -584,6 +584,13 @@ export const ru: Catalog = {
       telemetry_enableMetrics: 'Отправлять метрики',
       telemetry_enableTraces: 'Отправлять трассировки',
       telemetry_propagateContext: 'Принимать входящий контекст трассировки',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'Конечная точка OTLP',
+      telemetry_otlpTracesOnly: 'Отправлять по OTLP только трассировки',
+      telemetry_prometheusEnable: 'Отдавать внутренние метрики Prometheus',
+      telemetry_prometheusHostname: 'Имя хоста слушателя Prometheus',
+      telemetry_prometheusPort: 'Порт слушателя Prometheus',
+      telemetry_lokiEndpoint: 'Конечная точка Loki для журналов',
       push_enabled: 'Отправлять push-уведомления',
       push_expoAccessToken: 'Токен доступа Expo',
       push_expoUrl: 'URL push Expo',

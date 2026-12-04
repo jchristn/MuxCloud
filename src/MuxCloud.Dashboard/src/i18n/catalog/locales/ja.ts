@@ -585,6 +585,13 @@ export const ja: Catalog = {
       telemetry_enableMetrics: 'メトリクスを出力する',
       telemetry_enableTraces: 'トレースを出力する',
       telemetry_propagateContext: '受信したトレースコンテキストを引き継ぐ',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'OTLP エンドポイント',
+      telemetry_otlpTracesOnly: 'OTLP ではトレースのみを送信',
+      telemetry_prometheusEnable: '内部 Prometheus メトリクスを公開',
+      telemetry_prometheusHostname: 'Prometheus リスナーのホスト名',
+      telemetry_prometheusPort: 'Prometheus リスナーのポート',
+      telemetry_lokiEndpoint: 'ログ用の Loki エンドポイント',
       push_enabled: 'プッシュ通知を送信する',
       push_expoAccessToken: 'Expo アクセストークン',
       push_expoUrl: 'Expo プッシュ URL',

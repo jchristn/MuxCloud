@@ -571,6 +571,13 @@ export const zh: Catalog = {
       telemetry_enableMetrics: '发送指标',
       telemetry_enableTraces: '发送追踪',
       telemetry_propagateContext: '沿用传入的追踪上下文',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'OTLP 端点',
+      telemetry_otlpTracesOnly: '仅通过 OTLP 发送追踪',
+      telemetry_prometheusEnable: '提供内部 Prometheus 指标',
+      telemetry_prometheusHostname: 'Prometheus 监听主机名',
+      telemetry_prometheusPort: 'Prometheus 监听端口',
+      telemetry_lokiEndpoint: '日志的 Loki 端点',
       push_enabled: '发送推送通知',
       push_expoAccessToken: 'Expo 访问令牌',
       push_expoUrl: 'Expo 推送地址',

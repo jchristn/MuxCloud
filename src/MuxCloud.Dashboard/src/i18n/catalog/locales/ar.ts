@@ -577,6 +577,13 @@ export const ar: Catalog = {
       telemetry_enableMetrics: 'إرسال المقاييس',
       telemetry_enableTraces: 'إرسال التتبعات',
       telemetry_propagateContext: 'اعتماد سياق التتبع الوارد',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'نقطة نهاية OTLP',
+      telemetry_otlpTracesOnly: 'إرسال التتبعات فقط عبر OTLP',
+      telemetry_prometheusEnable: 'تقديم مقاييس Prometheus الداخلية',
+      telemetry_prometheusHostname: 'اسم مضيف مستمع Prometheus',
+      telemetry_prometheusPort: 'منفذ مستمع Prometheus',
+      telemetry_lokiEndpoint: 'نقطة نهاية Loki للسجلات',
       push_enabled: 'إرسال الإشعارات الفورية',
       push_expoAccessToken: 'رمز وصول Expo',
       push_expoUrl: 'عنوان URL لإشعارات Expo',

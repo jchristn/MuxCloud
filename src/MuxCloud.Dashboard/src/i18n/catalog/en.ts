@@ -585,6 +585,13 @@ export const en = {
       telemetry_enableMetrics: 'Emit metrics',
       telemetry_enableTraces: 'Emit traces',
       telemetry_propagateContext: 'Adopt incoming trace context',
+      // P5.1 telemetry export settings (moveable block)
+      telemetry_otlpEndpoint: 'OTLP endpoint',
+      telemetry_otlpTracesOnly: 'Send only traces over OTLP',
+      telemetry_prometheusEnable: 'Serve internal Prometheus metrics',
+      telemetry_prometheusHostname: 'Prometheus listener hostname',
+      telemetry_prometheusPort: 'Prometheus listener port',
+      telemetry_lokiEndpoint: 'Loki endpoint for logs',
       push_enabled: 'Send push notifications',
       push_expoAccessToken: 'Expo access token',
       push_expoUrl: 'Expo push URL',

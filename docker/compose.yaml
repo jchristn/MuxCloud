@@ -19,6 +19,16 @@
 #   MUXCLOUD_SERVER_IMAGE             server image (default jchristn77/muxcloud-server:v3.0.0)
 # Profiles "mysql" and "sqlserver" start those engines instead; point MUXCLOUD_DB_TYPE and MUXCLOUD_DB_SERVER at them.
 #
+# Profile "observability" adds Prometheus, Tempo, Loki, and Grafana (docker compose --profile observability up -d).
+# Grafana opens at http://127.0.0.1:3000 (admin / admin; change it on first sign-in) with the Mux Cloud dashboards from
+# assets/grafana. The tools publish on 127.0.0.1 only. Point the server at them with these values in .env:
+#   MUXCLOUD_OTLP_ENDPOINT=http://tempo:4317          traces to Tempo
+#   MUXCLOUD_OTLP_TRACES_ONLY=true                    Tempo takes traces only; metrics go to the scrape endpoint
+#   MUXCLOUD_PROMETHEUS_ENABLE=true                   internal /metrics for Prometheus
+#   MUXCLOUD_PROMETHEUS_HOSTNAME=muxcloud-server      bind the scrape endpoint on the compose network, never published
+#   MUXCLOUD_LOKI_ENDPOINT=http://loki:3100/otlp      server log lines to Loki
+# Optional host ports: MUXCLOUD_GRAFANA_PORT (3000), MUXCLOUD_PROMETHEUS_UI_PORT (9090), MUXCLOUD_TEMPO_PORT (3200).
+#
 # Non-secret values left unset here come from muxcloud.json instead, so administrators can change them on the dashboard's
 # Server settings page. A value set by an environment variable is shown there as read only.
 #
@@ -112,6 +122,11 @@ services:
       MUXCLOUD_EMAIL_PROVIDER: ${MUXCLOUD_EMAIL_PROVIDER:-}
       MUXCLOUD_MAILGUN_API_KEY: ${MUXCLOUD_MAILGUN_API_KEY:-}
       MUXCLOUD_EXPO_ACCESS_TOKEN: ${MUXCLOUD_EXPO_ACCESS_TOKEN:-}
+      MUXCLOUD_OTLP_ENDPOINT: ${MUXCLOUD_OTLP_ENDPOINT:-}
+      MUXCLOUD_OTLP_TRACES_ONLY: ${MUXCLOUD_OTLP_TRACES_ONLY:-}
+      MUXCLOUD_PROMETHEUS_ENABLE: ${MUXCLOUD_PROMETHEUS_ENABLE:-}
+      MUXCLOUD_PROMETHEUS_HOSTNAME: ${MUXCLOUD_PROMETHEUS_HOSTNAME:-}
+      MUXCLOUD_LOKI_ENDPOINT: ${MUXCLOUD_LOKI_ENDPOINT:-}
     volumes:
       - ./muxcloud.json:/app/muxcloud.json
       - ./data:/app/data
@@ -129,7 +144,87 @@ services:
       retries: 3
       start_period: 20s
 
+  # Observability (profile "observability"). The images without cURL are probed with their built-in wget.
+  prometheus:
+    image: prom/prometheus:v3.5.4
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus", "--storage.tsdb.retention.time=15d"]
+    ports:
+      - "127.0.0.1:${MUXCLOUD_PROMETHEUS_UI_PORT:-9090}:9090"
+    volumes:
+      - ./observability/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - muxcloud-prometheus:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 2
+      start_period: 10s
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    profiles: ["observability"]
+    restart: unless-stopped
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    ports:
+      - "127.0.0.1:${MUXCLOUD_TEMPO_PORT:-3200}:3200"
+    volumes:
+      - ./observability/tempo.yaml:/etc/tempo/tempo.yaml:ro
+      - muxcloud-tempo:/var/tempo
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3200/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 2
+      start_period: 20s
+
+  loki:
+    image: grafana/loki:3.5.5
+    profiles: ["observability"]
+    restart: unless-stopped
+    volumes:
+      - muxcloud-loki:/loki
+    healthcheck:
+      test: ["CMD", "/busybox/wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3100/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 2
+      start_period: 20s
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    profiles: ["observability"]
+    restart: unless-stopped
+    depends_on:
+      prometheus:
+        condition: service_healthy
+      tempo:
+        condition: service_healthy
+      loki:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${MUXCLOUD_GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../assets/grafana:/var/lib/grafana/dashboards/muxcloud:ro
+      - muxcloud-grafana:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 2
+      start_period: 20s
+
 volumes:
   muxcloud-postgres:
   muxcloud-mysql:
   muxcloud-sqlserver:
+  muxcloud-prometheus:
+  muxcloud-tempo:
+  muxcloud-loki:
+  muxcloud-grafana:

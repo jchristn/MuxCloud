@@ -1,0 +1,11 @@
+# Prometheus for the "observability" compose profile. The server's scrape endpoint listens on the compose network only
+# (MUXCLOUD_PROMETHEUS_HOSTNAME=muxcloud-server); it is never published on the public listener.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'muxcloud-server'
+    metrics_path: '/metrics'
+    static_configs:
+      - targets: ['muxcloud-server:9464']
