@@ -37,6 +37,7 @@ namespace Test.Shared
                     HttpSuites.Http(),
                     PipelineSuites.RoutePipeline(),
                     RouteCoverageSuites.RouteCoverage(),
+                    ProviderContractSuites.ProviderContract(),
                     PipelineSuites.ClientVersion(),
                     PipelineSuites.LegacyClients(),
                     ListSuites.ListConventions(),
