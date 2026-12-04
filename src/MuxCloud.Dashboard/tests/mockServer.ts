@@ -59,7 +59,13 @@ export const machines = [
   }),
 ];
 
-const page = <T>(items: T[]) => ({ items, pageNumber: 1, pageSize: 25, totalCount: items.length });
+const page = <T>(items: T[]) => ({
+  items,
+  pageNumber: 1,
+  pageSize: 25,
+  totalCount: items.length,
+  totalPages: Math.ceil(items.length / 25),
+});
 
 export interface MockOptions {
   authenticated?: boolean;
@@ -189,6 +195,18 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
 
     if (!authenticated) return json(route, 401, { code: 'Unauthorized' });
 
+    if (path === '/v3.0/api/machines/summary') {
+      const live = list.filter((m) => !m.revoked);
+      const online = live.filter((m) => m.online);
+      return json(route, 200, {
+        total: live.length,
+        online: online.length,
+        offline: live.length - online.length,
+        revoked: list.length - live.length,
+        activeRuns: online.reduce((sum, m) => sum + m.activeRuns, 0),
+        awaitingApproval: online.reduce((sum, m) => sum + m.awaitingApproval, 0),
+      });
+    }
     if (path === '/v3.0/api/machines') {
       let items = list;
       if (url.searchParams.get('includeRevoked') !== 'true') items = items.filter((m) => !m.revoked);
@@ -257,17 +275,21 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
     if (path === '/v3.0/api/billing/subscription') return json(route, 200, null);
     if (path === '/v3.0/api/billing/entitlements') return json(route, 200, entitlements);
     if (path === '/v3.0/api/billing/plans')
-      return json(route, 200, [
-        {
-          id: 'pln_1',
-          code: 'free',
-          name: 'Free',
-          priceCents: 0,
-          currency: 'usd',
-          interval: 'month',
-          features: entitlements.features.map((f) => ({ key: f.key, limit: null })),
-        },
-      ]);
+      return json(
+        route,
+        200,
+        page([
+          {
+            id: 'pln_1',
+            code: 'free',
+            name: 'Free',
+            priceCents: 0,
+            currency: 'usd',
+            interval: 'month',
+            features: entitlements.features.map((f) => ({ key: f.key, limit: null })),
+          },
+        ]),
+      );
     if (path === '/v3.0/api/admin/stats')
       return json(route, 200, {
         users: 12,
@@ -292,19 +314,23 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       );
     if (path === '/v3.0/api/admin/machines') return json(route, 200, page(list));
     if (path === '/v3.0/api/admin/plans')
-      return json(route, 200, [
-        {
-          id: 'pln_1',
-          code: 'free',
-          name: 'Free',
-          priceCents: 0,
-          currency: 'usd',
-          interval: 'month',
-          active: true,
-          public: true,
-          features: [{ key: 'machines.max', limit: null }],
-        },
-      ]);
+      return json(
+        route,
+        200,
+        page([
+          {
+            id: 'pln_1',
+            code: 'free',
+            name: 'Free',
+            priceCents: 0,
+            currency: 'usd',
+            interval: 'month',
+            active: true,
+            public: true,
+            features: [{ key: 'machines.max', limit: null }],
+          },
+        ]),
+      );
     if (path === '/v3.0/api/admin/audit')
       return json(
         route,

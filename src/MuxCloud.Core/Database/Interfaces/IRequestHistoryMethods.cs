@@ -28,13 +28,14 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<RequestHistoryEntry?> ReadAsync(string id, CancellationToken token = default);
 
         /// <summary>
-        /// Enumerate entries without bodies, newest first.
+        /// Enumerate entries without bodies. Default order newest first; sort fields:
+        /// <see cref="ListSorts.RequestHistory"/>. The time range comes from the filter.
         /// </summary>
         /// <param name="filter">Filter.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging and sort.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of entries.</returns>
-        Task<PagedResult<RequestHistoryEntry>> EnumerateAsync(RequestHistoryFilter filter, PageRequest page, CancellationToken token = default);
+        Task<PagedResult<RequestHistoryEntry>> EnumerateAsync(RequestHistoryFilter filter, ListQuery query, CancellationToken token = default);
 
         /// <summary>
         /// Delete an entry.

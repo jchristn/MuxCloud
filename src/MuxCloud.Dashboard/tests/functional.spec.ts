@@ -62,6 +62,18 @@ test('machines update live from the events socket and the action menu opens in a
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('machine KPIs count every machine from the summary, not just the filtered page', async ({ page }) => {
+  await mockServer(page);
+  await page.goto('/machines');
+  const kpis = page.locator('.kpis');
+  await expect(kpis.locator('.kpi', { hasText: 'Machines' })).toContainText('3');
+  await expect(kpis.locator('.kpi', { hasText: 'Active runs' })).toContainText('4');
+  await page.locator('#machine-state').selectOption('offline');
+  await expect(page.getByRole('row', { name: /studio-mac/ })).toHaveCount(0);
+  await expect(kpis.locator('.kpi', { hasText: 'Machines' })).toContainText('3');
+  await expect(kpis.locator('.kpi', { hasText: /^Online/ })).toContainText('2');
+});
+
 test('a machine revoked or signed out elsewhere leaves the list live, and Show revoked brings it back', async ({
   page,
 }) => {

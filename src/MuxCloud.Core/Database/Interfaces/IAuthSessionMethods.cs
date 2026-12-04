@@ -73,15 +73,16 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<int> RevokeAllForUserAsync(string tenantId, string userId, string? exceptSessionId, string reason, DateTime revokedUtc, CancellationToken token = default);
 
         /// <summary>
-        /// Enumerate a user's sessions that are neither revoked nor expired, newest first.
+        /// Enumerate a user's sessions that are neither revoked nor expired. Default order newest first; sort fields:
+        /// <see cref="ListSorts.Sessions"/>.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>
         /// <param name="userId">User identifier.</param>
         /// <param name="nowUtc">Current time.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of sessions.</returns>
-        Task<PagedResult<AuthSession>> EnumerateActiveAsync(string tenantId, string userId, DateTime nowUtc, PageRequest page, CancellationToken token = default);
+        Task<PagedResult<AuthSession>> EnumerateActiveAsync(string tenantId, string userId, DateTime nowUtc, ListQuery query, CancellationToken token = default);
 
         /// <summary>
         /// Delete every session of a user.

@@ -8,12 +8,20 @@ export interface Page<T> {
   pageNumber: number;
   pageSize: number;
   totalCount: number;
+  totalPages: number;
 }
 
-/** Paging inputs accepted by every list route. */
+/**
+ * The list convention every list route accepts (REST_API.md "Lists"): paging, a sort field from the route's
+ * allow-list, a direction, and a creation-time range (fromUtc inclusive, toUtc exclusive).
+ */
 export interface PageQuery {
   pageNumber?: number;
   pageSize?: number;
+  sortBy?: string;
+  sortDir?: 'asc' | 'desc';
+  fromUtc?: string;
+  toUtc?: string;
 }
 
 /** The error body every failed request returns. */
@@ -152,6 +160,16 @@ export interface MachineQuery extends PageQuery {
   online?: boolean;
   name?: string;
   includeRevoked?: boolean;
+}
+
+/** Counts over all of the caller's machines, independent of paging (GET /v3.0/api/machines/summary). */
+export interface MachineSummary {
+  total: number;
+  online: number;
+  offline: number;
+  revoked: number;
+  activeRuns: number;
+  awaitingApproval: number;
 }
 
 export interface MachineConnection {
@@ -323,9 +341,13 @@ export interface RequestHistoryDetail extends RequestHistoryEntry {
 export interface RequestHistoryQuery extends PageQuery {
   method?: string;
   statusCode?: number;
+  statusMin?: number;
+  statusMax?: number;
+  failed?: boolean;
+  minDurationMs?: number;
+  maxDurationMs?: number;
+  requestId?: string;
   pathContains?: string;
-  fromUtc?: string;
-  toUtc?: string;
   userId?: string;
 }
 

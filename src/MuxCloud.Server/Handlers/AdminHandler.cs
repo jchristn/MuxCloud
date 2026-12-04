@@ -6,6 +6,7 @@ namespace MuxCloud.Server.Handlers
     using System.Text.Json;
     using System.Threading.Tasks;
     using MuxCloud.Core;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
@@ -70,7 +71,7 @@ namespace MuxCloud.Server.Handlers
         public async Task UsersAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            PagedResult<User> page = await _Server.Database.Users.EnumerateAsync(Api.Query(ctx, "email"), Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            PagedResult<User> page = await _Server.Database.Users.EnumerateAsync(Api.Query(ctx, "email"), ListQueryParser.Parse(ctx, ListSorts.Users), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
@@ -160,12 +161,17 @@ namespace MuxCloud.Server.Handlers
         public async Task MachinesAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            MachineFilter filter = new MachineFilter { UserId = Api.Query(ctx, "userId"), NameContains = Api.Query(ctx, "name"), IncludeRevoked = Api.QueryBool(ctx, "includeRevoked") ?? false };
-            PagedResult<Machine> page = await _Server.Database.Machines.EnumerateAsync(filter, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
-            PagedResult<MachineDto> dtos = page.Map((Machine m) => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)));
-            bool? online = Api.QueryBool(ctx, "online");
-            if (online.HasValue) dtos.Items = dtos.Items.Where(m => m.Online == online.Value).ToList();
-            await Api.SendJsonAsync(ctx, rc, 200, dtos).ConfigureAwait(false);
+            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Machines);
+            MachineFilter filter = new MachineFilter
+            {
+                UserId = Api.Query(ctx, "userId"),
+                NameContains = Api.Query(ctx, "name"),
+                IncludeRevoked = ListQueryParser.Bool(ctx, "includeRevoked") ?? false,
+                Online = ListQueryParser.Bool(ctx, "online"),
+                OnlineIds = _Server.Registry.OnlineIds()
+            };
+            PagedResult<Machine> page = await _Server.Database.Machines.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, page.Map((Machine m) => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)))).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -177,8 +183,8 @@ namespace MuxCloud.Server.Handlers
         public async Task PlansAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            List<Plan> plans = await _Server.Database.Plans.EnumerateAsync(true, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, plans.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<Plan> plans = await _Server.Database.Plans.EnumerateAsync(true, ListQueryParser.Parse(ctx, ListSorts.Plans), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, plans.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -230,8 +236,8 @@ namespace MuxCloud.Server.Handlers
         {
             Api.RequireAdmin(rc);
             string accountId = Api.PathValue(ctx, "/v3.0/api/admin/accounts/{accountId}/overrides", "accountId");
-            List<EntitlementOverride> items = await _Server.Database.EntitlementOverrides.EnumerateForAccountAsync(accountId, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, items.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<EntitlementOverride> items = await _Server.Database.EntitlementOverrides.EnumerateAsync(accountId, ListQueryParser.Parse(ctx, ListSorts.Overrides), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, items.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -281,8 +287,9 @@ namespace MuxCloud.Server.Handlers
         public async Task AuditAsync(HttpContextBase ctx, RequestContext rc)
         {
             Api.RequireAdmin(rc);
-            AuditFilter filter = new AuditFilter { EventType = Api.Query(ctx, "eventType"), UserId = Api.Query(ctx, "userId"), FromUtc = Api.QueryUtc(ctx, "fromUtc"), ToUtc = Api.QueryUtc(ctx, "toUtc") };
-            PagedResult<AuditRecord> page = await _Server.Database.Audit.EnumerateAsync(filter, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Audit);
+            AuditFilter filter = new AuditFilter { EventType = Api.Query(ctx, "eventType"), UserId = Api.Query(ctx, "userId"), FromUtc = query.FromUtc, ToUtc = query.ToUtc };
+            PagedResult<AuditRecord> page = await _Server.Database.Audit.EnumerateAsync(filter, query, ctx.Token).ConfigureAwait(false);
             Dictionary<string, string> principals = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string userId in page.Items.Select(r => r.UserId).Where(u => !String.IsNullOrEmpty(u)).Distinct())
             {

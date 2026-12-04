@@ -183,19 +183,6 @@ namespace MuxCloud.Server.Http
         }
 
         /// <summary>
-        /// Paging from the query string.
-        /// </summary>
-        /// <param name="ctx">HTTP context.</param>
-        /// <returns>Paging.</returns>
-        public static PageRequest Page(HttpContextBase ctx)
-        {
-            PageRequest page = new PageRequest();
-            if (Int32.TryParse(Query(ctx, "pageNumber"), out int number)) page.PageNumber = number;
-            if (Int32.TryParse(Query(ctx, "pageSize"), out int size)) page.PageSize = size;
-            return page;
-        }
-
-        /// <summary>
         /// A query string value.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
@@ -205,17 +192,6 @@ namespace MuxCloud.Server.Http
         {
             string? value = ctx.Request.RetrieveQueryValue(name);
             return String.IsNullOrEmpty(value) ? null : value;
-        }
-
-        /// <summary>
-        /// A boolean query string value.
-        /// </summary>
-        /// <param name="ctx">HTTP context.</param>
-        /// <param name="name">Name.</param>
-        /// <returns>Value, or null when absent or unparseable.</returns>
-        public static bool? QueryBool(HttpContextBase ctx, string name)
-        {
-            return Boolean.TryParse(Query(ctx, name), out bool value) ? value : null;
         }
 
         /// <summary>

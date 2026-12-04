@@ -99,6 +99,23 @@ namespace MuxCloud.Core.Database.Implementations
             return plans;
         }
 
+        /// <inheritdoc />
+        public async Task<PagedResult<Plan>> EnumerateAsync(bool includeInactive, ListQuery query, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            WhereBuilder where = new WhereBuilder();
+            if (!includeInactive)
+            {
+                where.Add("active = @active", "active", true);
+                where.Add("is_public = @is_public", "is_public", true);
+            }
+
+            ListSorts.Plans.AddTimeRange(where, query);
+            PagedResult<Plan> page = await Paging.QueryAsync(_Db, "plans" + where.Build(), PlanRow.Columns, ListSorts.Plans.OrderBy(query), where.Parameters, query, PlanRow.Map, token).ConfigureAwait(false);
+            foreach (Plan plan in page.Items) plan.Features = await FeaturesAsync(plan.Id, token).ConfigureAwait(false);
+            return page;
+        }
+
         #endregion
 
         #region Private-Methods

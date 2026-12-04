@@ -1,6 +1,7 @@
 namespace MuxCloud.Core.Models
 {
     using System;
+    using System.Collections.Generic;
 
     /// <summary>
     /// Filter for machine queries.
@@ -28,6 +29,18 @@ namespace MuxCloud.Core.Models
         /// Whether to include revoked machines.
         /// </summary>
         public bool IncludeRevoked { get; set; } = false;
+
+        /// <summary>
+        /// True for machines with a live tunnel, false for the rest, or null for both. Applied in SQL before paging,
+        /// against <see cref="OnlineIds"/>.
+        /// </summary>
+        public bool? Online { get; set; } = null;
+
+        /// <summary>
+        /// Identifiers of the machines with a live tunnel on this node, used by <see cref="Online"/> and the online sort.
+        /// Null means none are online.
+        /// </summary>
+        public IReadOnlyCollection<string>? OnlineIds { get; set; } = null;
 
         #endregion
     }

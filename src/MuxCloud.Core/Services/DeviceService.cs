@@ -114,15 +114,17 @@ namespace MuxCloud.Core.Services
         }
 
         /// <summary>
-        /// A user's devices, newest first.
+        /// A page of a user's devices.
         /// </summary>
         /// <param name="user">Owner.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Devices.</returns>
-        public Task<List<Device>> ListAsync(User user, CancellationToken token = default)
+        /// <returns>Page of devices.</returns>
+        /// <exception cref="ArgumentNullException">user is null.</exception>
+        public Task<PagedResult<Device>> ListAsync(User user, ListQuery query, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return _Db.Devices.ListForUserAsync(user.TenantId, user.Id, token);
+            return _Db.Devices.EnumerateAsync(user.TenantId, user.Id, query, token);
         }
 
         /// <summary>

@@ -248,13 +248,13 @@ namespace MuxCloud.Core.Services
         /// A user's active sessions.
         /// </summary>
         /// <param name="user">User.</param>
-        /// <param name="page">Paging.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Page of sessions.</returns>
-        public Task<PagedResult<AuthSession>> ListSessionsAsync(User user, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<AuthSession>> ListSessionsAsync(User user, ListQuery query, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return _Db.Sessions.EnumerateActiveAsync(user.TenantId, user.Id, DateTime.UtcNow, page, token);
+            return _Db.Sessions.EnumerateActiveAsync(user.TenantId, user.Id, DateTime.UtcNow, query, token);
         }
 
         #endregion

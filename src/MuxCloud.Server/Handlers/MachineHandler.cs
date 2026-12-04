@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Handlers
     using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Responses;
@@ -74,28 +75,29 @@ namespace MuxCloud.Server.Handlers
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            bool? online = Api.QueryBool(ctx, "online");
-            string? name = Api.Query(ctx, "name");
-            bool includeRevoked = Api.QueryBool(ctx, "includeRevoked") ?? false;
-            PageRequest page = Api.Page(ctx);
-            List<Machine> all = await _Server.Machines.ListForUserAsync(principal.User, ctx.Token).ConfigureAwait(false);
-            IEnumerable<MachineDto> filtered = all
-                .Where(m => includeRevoked || m.RevokedUtc == null)
-                .Where(m => String.IsNullOrWhiteSpace(name) || m.Name.Contains(name, StringComparison.OrdinalIgnoreCase) || m.Hostname.Contains(name, StringComparison.OrdinalIgnoreCase))
-                .Select(m => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)))
-                .Where(m => online == null || m.Online == online.Value)
-                .OrderByDescending(m => m.Online)
-                .ThenByDescending(m => m.LastSeenUtc ?? DateTime.MinValue)
-                .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase);
-            List<MachineDto> list = filtered.ToList();
-            PagedResult<MachineDto> result = new PagedResult<MachineDto>
+            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.Machines);
+            MachineFilter filter = new MachineFilter
             {
-                Items = list.Skip(page.Offset).Take(page.PageSize).ToList(),
-                PageNumber = page.PageNumber,
-                PageSize = page.PageSize,
-                TotalCount = list.Count
+                NameContains = Api.Query(ctx, "name"),
+                IncludeRevoked = ListQueryParser.Bool(ctx, "includeRevoked") ?? false,
+                Online = ListQueryParser.Bool(ctx, "online"),
+                OnlineIds = _Server.Registry.OnlineIds(principal.User.Id)
             };
-            await Api.SendJsonAsync(ctx, rc, 200, result).ConfigureAwait(false);
+            PagedResult<Machine> page = await _Server.Machines.EnumerateForUserAsync(principal.User, filter, query, ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, page.Map((Machine m) => DtoMapper.ToDto(m, _Server.Registry.IsOnline(m.Id)))).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// GET /v3.0/api/machines/summary. Counts over all of the caller's machines, independent of paging.
+        /// </summary>
+        /// <param name="ctx">HTTP context.</param>
+        /// <param name="rc">Request context.</param>
+        /// <returns>Task.</returns>
+        public async Task SummaryAsync(HttpContextBase ctx, RequestContext rc)
+        {
+            AuthenticatedPrincipal principal = Api.RequireUser(rc);
+            MachineSummary summary = await _Server.Machines.SummaryForUserAsync(principal.User, _Server.Registry.OnlineIds(principal.User.Id), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, summary).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -162,7 +164,7 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             Machine machine = await _Server.Machines.ReadForUserAsync(principal.User, Api.PathValue(ctx, "/v3.0/api/machines/{id}/connections", "id"), ctx.Token).ConfigureAwait(false);
-            PagedResult<MachineConnection> page = await _Server.Database.MachineConnections.EnumerateAsync(machine.TenantId, machine.Id, Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            PagedResult<MachineConnection> page = await _Server.Database.MachineConnections.EnumerateAsync(machine.TenantId, machine.Id, ListQueryParser.Parse(ctx, ListSorts.Connections), ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 

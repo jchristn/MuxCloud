@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Handlers
     using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Responses;
@@ -60,8 +61,8 @@ namespace MuxCloud.Server.Handlers
         public async Task ListAsync(HttpContextBase ctx, RequestContext rc)
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
-            List<Device> devices = await _Server.Devices.ListAsync(principal.User, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, devices.Select(ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<Device> devices = await _Server.Devices.ListAsync(principal.User, ListQueryParser.Parse(ctx, ListSorts.Devices), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, devices.Map(ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>

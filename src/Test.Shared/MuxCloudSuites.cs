@@ -30,6 +30,7 @@ namespace Test.Shared
                     PipelineSuites.RoutePipeline(),
                     PipelineSuites.ClientVersion(),
                     PipelineSuites.LegacyClients(),
+                    ListSuites.ListConventions(),
                     TunnelSuites.Tunnel(),
                     DeviceSuites.Devices(),
                     ContractSuites.Dashboard(),

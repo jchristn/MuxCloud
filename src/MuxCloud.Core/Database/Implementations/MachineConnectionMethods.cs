@@ -54,10 +54,12 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
-        public Task<PagedResult<MachineConnection>> EnumerateAsync(string tenantId, string machineId, PageRequest page, CancellationToken token = default)
+        public Task<PagedResult<MachineConnection>> EnumerateAsync(string tenantId, string machineId, ListQuery query, CancellationToken token = default)
         {
             WhereBuilder where = new WhereBuilder().Add("tenant_id = @tenant_id", "tenant_id", tenantId).Add("machine_id = @machine_id", "machine_id", machineId);
-            return Paging.QueryAsync(_Db, "machine_connections" + where.Build(), MachineConnectionRow.Columns, "connected_utc DESC, id DESC", where.Parameters, page, MachineConnectionRow.Map, token);
+            ArgumentNullException.ThrowIfNull(query);
+            ListSorts.Connections.AddTimeRange(where, query);
+            return Paging.QueryAsync(_Db, "machine_connections" + where.Build(), MachineConnectionRow.Columns, ListSorts.Connections.OrderBy(query), where.Parameters, query, MachineConnectionRow.Map, token);
         }
 
         /// <inheritdoc />

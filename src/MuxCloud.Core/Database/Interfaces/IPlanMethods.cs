@@ -50,5 +50,14 @@ namespace MuxCloud.Core.Database.Interfaces
         /// <param name="token">Cancellation token.</param>
         /// <returns>Plans.</returns>
         Task<List<Plan>> EnumerateAsync(bool includeInactive, CancellationToken token = default);
+
+        /// <summary>
+        /// Enumerate plans with their features. Default order cheapest first; sort fields: <see cref="ListSorts.Plans"/>.
+        /// </summary>
+        /// <param name="includeInactive">Whether to include inactive and private plans.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page of plans.</returns>
+        Task<PagedResult<Plan>> EnumerateAsync(bool includeInactive, ListQuery query, CancellationToken token = default);
     }
 }

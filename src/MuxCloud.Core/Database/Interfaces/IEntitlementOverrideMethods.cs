@@ -28,6 +28,15 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<List<EntitlementOverride>> EnumerateForAccountAsync(string accountId, CancellationToken token = default);
 
         /// <summary>
+        /// Enumerate an account's overrides. Default order oldest first; sort fields: <see cref="ListSorts.Overrides"/>.
+        /// </summary>
+        /// <param name="accountId">Account identifier.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Page of overrides.</returns>
+        Task<PagedResult<EntitlementOverride>> EnumerateAsync(string accountId, ListQuery query, CancellationToken token = default);
+
+        /// <summary>
         /// Delete an override.
         /// </summary>
         /// <param name="accountId">Account identifier.</param>

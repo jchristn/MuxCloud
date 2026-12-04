@@ -20,6 +20,36 @@ namespace MuxCloud.Core.Models
         public int? StatusCode { get; set; } = null;
 
         /// <summary>
+        /// Lowest status code, inclusive, or null.
+        /// </summary>
+        public int? StatusMin { get; set; } = null;
+
+        /// <summary>
+        /// Highest status code, inclusive, or null.
+        /// </summary>
+        public int? StatusMax { get; set; } = null;
+
+        /// <summary>
+        /// True for failures only (status 400 and above), false for successes only, or null for both.
+        /// </summary>
+        public bool? Failed { get; set; } = null;
+
+        /// <summary>
+        /// Shortest duration in milliseconds, inclusive, or null.
+        /// </summary>
+        public double? MinDurationMs { get; set; } = null;
+
+        /// <summary>
+        /// Longest duration in milliseconds, inclusive, or null.
+        /// </summary>
+        public double? MaxDurationMs { get; set; } = null;
+
+        /// <summary>
+        /// Exact request identifier (req_...), or null.
+        /// </summary>
+        public string? RequestId { get; set; } = null;
+
+        /// <summary>
         /// Case-insensitive path substring, or null.
         /// </summary>
         public string? PathContains { get; set; } = null;

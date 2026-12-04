@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Handlers
     using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Enums;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
@@ -46,8 +47,8 @@ namespace MuxCloud.Server.Handlers
         /// <returns>Task.</returns>
         public async Task PlansAsync(HttpContextBase ctx, RequestContext rc)
         {
-            List<Plan> plans = await _Server.Database.Plans.EnumerateAsync(false, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, plans.Select(DtoMapper.ToDto).ToList()).ConfigureAwait(false);
+            PagedResult<Plan> plans = await _Server.Database.Plans.EnumerateAsync(false, ListQueryParser.Parse(ctx, ListSorts.Plans), ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, plans.Map(DtoMapper.ToDto)).ConfigureAwait(false);
         }
 
         /// <summary>

@@ -245,15 +245,35 @@ namespace MuxCloud.Core.Services
         }
 
         /// <summary>
-        /// Every machine of a user, including revoked ones.
+        /// A page of a user's machines. The filter's tenant and user are replaced with the user's.
         /// </summary>
         /// <param name="user">Owner.</param>
+        /// <param name="filter">Filter, with the live connection set for the online filter and sort.</param>
+        /// <param name="query">Paging, sort, and time range.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Machines.</returns>
-        public Task<List<Machine>> ListForUserAsync(User user, CancellationToken token = default)
+        /// <returns>Page of machines.</returns>
+        /// <exception cref="ArgumentNullException">user, filter, or query is null.</exception>
+        public Task<PagedResult<Machine>> EnumerateForUserAsync(User user, MachineFilter filter, ListQuery query, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return _Db.Machines.ListForUserAsync(user.TenantId, user.Id, token);
+            ArgumentNullException.ThrowIfNull(filter);
+            filter.TenantId = user.TenantId;
+            filter.UserId = user.Id;
+            return _Db.Machines.EnumerateAsync(filter, query, token);
+        }
+
+        /// <summary>
+        /// Counts over all of a user's machines.
+        /// </summary>
+        /// <param name="user">Owner.</param>
+        /// <param name="onlineIds">Identifiers of the machines with a live tunnel.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Summary.</returns>
+        /// <exception cref="ArgumentNullException">user is null.</exception>
+        public Task<MachineSummary> SummaryForUserAsync(User user, IReadOnlyCollection<string> onlineIds, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            return _Db.Machines.SummaryAsync(new MachineFilter { TenantId = user.TenantId, UserId = user.Id, OnlineIds = onlineIds }, token);
         }
 
         /// <summary>

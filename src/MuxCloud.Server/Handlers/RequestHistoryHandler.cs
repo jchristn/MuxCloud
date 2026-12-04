@@ -2,6 +2,7 @@ namespace MuxCloud.Server.Handlers
 {
     using System;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Database;
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Responses;
@@ -49,7 +50,8 @@ namespace MuxCloud.Server.Handlers
                 return;
             }
 
-            PagedResult<RequestHistoryEntry> page = await _Server.Database.RequestHistory.EnumerateAsync(Filter(ctx), Api.Page(ctx), ctx.Token).ConfigureAwait(false);
+            ListQuery query = ListQueryParser.Parse(ctx, ListSorts.RequestHistory);
+            PagedResult<RequestHistoryEntry> page = await _Server.Database.RequestHistory.EnumerateAsync(Filter(ctx), query, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 200, page).ConfigureAwait(false);
         }
 
@@ -123,7 +125,13 @@ namespace MuxCloud.Server.Handlers
             return new RequestHistoryFilter
             {
                 Method = Api.Query(ctx, "method"),
-                StatusCode = Int32.TryParse(Api.Query(ctx, "statusCode"), out int status) ? status : null,
+                StatusCode = ListQueryParser.Int(ctx, "statusCode"),
+                StatusMin = ListQueryParser.Int(ctx, "statusMin"),
+                StatusMax = ListQueryParser.Int(ctx, "statusMax"),
+                Failed = ListQueryParser.Bool(ctx, "failed"),
+                MinDurationMs = ListQueryParser.Double(ctx, "minDurationMs"),
+                MaxDurationMs = ListQueryParser.Double(ctx, "maxDurationMs"),
+                RequestId = Api.Query(ctx, "requestId"),
                 PathContains = Api.Query(ctx, "pathContains"),
                 UserId = Api.Query(ctx, "userId"),
                 TenantId = Api.Query(ctx, "tenantId"),

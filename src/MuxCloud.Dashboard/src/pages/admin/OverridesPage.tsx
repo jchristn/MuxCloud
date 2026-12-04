@@ -145,7 +145,7 @@ export function OverridesPage() {
     setLoading(true);
     setError(null);
     try {
-      setRows((await adminApi.overrides(api, id)) ?? []);
+      setRows((await adminApi.overrides(api, id, { pageSize: 1000 }))?.items ?? []);
     } catch (e) {
       setError(e);
       setRows(null);

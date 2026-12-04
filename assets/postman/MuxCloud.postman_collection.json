@@ -2,7 +2,7 @@
   "info": {
     "name": "Mux Cloud",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Mux Cloud REST API: accounts, machines, the relay to your mux machines, billing, tickets, admin, and request history. Every value that differs by environment is a collection variable. Run \"Login (mobile)\" first; its test script stores the tokens that every authenticated request sends as a bearer token. Browsers use HttpOnly cookies instead (client \"web\"). Full reference: REST_API.md and WEBSOCKETS_API.md in https://github.com/jchristn/MuxCloud. Errors use one shape, ErrorResponse: code (a stable code to localize), message, requestId (also the X-Request-Id response header), and when they apply errors, field, detailCode, args, retryAfterSeconds, and the 403 denial fields. Every authenticated route answers an anonymous caller with 401 Unauthorized. Clients identify themselves with X-Mux-Client (web/<version> or mobile/<version>); a client below the server's configured minimum gets 426 ClientUpgradeRequired, and any /v1.0 path gets 426 in the 2.x shape { error, message }."
+    "description": "Mux Cloud REST API: accounts, machines, the relay to your mux machines, billing, tickets, admin, and request history. Every value that differs by environment is a collection variable. Run \"Login (mobile)\" first; its test script stores the tokens that every authenticated request sends as a bearer token. Browsers use HttpOnly cookies instead (client \"web\"). Full reference: REST_API.md and WEBSOCKETS_API.md in https://github.com/jchristn/MuxCloud. Errors use one shape, ErrorResponse: code (a stable code to localize), message, requestId (also the X-Request-Id response header), and when they apply errors, field, detailCode, args, retryAfterSeconds, and the 403 denial fields. Every authenticated route answers an anonymous caller with 401 Unauthorized. Clients identify themselves with X-Mux-Client (web/<version> or mobile/<version>); a client below the server's configured minimum gets 426 ClientUpgradeRequired, and any /v1.0 path gets 426 in the 2.x shape { error, message }. Every list route returns { items, pageNumber, pageSize, totalCount, totalPages } and accepts pageNumber, pageSize, sortBy (per-route allow-list), sortDir, fromUtc, and toUtc; see REST_API.md Lists."
   },
   "auth": {
     "type": "bearer",
@@ -550,6 +550,30 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
                 }
               ]
             },
@@ -765,10 +789,54 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
                 }
               ]
             },
             "description": "Online machines first, then most recently seen."
+          }
+        },
+        {
+          "name": "Machine summary",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/machines/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "machines",
+                "summary"
+              ]
+            },
+            "description": "Counts over all of your machines, independent of the list page and filters: total, online, offline, revoked, activeRuns, awaitingApproval."
           }
         },
         {
@@ -871,6 +939,30 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
                 }
               ]
             },
@@ -1012,7 +1104,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v3.0/api/billing/plans",
+              "raw": "{{baseUrl}}/v3.0/api/billing/plans?pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1021,6 +1113,40 @@
                 "api",
                 "billing",
                 "plans"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
+                }
               ]
             },
             "description": "Public active plans.",
@@ -1215,7 +1341,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v3.0/api/devices",
+              "raw": "{{baseUrl}}/v3.0/api/devices?pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1223,6 +1349,40 @@
                 "v3.0",
                 "api",
                 "devices"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
+                }
               ]
             },
             "description": "The user's devices, newest first, without tokens."
@@ -1302,6 +1462,30 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
                 }
               ]
             },
@@ -1493,6 +1677,35 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "includeRevoked",
+                  "value": "false",
+                  "disabled": true
                 }
               ]
             },
@@ -1505,7 +1718,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v3.0/api/admin/plans",
+              "raw": "{{baseUrl}}/v3.0/api/admin/plans?pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1514,6 +1727,40 @@
                 "api",
                 "admin",
                 "plans"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
+                }
               ]
             },
             "description": "Including inactive and private plans."
@@ -1605,7 +1852,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v3.0/api/admin/accounts/{{accountId}}/overrides",
+              "raw": "{{baseUrl}}/v3.0/api/admin/accounts/{{accountId}}/overrides?pageNumber=1&pageSize=25",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1616,6 +1863,40 @@
                 "accounts",
                 "{{accountId}}",
                 "overrides"
+              ],
+              "query": [
+                {
+                  "key": "pageNumber",
+                  "value": "1"
+                },
+                {
+                  "key": "pageSize",
+                  "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
+                }
               ]
             },
             "description": "Overrides for an account: {id, accountId, featureKey, limit, reason, expiresUtc, createdUtc}."
@@ -1723,6 +2004,30 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
                 }
               ]
             },
@@ -1825,6 +2130,66 @@
                 {
                   "key": "pageSize",
                   "value": "25"
+                },
+                {
+                  "key": "sortBy",
+                  "value": "",
+                  "description": "A field from the route sort list (REST_API.md Lists)",
+                  "disabled": true
+                },
+                {
+                  "key": "sortDir",
+                  "value": "desc",
+                  "description": "asc or desc",
+                  "disabled": true
+                },
+                {
+                  "key": "fromUtc",
+                  "value": "",
+                  "description": "Inclusive start of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "toUtc",
+                  "value": "",
+                  "description": "Exclusive end of the time range",
+                  "disabled": true
+                },
+                {
+                  "key": "statusMin",
+                  "value": "",
+                  "description": "Lowest status, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "statusMax",
+                  "value": "",
+                  "description": "Highest status, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "failed",
+                  "value": "",
+                  "description": "true for 400 and above, false for below",
+                  "disabled": true
+                },
+                {
+                  "key": "minDurationMs",
+                  "value": "",
+                  "description": "Shortest duration, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "maxDurationMs",
+                  "value": "",
+                  "description": "Longest duration, inclusive",
+                  "disabled": true
+                },
+                {
+                  "key": "requestId",
+                  "value": "",
+                  "description": "The X-Request-Id the request was answered with",
+                  "disabled": true
                 }
               ]
             },
