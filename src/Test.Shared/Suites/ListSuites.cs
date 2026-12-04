@@ -134,9 +134,9 @@ namespace Test.Shared.Suites
                             await using (FakeMachine machine = new FakeMachine(f.BaseUrl, charlie.MachineId, charlie.MachineSecret))
                             {
                                 await machine.ConnectAsync(token).ConfigureAwait(false);
-                                TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "charlie welcomed");
-                                await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 2, AwaitingApproval = 1, RemoteToolApproval = false }).ConfigureAwait(false);
-                                TestAssert.True(await TestWait.UntilAsync(() => SummaryAsync(client, token).Result.ActiveRuns == 2).ConfigureAwait(false), "status reported");
+                                TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "charlie welcomed");
+                                await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 2, AwaitingApproval = 1, RemoteToolApproval = false }, token).ConfigureAwait(false);
+                                TestAssert.True(await TestWait.UntilAsync(() => SummaryAsync(client, token).Result.ActiveRuns == 2, token).ConfigureAwait(false), "status reported");
 
                                 PagedResult<MachineDto> first = await PageAsync<MachineDto>(client, "/v3.0/api/machines?pageSize=1", token).ConfigureAwait(false);
                                 TestAssert.Equal(3L, first.TotalCount, "revoked machines excluded by default");
@@ -189,7 +189,7 @@ namespace Test.Shared.Suites
                             string missingId = missing.Headers.GetValues("X-Request-Id").First();
                             HttpResponseMessage fine = await client.GetAsync("/v3.0/api/account", token).ConfigureAwait(false);
                             string fineId = fine.Headers.GetValues("X-Request-Id").First();
-                            TestAssert.True(await TestWait.UntilAsync(() => PageAsync<RequestHistoryEntry>(client, "/v3.0/api/request-history?requestId=" + fineId, token).Result.TotalCount == 1).ConfigureAwait(false), "captured under its request id");
+                            TestAssert.True(await TestWait.UntilAsync(() => PageAsync<RequestHistoryEntry>(client, "/v3.0/api/request-history?requestId=" + fineId, token).Result.TotalCount == 1, token).ConfigureAwait(false), "captured under its request id");
 
                             PagedResult<RequestHistoryEntry> byId = await PageAsync<RequestHistoryEntry>(client, "/v3.0/api/request-history?requestId=" + missingId, token).ConfigureAwait(false);
                             TestAssert.Equal(1L, byId.TotalCount, "request id filter");

@@ -156,11 +156,14 @@ namespace Test.Shared
         /// <summary>
         /// Drop every database this process created (best effort).
         /// </summary>
+        /// <param name="token">Cancellation token; once it is canceled the remaining databases are left behind and the
+        /// method returns without throwing.</param>
         /// <returns>Task.</returns>
-        public static async Task DropAllAsync()
+        public static async Task DropAllAsync(CancellationToken token)
         {
             while (_Created.TryTake(out DatabaseSettings? settings))
             {
+                if (token.IsCancellationRequested) return;
                 try
                 {
                     switch (settings.Type)
@@ -175,15 +178,15 @@ namespace Test.Shared
                             break;
                         case DatabaseTypeEnum.Postgresql:
                             NpgsqlConnection.ClearAllPools();
-                            await AdminExecuteAsync("DROP DATABASE IF EXISTS " + settings.DatabaseName + " WITH (FORCE)", CancellationToken.None).ConfigureAwait(false);
+                            await AdminExecuteAsync("DROP DATABASE IF EXISTS " + settings.DatabaseName + " WITH (FORCE)", token).ConfigureAwait(false);
                             break;
                         case DatabaseTypeEnum.Mysql:
                             MySqlConnection.ClearAllPools();
-                            await AdminExecuteAsync("DROP DATABASE IF EXISTS " + settings.DatabaseName, CancellationToken.None).ConfigureAwait(false);
+                            await AdminExecuteAsync("DROP DATABASE IF EXISTS " + settings.DatabaseName, token).ConfigureAwait(false);
                             break;
                         case DatabaseTypeEnum.SqlServer:
                             SqlConnection.ClearAllPools();
-                            await AdminExecuteAsync("IF DB_ID('" + settings.DatabaseName + "') IS NOT NULL BEGIN ALTER DATABASE " + settings.DatabaseName + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE " + settings.DatabaseName + "; END", CancellationToken.None).ConfigureAwait(false);
+                            await AdminExecuteAsync("IF DB_ID('" + settings.DatabaseName + "') IS NOT NULL BEGIN ALTER DATABASE " + settings.DatabaseName + " SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE " + settings.DatabaseName + "; END", token).ConfigureAwait(false);
                             break;
                     }
                 }

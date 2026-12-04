@@ -150,7 +150,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token, (TunnelHelloPayload h) => h.ProtocolVersion = 1).ConfigureAwait(false);
-                            TestAssert.Equal((int?)TunnelCloseCodes.UnsupportedVersion, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "close code");
+                            TestAssert.Equal((int?)TunnelCloseCodes.UnsupportedVersion, await machine.WaitClosedAsync(_Wait, token).ConfigureAwait(false), "close code");
                             TestAssert.True(machine.Welcome == null, "no welcome");
                         }
                     }

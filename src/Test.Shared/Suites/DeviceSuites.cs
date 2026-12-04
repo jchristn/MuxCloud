@@ -84,19 +84,19 @@ namespace Test.Shared.Suites
                             await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                             {
                                 await machine.ConnectAsync(token).ConfigureAwait(false);
-                                TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
-                                await machine.SendStatusAsync(new MachineStatusPayload { Kind = MachineStatusKinds.Status, ActiveRuns = 1 }).ConfigureAwait(false);
-                                await machine.SendStatusAsync(new MachineStatusPayload { Kind = MachineStatusKinds.ApprovalRequested, SessionId = "sess1", RunId = "run1", Title = "secret conversation title", AwaitingApproval = 1 }).ConfigureAwait(false);
-                                TestAssert.True(await TestWait.UntilAsync(() => push.Sent.Count >= 2).ConfigureAwait(false), "two devices notified");
+                                TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
+                                await machine.SendStatusAsync(new MachineStatusPayload { Kind = MachineStatusKinds.Status, ActiveRuns = 1 }, token).ConfigureAwait(false);
+                                await machine.SendStatusAsync(new MachineStatusPayload { Kind = MachineStatusKinds.ApprovalRequested, SessionId = "sess1", RunId = "run1", Title = "secret conversation title", AwaitingApproval = 1 }, token).ConfigureAwait(false);
+                                TestAssert.True(await TestWait.UntilAsync(() => push.Sent.Count >= 2, token).ConfigureAwait(false), "two devices notified");
                                 await Task.Delay(300, token).ConfigureAwait(false);
                                 TestAssert.Equal(2, push.Sent.Count, "plain status sends nothing");
                                 PushMessage message = push.Sent.First();
                                 TestAssert.Equal("studio", message.Title, "title is the machine name");
                                 TestAssert.True(!message.Body.Contains("secret", StringComparison.Ordinal) && !message.Title.Contains("secret", StringComparison.Ordinal), "no conversation content");
                                 TestAssert.True(message.Data["machineId"] == enrolled.MachineId && message.Data["sessionId"] == "sess1" && message.Data["runId"] == "run1" && message.Data["kind"] == "approval_requested", "deep-link data");
-                                TestAssert.True(await TestWait.UntilAsync(() => f.Server.Database.Devices.ListForUserAsync(admin.User.TenantId, admin.User.Id, CancellationToken.None).Result.Count == 1).ConfigureAwait(false), "unregistered device removed");
-                                await machine.SendStatusAsync(new MachineStatusPayload { Kind = MachineStatusKinds.RunCompleted, SessionId = "sess1", RunId = "run1" }).ConfigureAwait(false);
-                                TestAssert.True(await TestWait.UntilAsync(() => push.Sent.Count >= 3).ConfigureAwait(false), "run completed notifies the remaining device");
+                                TestAssert.True(await TestWait.UntilAsync(() => f.Server.Database.Devices.ListForUserAsync(admin.User.TenantId, admin.User.Id, token).Result.Count == 1, token).ConfigureAwait(false), "unregistered device removed");
+                                await machine.SendStatusAsync(new MachineStatusPayload { Kind = MachineStatusKinds.RunCompleted, SessionId = "sess1", RunId = "run1" }, token).ConfigureAwait(false);
+                                TestAssert.True(await TestWait.UntilAsync(() => push.Sent.Count >= 3, token).ConfigureAwait(false), "run completed notifies the remaining device");
                                 TestAssert.Equal("A run finished.", push.Sent.Last().Body, "generic body");
                             }
                         }

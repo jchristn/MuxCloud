@@ -99,14 +99,14 @@ namespace Test.Shared.Suites
                             HttpResponseMessage ticket = await b.PostAsync("/v3.0/api/ws-tickets", null, token).ConfigureAwait(false);
                             string value = Uri.EscapeDataString((await ServerFixture.ReadAsync<WsTicketResponse>(ticket, token).ConfigureAwait(false)).Ticket);
                             await events.ConnectAsync(f.BaseUrl.Replace("http://", "ws://", StringComparison.Ordinal) + "/v3.0/events?ticket=" + value, null, null, token).ConfigureAwait(false);
-                            TestAssert.True(await events.WaitForAsync("server.connected", _Wait).ConfigureAwait(false) != null, "connected");
+                            TestAssert.True(await events.WaitForAsync("server.connected", _Wait, token).ConfigureAwait(false) != null, "connected");
                             await using (FakeMachine admins = new FakeMachine(f.BaseUrl, other.MachineId, other.MachineSecret))
                             await using (FakeMachine bobs = new FakeMachine(f.BaseUrl, own.MachineId, own.MachineSecret))
                             {
                                 await admins.ConnectAsync(token).ConfigureAwait(false);
-                                TestAssert.True(await admins.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "other tenant's machine online");
+                                TestAssert.True(await admins.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "other tenant's machine online");
                                 await bobs.ConnectAsync(token).ConfigureAwait(false);
-                                TestAssert.True(await events.WaitForAsync(own.MachineId, _Wait).ConfigureAwait(false) != null, "own machine.online heard");
+                                TestAssert.True(await events.WaitForAsync(own.MachineId, _Wait, token).ConfigureAwait(false) != null, "own machine.online heard");
                                 TestAssert.True(!events.Messages.Any(m => m.Contains(other.MachineId, StringComparison.Ordinal)), "the other tenant's machine is never heard");
                                 TestAssert.Equal(HttpStatusCode.NotFound, (await b.GetAsync("/m/" + other.MachineId + "/v3.0/api/health", token).ConfigureAwait(false)).StatusCode, "relay to the other tenant's online machine is 404");
                             }

@@ -50,21 +50,21 @@ namespace Test.Shared.Suites
                             await using (WsClient events = new WsClient())
                             {
                                 await events.ConnectAsync(WsUrl(f, "/v3.0/events?ticket=" + await TicketAsync(mobile, token).ConfigureAwait(false)), null, null, token).ConfigureAwait(false);
-                                TestAssert.True(await events.WaitForAsync("server.connected", _Wait).ConfigureAwait(false) != null, "events connected");
+                                TestAssert.True(await events.WaitForAsync("server.connected", _Wait, token).ConfigureAwait(false) != null, "events connected");
                                 await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                                 {
                                     await machine.ConnectAsync(token).ConfigureAwait(false);
-                                    TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                                    TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                                     TestAssert.Equal("studio", machine.Welcome!.MachineName, "welcome carries the cloud name");
                                     TestAssert.True(machine.Welcome.Capabilities.Contains(TunnelCapabilities.HttpStreaming), "capabilities");
-                                    TestAssert.True(await events.WaitForAsync("machine.online", _Wait).ConfigureAwait(false) != null, "machine.online event");
+                                    TestAssert.True(await events.WaitForAsync("machine.online", _Wait, token).ConfigureAwait(false) != null, "machine.online event");
                                     MachineDto dto = await ServerFixture.ReadAsync<MachineDto>(await mobile.GetAsync("/v3.0/api/machines/" + enrolled.MachineId, token).ConfigureAwait(false), token).ConfigureAwait(false);
                                     TestAssert.True(dto.Online && dto.MuxVersion == "2.0.0-test", "online with version");
-                                    await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 2, AwaitingApproval = 1, RemoteToolApproval = false }).ConfigureAwait(false);
-                                    TestAssert.True(await events.WaitForAsync("\"awaitingApproval\":1", _Wait).ConfigureAwait(false) != null, "machine.updated carries status");
+                                    await machine.SendStatusAsync(new MachineStatusPayload { ActiveRuns = 2, AwaitingApproval = 1, RemoteToolApproval = false }, token).ConfigureAwait(false);
+                                    TestAssert.True(await events.WaitForAsync("\"awaitingApproval\":1", _Wait, token).ConfigureAwait(false) != null, "machine.updated carries status");
                                 }
 
-                                TestAssert.True(await events.WaitForAsync("machine.offline", _Wait).ConfigureAwait(false) != null, "machine.offline event");
+                                TestAssert.True(await events.WaitForAsync("machine.offline", _Wait, token).ConfigureAwait(false) != null, "machine.offline event");
                             }
                         }
                     }
@@ -93,7 +93,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine first = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await first.ConnectAsync(token, fixedNonce).ConfigureAwait(false);
-                            TestAssert.True(await first.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "first use of the nonce works");
+                            TestAssert.True(await first.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "first use of the nonce works");
                         }
 
                         TestAssert.Equal((int?)TunnelCloseCodes.Unauthorized, await RejectAsync(f, enrolled, token, fixedNonce, null).ConfigureAwait(false), "replayed nonce");
@@ -116,11 +116,11 @@ namespace Test.Shared.Suites
                         await using (FakeMachine b = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await a.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await a.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "a welcomed");
+                            TestAssert.True(await a.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "a welcomed");
                             b.Respond = (HttpRequestPayload r) => new FakeResponse { Chunks = new List<string> { "{\"from\":\"b\"}" } };
                             await b.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await b.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "b welcomed");
-                            TestAssert.Equal((int?)TunnelCloseCodes.Replaced, await a.WaitClosedAsync(_Wait).ConfigureAwait(false), "a replaced");
+                            TestAssert.True(await b.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "b welcomed");
+                            TestAssert.Equal((int?)TunnelCloseCodes.Replaced, await a.WaitClosedAsync(_Wait, token).ConfigureAwait(false), "a replaced");
                             await Task.Delay(500, token).ConfigureAwait(false);
                             TestAssert.True(f.Server.Registry.IsOnline(enrolled.MachineId), "still online after a's cleanup");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
@@ -146,7 +146,7 @@ namespace Test.Shared.Suites
                                 Chunks = new List<string> { "{\"echo\":\"", Encoding.UTF8.GetString(Convert.FromBase64String(r.BodyBase64)), "\"}" }
                             };
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
                                 HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Put, "/m/" + enrolled.MachineId + "/v3.0/api/sessions?x=1&y=two") { Content = new StringContent("hello", Encoding.UTF8, "text/plain") };
@@ -175,7 +175,7 @@ namespace Test.Shared.Suites
                         {
                             machine.Respond = (HttpRequestPayload r) => new FakeResponse { ContentType = "text/event-stream", ChunkDelayMs = 400, Chunks = new List<string> { "event: token\ndata: \"a\"\n\n", "event: token\ndata: \"b\"\n\n", "event: done\ndata: {}\n\n" } };
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
                                 HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/m/" + enrolled.MachineId + "/v3.0/api/chat/stream") { Content = ServerFixture.Json(new { messages = new[] { "hi" } }) };
@@ -209,19 +209,19 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
                                 await using (WsClient client = new WsClient())
                                 {
                                     await client.ConnectAsync(WsUrl(f, "/m/" + enrolled.MachineId + "/v3.0/ws?ticket=" + await TicketAsync(mobile, token).ConfigureAwait(false)), null, null, token).ConfigureAwait(false);
-                                    await TestWait.UntilAsync(() => machine.OpenedChannels.Count > 0).ConfigureAwait(false);
+                                    await TestWait.UntilAsync(() => machine.OpenedChannels.Count > 0, token).ConfigureAwait(false);
                                     await Task.Delay(200, token).ConfigureAwait(false);
                                     await client.SendAsync("{\"action\":\"subscribe\",\"all\":true}").ConfigureAwait(false);
-                                    TestAssert.True(await client.WaitForAsync("echo:{\"action\":\"subscribe\"", _Wait).ConfigureAwait(false) != null, "client to machine and back");
+                                    TestAssert.True(await client.WaitForAsync("echo:{\"action\":\"subscribe\"", _Wait, token).ConfigureAwait(false) != null, "client to machine and back");
                                     machine.OpenedChannels.TryPeek(out string? channelId);
-                                    await machine.PushAsync(channelId!, "{\"eventType\":\"sessions_changed\"}").ConfigureAwait(false);
-                                    TestAssert.True(await client.WaitForAsync("sessions_changed", _Wait).ConfigureAwait(false) != null, "machine push reaches client");
+                                    await machine.PushAsync(channelId!, "{\"eventType\":\"sessions_changed\"}", token).ConfigureAwait(false);
+                                    TestAssert.True(await client.WaitForAsync("sessions_changed", _Wait, token).ConfigureAwait(false) != null, "machine push reaches client");
                                 }
                             }
                         }
@@ -239,12 +239,12 @@ namespace Test.Shared.Suites
                                 ? new FakeResponse { NeverRespond = true }
                                 : new FakeResponse { ContentType = "text/event-stream", ChunkDelayMs = 300, Chunks = Enumerable.Range(0, 50).Select(i => "data: " + i + "\n\n").ToList() };
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient mobile = f.BearerClient(login.AccessToken))
                             {
                                 HttpResponseMessage silent = await mobile.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/silent", token).ConfigureAwait(false);
                                 TestAssert.Equal(HttpStatusCode.GatewayTimeout, silent.StatusCode, "504 when the machine never starts");
-                                await TestWait.UntilAsync(() => machine.Cancelled.Count >= 1).ConfigureAwait(false);
+                                await TestWait.UntilAsync(() => machine.Cancelled.Count >= 1, token).ConfigureAwait(false);
                                 int before = machine.Cancelled.Count;
                                 HttpResponseMessage streaming = await mobile.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/chat/stream", HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
                                 Stream stream = await streaming.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
@@ -253,7 +253,7 @@ namespace Test.Shared.Suites
                                 streaming.Dispose();
                             }
 
-                            TestAssert.True(await TestWait.UntilAsync(() => machine.Cancelled.Count >= 2).ConfigureAwait(false), "client disconnect sends http.cancel");
+                            TestAssert.True(await TestWait.UntilAsync(() => machine.Cancelled.Count >= 2, token).ConfigureAwait(false), "client disconnect sends http.cancel");
                         }
                     }
                 }),
@@ -268,7 +268,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient e = f.BearerClient(eve.AccessToken))
                             {
                                 TestAssert.Equal(HttpStatusCode.NotFound, (await e.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/sessions", token).ConfigureAwait(false)).StatusCode, "other account sees 404");
@@ -278,7 +278,7 @@ namespace Test.Shared.Suites
                             TestAssert.True(machine.Requests.IsEmpty, "nothing reached the machine");
                         }
 
-                        await TestWait.UntilAsync(() => !f.Server.Registry.IsOnline(enrolled.MachineId)).ConfigureAwait(false);
+                        await TestWait.UntilAsync(() => !f.Server.Registry.IsOnline(enrolled.MachineId), token).ConfigureAwait(false);
                         using (HttpClient a = f.BearerClient(admin.AccessToken))
                         {
                             HttpResponseMessage offline = await a.GetAsync("/m/" + enrolled.MachineId + "/v3.0/api/sessions", token).ConfigureAwait(false);
@@ -296,13 +296,13 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient a = f.BearerClient(admin.AccessToken))
                             {
                                 await a.PostAsync("/v3.0/api/machines/" + enrolled.MachineId + "/revoke", null, token).ConfigureAwait(false);
                             }
 
-                            TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "closed 4403");
+                            TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait, token).ConfigureAwait(false), "closed 4403");
                         }
                     }
                 }),
@@ -314,7 +314,7 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
                         {
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient anon = f.BearerClient(null))
                             {
                                 MachineSignOutRequest wrongSecret = MachineSignOutRequest.Create(enrolled.MachineId, "mcs_not-the-secret", DateTime.UtcNow);
@@ -330,7 +330,7 @@ namespace Test.Shared.Suites
 
                                 MachineSignOutRequest good = MachineSignOutRequest.Create(enrolled.MachineId, enrolled.MachineSecret, DateTime.UtcNow);
                                 TestAssert.Equal(HttpStatusCode.NoContent, (await PostSignOutAsync(anon, good, token).ConfigureAwait(false)).StatusCode, "signed out");
-                                TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait).ConfigureAwait(false), "tunnel closed 4403");
+                                TestAssert.Equal((int?)TunnelCloseCodes.Revoked, await machine.WaitClosedAsync(_Wait, token).ConfigureAwait(false), "tunnel closed 4403");
                                 Machine? stored = await f.Server.Database.Machines.ReadAsync(enrolled.MachineId, token).ConfigureAwait(false);
                                 TestAssert.True(stored != null && stored.RevokedUtc != null, "revoked in the database");
                                 TestAssert.Equal(HttpStatusCode.Unauthorized, (await PostSignOutAsync(anon, MachineSignOutRequest.Create(enrolled.MachineId, enrolled.MachineSecret, DateTime.UtcNow), token).ConfigureAwait(false)).StatusCode, "second sign-out is refused");
@@ -353,9 +353,9 @@ namespace Test.Shared.Suites
                         await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret) { AnswerPings = false })
                         {
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
-                            TestAssert.Equal((int?)TunnelCloseCodes.HeartbeatTimeout, await machine.WaitClosedAsync(TimeSpan.FromSeconds(20)).ConfigureAwait(false), "evicted");
-                            TestAssert.True(await TestWait.UntilAsync(() => !f.Server.Registry.IsOnline(enrolled.MachineId)).ConfigureAwait(false), "offline after eviction");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
+                            TestAssert.Equal((int?)TunnelCloseCodes.HeartbeatTimeout, await machine.WaitClosedAsync(TimeSpan.FromSeconds(20), token).ConfigureAwait(false), "evicted");
+                            TestAssert.True(await TestWait.UntilAsync(() => !f.Server.Registry.IsOnline(enrolled.MachineId), token).ConfigureAwait(false), "offline after eviction");
                         }
                     }
                 }),
@@ -369,7 +369,7 @@ namespace Test.Shared.Suites
                         {
                             machine.Respond = (HttpRequestPayload r) => new FakeResponse { Chunks = new List<string> { "{\"secret\":\"conversation text\"}" } };
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient a = f.BearerClient(admin.AccessToken))
                             {
                                 await a.PostAsync("/m/" + enrolled.MachineId + "/v3.0/api/chat", ServerFixture.Json(new { prompt = "private prompt" }), token).ConfigureAwait(false);
@@ -413,7 +413,7 @@ namespace Test.Shared.Suites
             await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
             {
                 await machine.ConnectAsync(token, mutate, firstFrame).ConfigureAwait(false);
-                return await machine.WaitClosedAsync(_Wait).ConfigureAwait(false);
+                return await machine.WaitClosedAsync(_Wait, token).ConfigureAwait(false);
             }
         }
 

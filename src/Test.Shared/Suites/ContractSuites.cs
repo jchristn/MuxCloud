@@ -67,7 +67,7 @@ namespace Test.Shared.Suites
                         {
                             machine.Respond = (HttpRequestPayload r) => new FakeResponse { ContentType = "text/html; charset=utf-8", Chunks = new List<string> { "<html><script>var API_KEY=\"\";</script></html>" } };
                             await machine.ConnectAsync(token).ConfigureAwait(false);
-                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait).ConfigureAwait(false), "welcomed");
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
                             using (HttpClient a = f.BearerClient(admin.AccessToken))
                             {
                                 HttpResponseMessage relayed = await a.GetAsync("/m/" + enrolled.MachineId + "/dashboard", token).ConfigureAwait(false);

@@ -93,6 +93,7 @@ namespace Test.Shared
 
         #region Private-Members
 
+        private static readonly TimeSpan _CloseTimeout = TimeSpan.FromSeconds(5);
         private readonly string _BaseUrl;
         private readonly ClientWebSocket _Socket = new ClientWebSocket();
         private readonly SemaphoreSlim _SendLock = new SemaphoreSlim(1, 1);
@@ -149,23 +150,25 @@ namespace Test.Shared
                 Proof = TunnelProof.ComputeProof(Secret, MachineId, ts, nonce)
             };
             mutate?.Invoke(hello);
-            await SendRawAsync(firstFrame ?? TunnelProtocol.Serialize(TunnelProtocol.CreateHello(hello))).ConfigureAwait(false);
-            _ = Task.Run(() => ReceiveLoopAsync(), CancellationToken.None);
+            await SendRawAsync(firstFrame ?? TunnelProtocol.Serialize(TunnelProtocol.CreateHello(hello)), token).ConfigureAwait(false);
+            _ = Task.Run(() => ReceiveLoopAsync(_Lifetime.Token), CancellationToken.None);
         }
 
         /// <summary>
         /// Wait for the welcome or a close.
         /// </summary>
         /// <param name="timeout">Timeout.</param>
+        /// <param name="token">Cancellation token.</param>
         /// <returns>True when welcomed.</returns>
-        public async Task<bool> WaitWelcomeAsync(TimeSpan timeout)
+        /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+        public async Task<bool> WaitWelcomeAsync(TimeSpan timeout, CancellationToken token = default)
         {
             DateTime until = DateTime.UtcNow + timeout;
             while (DateTime.UtcNow < until)
             {
                 if (Welcome != null) return true;
                 if (_Closed.Task.IsCompleted) return false;
-                await Task.Delay(20).ConfigureAwait(false);
+                await Task.Delay(20, token).ConfigureAwait(false);
             }
 
             return Welcome != null;
@@ -175,10 +178,13 @@ namespace Test.Shared
         /// Wait for the close.
         /// </summary>
         /// <param name="timeout">Timeout.</param>
+        /// <param name="token">Cancellation token.</param>
         /// <returns>Close code, or null on timeout.</returns>
-        public async Task<int?> WaitClosedAsync(TimeSpan timeout)
+        /// <exception cref="OperationCanceledException">The token was canceled.</exception>
+        public async Task<int?> WaitClosedAsync(TimeSpan timeout, CancellationToken token = default)
         {
-            await Task.WhenAny(_Closed.Task, Task.Delay(timeout)).ConfigureAwait(false);
+            await Task.WhenAny(_Closed.Task, Task.Delay(timeout, token)).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
             return CloseCode;
         }
 
@@ -187,20 +193,22 @@ namespace Test.Shared
         /// </summary>
         /// <param name="channelId">Channel.</param>
         /// <param name="text">Text.</param>
+        /// <param name="token">Cancellation token; canceling it during a send aborts the socket.</param>
         /// <returns>Task.</returns>
-        public Task PushAsync(string channelId, string text)
+        public Task PushAsync(string channelId, string text, CancellationToken token = default)
         {
-            return SendAsync(TunnelProtocol.CreateWsFrame(channelId, text));
+            return SendAsync(TunnelProtocol.CreateWsFrame(channelId, text), token);
         }
 
         /// <summary>
         /// Send a status push.
         /// </summary>
         /// <param name="status">Status.</param>
+        /// <param name="token">Cancellation token; canceling it during a send aborts the socket.</param>
         /// <returns>Task.</returns>
-        public Task SendStatusAsync(MachineStatusPayload status)
+        public Task SendStatusAsync(MachineStatusPayload status, CancellationToken token = default)
         {
-            return SendAsync(TunnelProtocol.CreateMachineStatus(status));
+            return SendAsync(TunnelProtocol.CreateMachineStatus(status), token);
         }
 
         /// <summary>
@@ -212,7 +220,10 @@ namespace Test.Shared
             _Lifetime.Cancel();
             try
             {
-                if (_Socket.State == WebSocketState.Open) await _Socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", CancellationToken.None).ConfigureAwait(false);
+                using (CancellationTokenSource closing = new CancellationTokenSource(_CloseTimeout))
+                {
+                    if (_Socket.State == WebSocketState.Open) await _Socket.CloseAsync(WebSocketCloseStatus.NormalClosure, "bye", closing.Token).ConfigureAwait(false);
+                }
             }
             catch (Exception)
             {
@@ -225,18 +236,18 @@ namespace Test.Shared
 
         #region Private-Methods
 
-        private async Task AcknowledgeCloseAsync()
+        private async Task AcknowledgeCloseAsync(CancellationToken token)
         {
             try
             {
-                if (_Socket.State == WebSocketState.CloseReceived) await _Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "ack", CancellationToken.None).ConfigureAwait(false);
+                if (_Socket.State == WebSocketState.CloseReceived) await _Socket.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "ack", token).ConfigureAwait(false);
             }
             catch (Exception)
             {
             }
         }
 
-        private async Task ReceiveLoopAsync()
+        private async Task ReceiveLoopAsync(CancellationToken token)
         {
             byte[] buffer = new byte[64 * 1024];
             try
@@ -247,14 +258,14 @@ namespace Test.Shared
                     WebSocketReceiveResult result;
                     do
                     {
-                        result = await _Socket.ReceiveAsync(new ArraySegment<byte>(buffer), _Lifetime.Token).ConfigureAwait(false);
+                        result = await _Socket.ReceiveAsync(new ArraySegment<byte>(buffer), token).ConfigureAwait(false);
                         if (result.MessageType == WebSocketMessageType.Close) break;
                         text.Append(Encoding.UTF8.GetString(buffer, 0, result.Count));
                     }
                     while (!result.EndOfMessage);
                     if (result.MessageType == WebSocketMessageType.Close)
                     {
-                        await AcknowledgeCloseAsync().ConfigureAwait(false);
+                        await AcknowledgeCloseAsync(token).ConfigureAwait(false);
                         break;
                     }
 
@@ -278,13 +289,13 @@ namespace Test.Shared
                     Welcome = e.Welcome;
                     break;
                 case TunnelMessageTypes.Ping:
-                    if (AnswerPings) _ = SendAsync(TunnelProtocol.CreatePong(e));
+                    if (AnswerPings) _ = SendAsync(TunnelProtocol.CreatePong(e), _Lifetime.Token);
                     break;
                 case TunnelMessageTypes.HttpRequest:
                     Requests.Enqueue(e.HttpRequest!);
                     CancellationTokenSource cts = new CancellationTokenSource();
                     _Streams[e.Id!] = cts;
-                    _ = Task.Run(() => AnswerAsync(e.Id!, e.HttpRequest!, cts.Token));
+                    _ = Task.Run(() => AnswerAsync(e.Id!, e.HttpRequest!, cts.Token), CancellationToken.None);
                     break;
                 case TunnelMessageTypes.HttpCancel:
                     Cancelled.Enqueue(e.Id!);
@@ -292,11 +303,11 @@ namespace Test.Shared
                     break;
                 case TunnelMessageTypes.WsOpen:
                     OpenedChannels.Enqueue(e.Id!);
-                    _ = AcceptChannels ? SendAsync(TunnelProtocol.CreateWsOpened(e.Id!)) : SendAsync(TunnelProtocol.CreateStreamError(e.Id!, TunnelErrorCodes.LoopbackFailed, "refused", 502));
+                    _ = AcceptChannels ? SendAsync(TunnelProtocol.CreateWsOpened(e.Id!), _Lifetime.Token) : SendAsync(TunnelProtocol.CreateStreamError(e.Id!, TunnelErrorCodes.LoopbackFailed, "refused", 502), _Lifetime.Token);
                     break;
                 case TunnelMessageTypes.WsFrame:
                     ChannelFrames.Enqueue(e.Id + "|" + e.WsFrame!.Text);
-                    _ = SendAsync(TunnelProtocol.CreateWsFrame(e.Id!, "echo:" + e.WsFrame.Text));
+                    _ = SendAsync(TunnelProtocol.CreateWsFrame(e.Id!, "echo:" + e.WsFrame.Text), _Lifetime.Token);
                     break;
             }
         }
@@ -307,21 +318,21 @@ namespace Test.Shared
             if (response.NeverRespond) return;
             if (response.ErrorCode != null)
             {
-                await SendAsync(TunnelProtocol.CreateStreamError(streamId, response.ErrorCode, "fake error", 502)).ConfigureAwait(false);
+                await SendAsync(TunnelProtocol.CreateStreamError(streamId, response.ErrorCode, "fake error", 502), _Lifetime.Token).ConfigureAwait(false);
                 return;
             }
 
-            await SendAsync(TunnelProtocol.CreateHttpResponseStart(streamId, new HttpResponseStartPayload { StatusCode = response.StatusCode, ContentType = response.ContentType, Headers = response.Headers })).ConfigureAwait(false);
+            await SendAsync(TunnelProtocol.CreateHttpResponseStart(streamId, new HttpResponseStartPayload { StatusCode = response.StatusCode, ContentType = response.ContentType, Headers = response.Headers }), _Lifetime.Token).ConfigureAwait(false);
             try
             {
                 foreach (string chunk in response.Chunks)
                 {
                     if (response.ChunkDelayMs > 0) await Task.Delay(response.ChunkDelayMs, token).ConfigureAwait(false);
                     byte[] bytes = Encoding.UTF8.GetBytes(chunk);
-                    await SendAsync(TunnelProtocol.CreateHttpChunk(streamId, bytes, 0, bytes.Length)).ConfigureAwait(false);
+                    await SendAsync(TunnelProtocol.CreateHttpChunk(streamId, bytes, 0, bytes.Length), _Lifetime.Token).ConfigureAwait(false);
                 }
 
-                await SendAsync(TunnelProtocol.CreateHttpResponseEnd(streamId)).ConfigureAwait(false);
+                await SendAsync(TunnelProtocol.CreateHttpResponseEnd(streamId), _Lifetime.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -332,17 +343,27 @@ namespace Test.Shared
             }
         }
 
-        private Task SendAsync(TunnelEnvelope envelope)
+        // A canceled WebSocket send aborts the socket, so callers pass the machine's lifetime token, or the caller's
+        // own token for a send the caller waits on.
+        private Task SendAsync(TunnelEnvelope envelope, CancellationToken token)
         {
-            return SendRawAsync(TunnelProtocol.Serialize(envelope));
+            return SendRawAsync(TunnelProtocol.Serialize(envelope), token);
         }
 
-        private async Task SendRawAsync(string json)
+        private async Task SendRawAsync(string json, CancellationToken token)
         {
-            await _SendLock.WaitAsync().ConfigureAwait(false);
             try
             {
-                if (_Socket.State == WebSocketState.Open) await _Socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, CancellationToken.None).ConfigureAwait(false);
+                await _SendLock.WaitAsync(token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+
+            try
+            {
+                if (_Socket.State == WebSocketState.Open) await _Socket.SendAsync(Encoding.UTF8.GetBytes(json), WebSocketMessageType.Text, true, token).ConfigureAwait(false);
             }
             catch (Exception)
             {

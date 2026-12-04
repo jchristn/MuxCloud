@@ -2,6 +2,7 @@ namespace Test.Automated
 {
     using System;
     using System.Collections.Generic;
+    using System.Threading;
     using System.Threading.Tasks;
     using global::Test.Shared;
     using MuxCloud.Core.Database;
@@ -14,6 +15,12 @@ namespace Test.Automated
     /// </summary>
     public static class Program
     {
+        #region Private-Members
+
+        private static readonly TimeSpan _CleanupTimeout = TimeSpan.FromMinutes(2);
+
+        #endregion
+
         #region Public-Methods
 
         /// <summary>
@@ -49,7 +56,10 @@ namespace Test.Automated
             }
             finally
             {
-                await TestDatabase.DropAllAsync().ConfigureAwait(false);
+                using (CancellationTokenSource cleanup = new CancellationTokenSource(_CleanupTimeout))
+                {
+                    await TestDatabase.DropAllAsync(cleanup.Token).ConfigureAwait(false);
+                }
             }
         }
 
