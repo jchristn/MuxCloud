@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../apiClient';
 import type { RawResult } from '../../api';
@@ -49,8 +49,10 @@ export function ExplorerPage() {
   const [tab, setTab] = useState<'body' | 'headers' | 'code'>('body');
   const [history, setHistory] = usePersistentState<HistoryItem[]>('muxcloud.explorer.history', []);
   const abort = useRef<AbortController | null>(null);
+  const [streamed, setStreamed] = useState<{ text: string; bytes: number } | null>(null);
 
-  useEffect(() => {
+  const loadSpec = useCallback(() => {
+    setSpecError(null);
     api
       .raw('GET', '/openapi.json', null, {})
       .then((r) => {
@@ -59,6 +61,10 @@ export function ExplorerPage() {
       })
       .catch((e) => setSpecError(e));
   }, [t]);
+
+  useEffect(() => {
+    loadSpec();
+  }, [loadSpec]);
 
   const selected = ops?.find((o) => o.key === selectedKey) ?? null;
   useEffect(() => {
@@ -103,9 +109,19 @@ export function ExplorerPage() {
     setBodyError('');
     setRunning(true);
     setRunError(null);
+    setResult(null);
+    setStreamed(null);
     abort.current = new AbortController();
     try {
-      const r = await api.raw(selected.method, path, sendsBody ? body : null, headerMap, abort.current.signal);
+      // Streamed: the body shows as it arrives, so long-running and event-stream responses are visible before they end.
+      const r = await api.raw(
+        selected.method,
+        path,
+        sendsBody ? body : null,
+        headerMap,
+        abort.current.signal,
+        (text, bytes) => setStreamed({ text, bytes }),
+      );
       setResult(r);
       setTab('body');
       setHistory(
@@ -118,6 +134,7 @@ export function ExplorerPage() {
       setRunError(e);
     } finally {
       setRunning(false);
+      setStreamed(null);
       abort.current = null;
     }
   };
@@ -126,7 +143,7 @@ export function ExplorerPage() {
     return (
       <div className="page">
         <PageHeader title={t('explorer.title')} subtitle={t('explorer.subtitle')} />
-        <ErrorBanner error={specError} title={t('explorer.noSpec')} />
+        <ErrorBanner error={specError} title={t('explorer.noSpec')} onRetry={loadSpec} />
       </div>
     );
   }
@@ -196,6 +213,13 @@ export function ExplorerPage() {
                   </strong>
                 </div>
                 {selected.summary ? <p className="small muted">{selected.summary}</p> : null}
+                {selected.bodySchema || selected.responseSchema ? (
+                  <p className="small muted" data-testid="explorer-schemas">
+                    {selected.bodySchema ? t('explorer.bodySchema', { name: selected.bodySchema }) : null}
+                    {selected.bodySchema && selected.responseSchema ? ' ' : null}
+                    {selected.responseSchema ? t('explorer.responseSchema', { name: selected.responseSchema }) : null}
+                  </p>
+                ) : null}
                 {(['path', 'query'] as const).map((where) => {
                   const list = selected.parameters.filter((p) => p.in === where);
                   if (!list.length) return null;
@@ -211,13 +235,29 @@ export function ExplorerPage() {
                               {p.name}{' '}
                               {p.required ? <span className="pill pill-warning">{t('common.required')}</span> : null}
                             </label>
-                            <input
-                              id={'p-' + where + p.name}
-                              className="input mono"
-                              placeholder={p.type}
-                              value={values[where + ':' + p.name] ?? ''}
-                              onChange={(e) => setValues({ ...values, [where + ':' + p.name]: e.target.value })}
-                            />
+                            {p.values.length ? (
+                              <select
+                                id={'p-' + where + p.name}
+                                className="select mono"
+                                value={values[where + ':' + p.name] ?? ''}
+                                onChange={(e) => setValues({ ...values, [where + ':' + p.name]: e.target.value })}
+                              >
+                                <option value="">{t('explorer.notSet')}</option>
+                                {p.values.map((v) => (
+                                  <option key={v} value={v}>
+                                    {v}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              <input
+                                id={'p-' + where + p.name}
+                                className="input mono"
+                                placeholder={p.format || p.type}
+                                value={values[where + ':' + p.name] ?? ''}
+                                onChange={(e) => setValues({ ...values, [where + ':' + p.name]: e.target.value })}
+                              />
+                            )}
                             {p.description ? <span className="field-hint">{p.description}</span> : null}
                           </div>
                         ))}
@@ -333,8 +373,18 @@ export function ExplorerPage() {
               </div>
               <div className="panel form-stack">
                 <h2 className="section-title">{t('explorer.response')}</h2>
-                {runError ? <ErrorBanner error={runError} /> : null}
-                {!result && !runError ? <p className="small muted">{t('explorer.responseEmpty')}</p> : null}
+                {runError ? <ErrorBanner error={runError} onRetry={() => void run()} /> : null}
+                {running && streamed ? (
+                  <div className="form-stack" data-testid="explorer-stream">
+                    <span className="small muted" role="status">
+                      {t('explorer.receiving', { size: formatBytes(locale, streamed.bytes) })}
+                    </span>
+                    <pre className="code-block stream-log">{streamed.text}</pre>
+                  </div>
+                ) : null}
+                {!result && !runError && !streamed ? (
+                  <p className="small muted">{t('explorer.responseEmpty')}</p>
+                ) : null}
                 {result ? (
                   <>
                     <div className="row">

@@ -24,10 +24,25 @@ export interface PageQuery {
   toUtc?: string;
 }
 
-/** The error body every failed request returns. */
+/** One per-field validation error in an `ErrorResponse` (REST_API.md "Errors"). */
+export interface FieldErrorBody {
+  field: string;
+  code: string;
+  message: string;
+  args?: Record<string, string>;
+}
+
+/** The error body every failed request returns (REST_API.md "Errors"). Members that do not apply are omitted. */
 export interface ApiErrorBody {
-  error: string;
+  code: string;
   message?: string;
+  requestId?: string;
+  errors?: FieldErrorBody[];
+  field?: string;
+  detailCode?: string;
+  args?: Record<string, string>;
+  retryAfterSeconds?: number;
+  requiredPermission?: string;
 }
 
 export interface HealthResponse {
@@ -340,12 +355,27 @@ export interface AuditRecord {
   /** DeniedImplicit, DeniedExplicit, NotFound, or Bypass. */
   authzResult?: string;
   requiredPermission?: string;
+  message?: string;
+  correlationId?: string;
+  traceId?: string;
+  authScheme?: string;
+  /** User, Administrator, Credential, or Anonymous. */
+  principalType?: string;
+  sessionId?: string;
+  method?: string;
+  path?: string;
+  /** Success, Invalid, or NotFound. */
+  authnResult?: string;
+  statusCode?: number;
   createdUtc: string;
 }
 
 export interface AuditQuery extends PageQuery {
+  tenantId?: string;
   eventType?: string;
+  result?: string;
   userId?: string;
+  sourceIp?: string;
   fromUtc?: string;
   toUtc?: string;
 }

@@ -21,7 +21,7 @@ export function mergeConversations(results: MachineLoadResult[]): ConversationRo
   for (const result of results) {
     for (const session of result.sessions ?? []) {
       rows.push({
-        key: result.machine.id + '/' + session.Id,
+        key: result.machine.id + '/' + session.id,
         machineId: result.machine.id,
         machineName: result.machine.name,
         session,
@@ -29,8 +29,8 @@ export function mergeConversations(results: MachineLoadResult[]): ConversationRo
     }
   }
   return rows.sort((a, b) =>
-    (b.session.UpdatedUtc ?? b.session.CreatedUtc ?? '').localeCompare(
-      a.session.UpdatedUtc ?? a.session.CreatedUtc ?? '',
+    (b.session.updatedUtc ?? b.session.createdUtc ?? '').localeCompare(
+      a.session.updatedUtc ?? a.session.createdUtc ?? '',
     ),
   );
 }
@@ -42,7 +42,7 @@ export function filterConversations(rows: ConversationRow[], machineId: string, 
     if (machineId && row.machineId !== machineId) return false;
     if (!term) return true;
     const s = row.session;
-    const haystack = [s.Title, s.Model, s.EndpointName, s.WorkingDirectory, ...(s.Labels ?? []), row.machineName]
+    const haystack = [s.title, s.model, s.endpointName, s.workingDirectory, ...(s.labels ?? []), row.machineName]
       .join(' ')
       .toLowerCase();
     return haystack.includes(term);

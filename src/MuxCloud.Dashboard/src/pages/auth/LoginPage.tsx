@@ -6,13 +6,14 @@ import { api } from '../../apiClient';
 import { Banner } from '../../components/Banner';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { PasswordInput } from '../../components/PasswordInput';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, type SignInStep } from '../../context/AuthContext';
 import { AuthLayout, Field } from './AuthLayout';
+import { MfaStep, TenantStep } from './SignInSteps';
 import { emailError, focusFirstInvalid, passwordError } from './validation';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { status, login, expired } = useAuth();
+  const { status, login, completeMfa, selectTenant, expired } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const form = useRef<HTMLFormElement>(null);
@@ -22,6 +23,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [resent, setResent] = useState(false);
+  const [step, setStep] = useState<SignInStep | null>(null);
   const from = (location.state as { from?: string } | null)?.from ?? '/machines';
 
   if (status === 'authenticated') return <Navigate to={from} replace />;
@@ -40,8 +42,7 @@ export function LoginPage() {
     setError(null);
     setResent(false);
     try {
-      await login(email.trim(), password);
-      navigate(from, { replace: true });
+      await advance(await login(email.trim(), password));
     } catch (e) {
       setError(e);
     } finally {
@@ -49,7 +50,45 @@ export function LoginPage() {
     }
   };
 
+  // MFA and tenant selection come back as steps; `done` means signed in.
+  async function advance(next: SignInStep) {
+    if (next.kind === 'done') navigate(from, { replace: true });
+    else setStep(next);
+  }
+
+  const startOver = () => {
+    setStep(null);
+    setPassword('');
+    setError(null);
+  };
+
   const unverified = error instanceof ApiError && error.code === 'EmailNotVerified';
+
+  if (step?.kind === 'mfa') {
+    return (
+      <AuthLayout title={t('signin.mfaTitle')} pageTitle={t('pageTitles.login')} subtitle={t('signin.mfaSubtitle')}>
+        <MfaStep onSubmit={async (code) => advance(await completeMfa(step.mfaToken, code))} onCancel={startOver} />
+      </AuthLayout>
+    );
+  }
+  if (step?.kind === 'tenant') {
+    return (
+      <AuthLayout
+        title={t('signin.tenantTitle')}
+        pageTitle={t('pageTitles.login')}
+        subtitle={t('signin.tenantSubtitle')}
+      >
+        <TenantStep
+          tenants={step.tenants}
+          onSelect={async (tenantId) => {
+            await selectTenant(tenantId, step.selectionToken);
+            navigate(from, { replace: true });
+          }}
+          onCancel={startOver}
+        />
+      </AuthLayout>
+    );
+  }
 
   return (
     <AuthLayout

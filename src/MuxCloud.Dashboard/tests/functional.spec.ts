@@ -228,14 +228,21 @@ test('phones render tables as cards with compact paging', async ({ page }) => {
   await expect(page.locator('table.data')).toHaveCount(0);
   await expect(page.locator('.pager-compact')).toContainText('1-25 of 30');
   await expect(page.getByRole('combobox', { name: 'Rows per page' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Select columns' })).toHaveCount(0);
+  // Phones choose which fields each card shows.
+  await page.getByRole('button', { name: 'Select columns' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Host' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.row-card').first()).not.toContainText('box-0.local');
 });
 
-test('pagination is hidden when everything fits on one page', async ({ page }) => {
+test('the pager is always shown; its buttons disable when everything fits on one page', async ({ page }) => {
   await mockServer(page);
   await page.goto('/machines');
   await expect(page.getByRole('cell', { name: /^studio-mac mch_/ })).toBeVisible();
-  await expect(page.locator('.pager')).toHaveCount(0);
+  await expect(page.locator('.pager')).toHaveCount(1);
+  await expect(page.locator('.pager-range')).toHaveText('Showing 1-3 of 3');
+  await expect(page.getByRole('button', { name: 'Next page' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Add a machine' })).toHaveCount(1);
 });
 

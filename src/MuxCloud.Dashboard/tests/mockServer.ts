@@ -1,78 +1,43 @@
-import type { Page, Route, WebSocketRoute } from '@playwright/test';
+import type { Page, WebSocketRoute } from '@playwright/test';
 import { settingsResponse } from './settingsFixture';
+import {
+  ROLE_PERMISSIONS,
+  auditRecords,
+  credentials,
+  entitlements,
+  iso,
+  machines,
+  openapi,
+  page,
+  personalTenant,
+  teamTenant,
+  user,
+  type Role,
+  type machine,
+} from './mock/fixtures';
+import { json } from './mock/http';
+import { tenancyRoute, type TenancyState } from './mock/tenancy';
 
-/** Fixtures and route mocks that stand in for a Mux Cloud server (REST_API.md, WEBSOCKETS_API.md). */
-export const now = new Date('2026-11-17T18:00:00Z');
-const iso = (offsetMs: number) => new Date(now.getTime() + offsetMs).toISOString();
-
-export const user = {
-  id: 'usr_01JDUSER0000000000000000',
-  email: 'ada@example.com',
-  firstName: 'Ada',
-  lastName: 'Lovelace',
-  emailVerified: true,
-  isAdmin: true,
-  active: true,
-  tenantId: 'ten_01JDTENANT00000000000000',
-  accountId: 'acct_01JDACCOUNT0000000000000',
-  createdUtc: iso(-90 * 86400_000),
-};
-
-export const entitlements = {
-  accountId: user.accountId,
-  planCode: 'free',
-  features: [
-    { key: 'web.access', enabled: true, limit: null },
-    { key: 'mobile.access', enabled: true, limit: null },
-    { key: 'machines.max', enabled: true, limit: null },
-    { key: 'relay.concurrentStreams.max', enabled: true, limit: null },
-  ],
-};
-
-export function machine(id: string, name: string, online: boolean, extra: Record<string, unknown> = {}) {
-  return {
-    id,
-    name,
-    hostname: name + '.local',
-    os: 'macOS 26.0 arm64',
-    muxVersion: '2.0.0',
-    protocolVersion: 3,
-    online,
-    lastSeenUtc: online ? iso(0) : iso(-3 * 3600_000),
-    lastConnectedUtc: iso(-86400_000),
-    activeRuns: online ? 1 : 0,
-    awaitingApproval: 0,
-    remoteToolApproval: true,
-    secretLast4: 'Xa9Q',
-    revoked: false,
-    createdUtc: iso(-30 * 86400_000),
-    userId: user.id,
-    ...extra,
-  };
-}
-
-export const machines = [
-  machine('mch_01JDSTUDIO00000000000000', 'studio-mac', true, { awaitingApproval: 1 }),
-  machine('mch_01JDLAPTOP00000000000000', 'travel-laptop', false),
-  machine('mch_01JDBUILD000000000000000', 'build-box-with-a-rather-long-name', true, {
-    os: 'Ubuntu 24.04 x64',
-    activeRuns: 3,
-  }),
-];
-
-const page = <T>(items: T[]) => ({
-  items,
-  pageNumber: 1,
-  pageSize: 25,
-  totalCount: items.length,
-  totalPages: Math.ceil(items.length / 25),
-});
+/** Route mocks that stand in for a Mux Cloud server (REST_API.md, WEBSOCKETS_API.md). Fixtures are in mock/. */
+export { machine, machines, now, user } from './mock/fixtures';
 
 export interface MockOptions {
   authenticated?: boolean;
   machineList?: ReturnType<typeof machine>[];
   failSessionsFor?: string;
   emptySessionsFor?: string[];
+  /** The caller's role in the session's tenant (default owner). */
+  role?: Role;
+  /** Whether the caller is a system administrator (default true, as `user.isAdmin`). */
+  isAdmin?: boolean;
+  /** Start in the team tenant instead of the personal one. */
+  team?: boolean;
+  /** Make GET /auth/permissions fail, to test the /me fallback. */
+  failPermissions?: boolean;
+  /** Close every events socket at once, so the dashboard falls back to polling. */
+  dropEvents?: boolean;
+  /** Make named panels' routes fail with 500: 'stats', 'summary', 'failures'. */
+  failPanels?: string[];
 }
 
 export interface MockHandle {
@@ -81,40 +46,30 @@ export interface MockHandle {
   requests: string[];
 }
 
-function json(route: Route, status: number, body: unknown, headers: Record<string, string> = {}) {
-  return route.fulfill({
-    status,
-    contentType: 'application/json',
-    body: body === null ? '' : JSON.stringify(body),
-    headers,
-  });
-}
-
-const openapi = {
-  openapi: '3.0.1',
-  paths: {
-    '/v3.0/api/health': { get: { tags: ['Health'], summary: 'Health check' } },
-    '/v3.0/api/machines': {
-      get: {
-        tags: ['Machines'],
-        summary: 'List machines',
-        parameters: [{ name: 'online', in: 'query', schema: { type: 'boolean' } }],
-      },
-    },
-    '/v3.0/api/machines/{id}': {
-      get: { tags: ['Machines'], summary: 'Get machine' },
-      delete: { tags: ['Machines'], summary: 'Delete machine' },
-    },
-  },
-};
-
 export async function mockServer(pw: Page, options: MockOptions = {}): Promise<MockHandle> {
   let authenticated = options.authenticated ?? true;
   const list = options.machineList ?? machines;
   const sockets: WebSocketRoute[] = [];
   const requests: string[] = [];
+  const isAdmin = options.isAdmin ?? true;
+  const role: Role = options.role ?? 'owner';
+  const failing = new Set(options.failPanels ?? []);
+  const state: TenancyState = {
+    tenant: { ...(options.team ? teamTenant : personalTenant), role },
+    mfaEnabled: false,
+    mfaPending: false,
+    audit: auditRecords,
+    credentials,
+  };
+  const me = () => ({ ...user, isAdmin, tenantId: state.tenant.tenantId });
+  const permissions = () => [...ROLE_PERMISSIONS[role], ...(isAdmin ? ['system.admin'] : [])];
+  const signedIn = () => ({ status: 'authenticated', sessionId: 'ses_1', user: me(), tenant: state.tenant });
 
   await pw.routeWebSocket(/\/v3\.0\/events/, (ws) => {
+    if (options.dropEvents) {
+      void ws.close({ code: 1011, reason: 'unavailable' });
+      return;
+    }
     sockets.push(ws);
     ws.send(JSON.stringify({ type: 'server.connected', timestampUtc: iso(0), userId: user.id, heartbeatSeconds: 20 }));
   });
@@ -141,46 +96,96 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       if (local === '/v3.0/api/sessions') {
         if (options.failSessionsFor === id)
           return json(route, 504, { code: 'Timeout', message: 'The machine did not answer in time.' });
-        if (options.emptySessionsFor?.includes(id)) return json(route, 200, { Items: [], Count: 0 });
-        return json(route, 200, {
-          Items: [
-            {
-              Id: 'ses-' + id.slice(-4) + '-1',
-              Title: 'Refactor the relay for ' + id.slice(4, 10),
-              Model: 'claude-opus-5-5',
-              EndpointName: 'anthropic',
-              MessageCount: 12,
-              WorkingDirectory: '/Users/ada/Code/Mux',
-              UpdatedUtc: iso(-600_000),
-              Labels: ['relay'],
-            },
-            {
-              Id: 'ses-' + id.slice(-4) + '-2',
-              Title: 'Write tests',
-              Model: 'qwen3-coder',
-              MessageCount: 4,
-              WorkingDirectory: '/home/ada/proj',
-              UpdatedUtc: iso(-86400_000),
-            },
-          ],
-          Count: 2,
-        });
+        if (options.emptySessionsFor?.includes(id)) return json(route, 200, page([], url));
+        // Mux 3.0: camelCase records in a page.
+        return json(
+          route,
+          200,
+          page(
+            [
+              {
+                id: 'ses-' + id.slice(-4) + '-1',
+                title: 'Refactor the relay for ' + id.slice(4, 10),
+                model: 'claude-opus-5-5',
+                endpointName: 'anthropic',
+                messageCount: 12,
+                workingDirectory: '/Users/ada/Code/Mux',
+                updatedUtc: iso(-600_000),
+                labels: ['relay'],
+              },
+              {
+                id: 'ses-' + id.slice(-4) + '-2',
+                title: 'Write tests',
+                model: 'qwen3-coder',
+                messageCount: 4,
+                workingDirectory: '/home/ada/proj',
+                updatedUtc: iso(-86400_000),
+              },
+            ],
+            url,
+          ),
+        );
       }
       return json(route, 404, { code: 'NotFound' });
     }
 
     if (path === '/v3.0/api/auth/me')
       return authenticated
-        ? json(route, 200, { user, sessionId: 'ses_1', entitlements })
+        ? json(route, 200, {
+            user: me(),
+            sessionId: 'ses_1',
+            entitlements,
+            tenant: state.tenant,
+            permissions: permissions(),
+          })
         : json(route, 401, { code: 'Unauthorized' });
+    if (path === '/v3.0/api/auth/permissions') {
+      if (!authenticated) return json(route, 401, { code: 'Unauthorized' });
+
+      if (options.failPermissions) return json(route, 500, { code: 'InternalServerError' });
+      return json(route, 200, {
+        tenantId: state.tenant.tenantId,
+        tenantName: state.tenant.name,
+        userId: user.id,
+        role,
+        permissions: permissions(),
+      });
+    }
+    if (path === '/v3.0/api/auth/login/mfa') {
+      const body = request.postDataJSON() as { code: string };
+      if (body.code === '000000')
+        return json(route, 400, { code: 'InvalidMfaCode', message: 'The code is not right.' });
+      authenticated = true;
+      return json(route, 200, signedIn());
+    }
+    if (path === '/v3.0/api/auth/tenant') {
+      const body = request.postDataJSON() as { tenantId: string };
+      state.tenant = { ...(body.tenantId === teamTenant.tenantId ? teamTenant : personalTenant), role };
+      authenticated = true;
+      return json(route, 200, signedIn());
+    }
     if (path === '/v3.0/api/auth/refresh') return json(route, 401, { code: 'InvalidToken' });
     if (path === '/v3.0/api/auth/login') {
       const body = request.postDataJSON() as { email: string; password: string };
       if (body.password === 'wrong') return json(route, 401, { code: 'InvalidCredentials', message: 'bad' });
       if (body.email === 'new@example.com') return json(route, 403, { code: 'EmailNotVerified' });
       if (body.password === 'locked') return json(route, 429, { code: 'TooManyAttempts' }, { 'Retry-After': '120' });
+      if (body.password === 'with-mfa')
+        return json(route, 202, {
+          code: 'MfaRequired',
+          message: 'Enter the code from your authenticator app.',
+          mfaToken: 'mft_1',
+          expiresUtc: iso(300_000),
+        });
+      if (body.email === 'teams@example.com')
+        return json(route, 200, {
+          status: 'tenant_selection_required',
+          tenants: [personalTenant, teamTenant],
+          tenantSelectionToken: 'tst_1',
+          tenantSelectionExpiresUtc: iso(300_000),
+        });
       authenticated = true;
-      return json(route, 200, { sessionId: 'ses_1', user });
+      return json(route, 200, signedIn());
     }
     if (path === '/v3.0/api/auth/logout') {
       authenticated = false;
@@ -195,6 +200,15 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
     if (path.startsWith('/v3.0/api/auth/')) return json(route, 202, { accepted: true });
 
     if (!authenticated) return json(route, 401, { code: 'Unauthorized' });
+
+    const tenancy = tenancyRoute(route, request, url, state);
+    if (tenancy) return tenancy;
+    if (failing.has('stats') && path === '/v3.0/api/admin/stats')
+      return json(route, 500, { code: 'InternalServerError', message: 'boom', requestId: 'req_fail_1' });
+    if (failing.has('summary') && path === '/v3.0/api/request-history/summary')
+      return json(route, 500, { code: 'InternalServerError', message: 'boom' });
+    if (failing.has('failures') && path === '/v3.0/api/request-history')
+      return json(route, 500, { code: 'InternalServerError', message: 'boom' });
 
     if (path === '/v3.0/api/machines/summary') {
       const live = list.filter((m) => !m.revoked);
@@ -215,7 +229,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       if (url.searchParams.get('online') === 'false') items = items.filter((m) => !m.online);
       const name = url.searchParams.get('name');
       if (name) items = items.filter((m) => m.name.includes(name));
-      return json(route, 200, page(items));
+      return json(route, 200, page(items, url));
     }
     const machineMatch = /^\/v3\.0\/api\/machines\/([^/]+)(\/.*)?$/.exec(path);
     if (machineMatch) {
@@ -309,7 +323,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
         route,
         200,
         page([
-          user,
+          me(),
           { ...user, id: 'usr_2', email: 'grace@example.com', isAdmin: false, firstName: 'Grace', lastName: 'Hopper' },
         ]),
       );
@@ -329,21 +343,6 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
             active: true,
             public: true,
             features: [{ key: 'machines.max', limit: null }],
-          },
-        ]),
-      );
-    if (path === '/v3.0/api/audit')
-      return json(
-        route,
-        200,
-        page([
-          {
-            id: 'aud_1',
-            eventType: 'auth.login',
-            result: 'Success',
-            userId: user.id,
-            sourceIp: '203.0.113.7',
-            createdUtc: iso(-120_000),
           },
         ]),
       );

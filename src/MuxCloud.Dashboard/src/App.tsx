@@ -17,6 +17,7 @@ import { VerifyPage } from './pages/auth/VerifyPage';
 import { MachinesPage } from './pages/machines/MachinesPage';
 import { MachineDetailPage } from './pages/machines/MachineDetailPage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { Permissions, canAny } from './lib/permissions';
 
 const ConversationsPage = lazy(() =>
   import('./pages/conversations/ConversationsPage').then((m) => ({ default: m.ConversationsPage })),
@@ -33,6 +34,21 @@ const AdminMachinesPage = lazy(() =>
 const PlansPage = lazy(() => import('./pages/admin/PlansPage').then((m) => ({ default: m.PlansPage })));
 const OverridesPage = lazy(() => import('./pages/admin/OverridesPage').then((m) => ({ default: m.OverridesPage })));
 const AuditPage = lazy(() => import('./pages/admin/AuditPage').then((m) => ({ default: m.AuditPage })));
+const MembersPage = lazy(() => import('./pages/team/MembersPage').then((m) => ({ default: m.MembersPage })));
+const RolesPage = lazy(() => import('./pages/team/RolesPage').then((m) => ({ default: m.RolesPage })));
+const TeamSettingsPage = lazy(() =>
+  import('./pages/team/TeamSettingsPage').then((m) => ({ default: m.TeamSettingsPage })),
+);
+const InvitationsPage = lazy(() =>
+  import('./pages/team/InvitationsPage').then((m) => ({ default: m.InvitationsPage })),
+);
+const CredentialsPage = lazy(() =>
+  import('./pages/account/CredentialsPage').then((m) => ({ default: m.CredentialsPage })),
+);
+const SecurityPage = lazy(() => import('./pages/account/SecurityPage').then((m) => ({ default: m.SecurityPage })));
+const AdminCredentialsPage = lazy(() =>
+  import('./pages/admin/AdminCredentialsPage').then((m) => ({ default: m.AdminCredentialsPage })),
+);
 const RequestHistoryPage = lazy(() =>
   import('./pages/admin/RequestHistoryPage').then((m) => ({ default: m.RequestHistoryPage })),
 );
@@ -67,6 +83,21 @@ function AppLayout() {
 function AdminOnly() {
   const { user } = useAuth();
   return user?.isAdmin ? <Outlet /> : <NotFoundPage />;
+}
+
+/**
+ * Shows its routes when the session holds any of the permissions (GET /v3.0/api/auth/permissions); otherwise the
+ * not-found page, as the navigation does not offer them either. The server enforces the same rule.
+ */
+function RequireAny({ permissions }: { permissions: string[] }) {
+  const { user, permissions: granted } = useAuth();
+  return user?.isAdmin || canAny(granted, ...permissions) ? <Outlet /> : <NotFoundPage />;
+}
+
+/** A route that moved in 3.0.0: keeps the query string (filters) on the way. */
+function MovedTo({ path }: { path: string }) {
+  const location = useLocation();
+  return <Navigate to={path + location.search} replace />;
 }
 
 function PublicOnly() {
@@ -123,6 +154,23 @@ const router = createBrowserRouter([
           { path: '/conversations', element: <ConversationsPage /> },
           { path: '/account', element: <AccountPage /> },
           { path: '/account/billing', element: <BillingPage /> },
+          { path: '/account/security', element: <SecurityPage /> },
+          { path: '/account/credentials', element: <CredentialsPage /> },
+          { path: '/invitations', element: <InvitationsPage /> },
+          { path: '/team/roles', element: <RolesPage /> },
+          { path: '/team/settings', element: <TeamSettingsPage /> },
+          {
+            element: <RequireAny permissions={[Permissions.MembersRead]} />,
+            children: [{ path: '/team/members', element: <MembersPage /> }],
+          },
+          {
+            element: <RequireAny permissions={[Permissions.AuditRead]} />,
+            children: [{ path: '/audit', element: <AuditPage /> }],
+          },
+          {
+            element: <RequireAny permissions={[Permissions.RequestsRead]} />,
+            children: [{ path: '/requests', element: <RequestHistoryPage /> }],
+          },
           {
             element: <AdminOnly />,
             children: [
@@ -131,8 +179,9 @@ const router = createBrowserRouter([
               { path: '/admin/machines', element: <AdminMachinesPage /> },
               { path: '/admin/plans', element: <PlansPage /> },
               { path: '/admin/overrides', element: <OverridesPage /> },
-              { path: '/admin/audit', element: <AuditPage /> },
-              { path: '/admin/requests', element: <RequestHistoryPage /> },
+              { path: '/admin/audit', element: <MovedTo path="/audit" /> },
+              { path: '/admin/requests', element: <MovedTo path="/requests" /> },
+              { path: '/admin/credentials', element: <AdminCredentialsPage /> },
               { path: '/admin/explorer', element: <ExplorerPage /> },
               { path: '/admin/settings', element: <SettingsPage /> },
             ],

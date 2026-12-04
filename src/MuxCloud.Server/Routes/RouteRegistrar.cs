@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Routes
     using System.Collections.Generic;
     using System.Threading.Tasks;
     using MuxCloud.Core.Authorization;
+    using MuxCloud.Server.ApiDocs;
     using MuxCloud.Server.Http;
     using WatsonWebserver;
     using WatsonWebserver.Core;
@@ -85,6 +86,7 @@ namespace MuxCloud.Server.Routes
             });
             OpenApiRouteMetadata meta = OpenApiRouteMetadata.Create(summary + (scope.Permission != null ? " (" + scope.Permission + ")" : String.Empty), tag);
             if (authenticated) meta.Security = new List<string> { "bearerAuth", "cookieAuth", "accessKey" };
+            ApiDocumentBuilder.Describe(meta, scope);
             RoutingGroup group = authenticated ? app.Routes.PostAuthentication : app.Routes.PreAuthentication;
             Server.Routes.Add(new RouteEntry(method, path, authenticated, requestType));
             if (path.Contains('{', StringComparison.Ordinal)) group.Parameter.Add(method, path, wrapped, null, Guid.NewGuid(), null, meta);

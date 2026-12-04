@@ -79,21 +79,25 @@ export function formatRelativeTime(
   return rtf.format(Math.round(seconds / (365 * 86400)), 'year');
 }
 
-/** Duration in milliseconds: "820 ms", "3.4 s", "2 min 5 s", "1 h 3 min". Units use Intl unit formatting. */
+/**
+ * Duration in milliseconds: "820 ms", "3.4 s", "2 min, 5 s", "1 hr, 3 min". Units use Intl unit formatting and are
+ * joined with Intl.ListFormat (type unit), never with a hard-coded separator.
+ */
 export function formatDuration(locale: string, ms: number | null | undefined): string {
   if (ms === null || ms === undefined || Number.isNaN(ms)) return '';
   const unit = (value: number, u: string, digits = 0) =>
     formatNumber(locale, value, { style: 'unit', unit: u, unitDisplay: 'short', maximumFractionDigits: digits });
+  const pair = (a: string, b: string) => formatList(locale, [a, b], 'unit');
   if (ms < 1000) return unit(ms, 'millisecond', ms < 10 ? 2 : 0);
   if (ms < 60_000) return unit(ms / 1000, 'second', 1);
   if (ms < 3_600_000) {
     const minutes = Math.floor(ms / 60_000);
     const seconds = Math.round((ms % 60_000) / 1000);
-    return seconds ? unit(minutes, 'minute') + ' ' + unit(seconds, 'second') : unit(minutes, 'minute');
+    return seconds ? pair(unit(minutes, 'minute'), unit(seconds, 'second')) : unit(minutes, 'minute');
   }
   const hours = Math.floor(ms / 3_600_000);
   const minutes = Math.round((ms % 3_600_000) / 60_000);
-  return minutes ? unit(hours, 'hour') + ' ' + unit(minutes, 'minute') : unit(hours, 'hour');
+  return minutes ? pair(unit(hours, 'hour'), unit(minutes, 'minute')) : unit(hours, 'hour');
 }
 
 /** Byte counts with binary steps: "812 B", "18 kB", "3.2 MB". */
@@ -114,10 +118,12 @@ export function formatBytes(locale: string, bytes: number | null | undefined): s
   });
 }
 
+/** A list joined for the locale ("a, b, and c"; "a et b"). `unit` joins measurements ("2 min, 5 s"). */
 export function formatList(
   locale: string,
   items: string[],
   type: 'conjunction' | 'disjunction' | 'unit' = 'conjunction',
 ): string {
-  return cached('l|' + locale + '|' + type, () => new Intl.ListFormat(locale, { style: 'long', type })).format(items);
+  const style = type === 'unit' ? 'narrow' : 'long';
+  return cached('l|' + locale + '|' + type, () => new Intl.ListFormat(locale, { style, type })).format(items);
 }

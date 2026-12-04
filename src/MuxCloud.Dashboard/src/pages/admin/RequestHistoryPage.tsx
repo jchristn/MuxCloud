@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
 import { requestHistoryApi } from '../../api';
 import { api } from '../../apiClient';
 import { ActivityChart, ChartHeader } from '../../components/ActivityChart';
@@ -11,10 +10,10 @@ import { Icon } from '../../components/Icon';
 import { JsonViewerModal } from '../../components/JsonViewerModal';
 import { Kpi } from '../../components/Kpi';
 import { PageHeader } from '../../components/PageHeader';
+import { useAuth } from '../../context/AuthContext';
 import { usePageTitle } from '../../context/PageTitleContext';
 import { useToast } from '../../context/ToastContext';
-import { useDebounced } from '../../hooks/useDebounced';
-import { usePaged } from '../../hooks/usePaged';
+import { useServerTable } from '../../hooks/useServerTable';
 import { useLocale } from '../../i18n/runtime';
 import { rangeToParams, type RangeId } from '../../lib/activityRange';
 import {
@@ -26,10 +25,14 @@ import {
   formatPercent,
   formatRelativeTime,
 } from '../../lib/format';
-import type { RequestHistoryEntry, RequestHistoryQuery, RequestHistorySummary } from '../../types';
+import { localInputToUtc } from '../../lib/listQuery';
+import { Permissions } from '../../lib/permissions';
+import type { RequestHistoryEntry, RequestHistorySummary } from '../../types';
 import { RequestDetailsModal } from './RequestDetailsModal';
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
+const FILTERS = ['method', 'statusCode', 'pathContains', 'userId', 'fromUtc', 'toUtc'];
+const EXAMPLES = { status: '500', path: '/v3.0/api/', user: 'usr_' };
 
 function toLocalInput(iso: string | null): string {
   if (!iso) return '';
@@ -49,25 +52,13 @@ function toLocalInput(iso: string | null): string {
   );
 }
 
-function fromLocalInput(value: string): string | undefined {
-  if (!value) return undefined;
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
-}
-
 export function RequestHistoryPage() {
   const { t } = useTranslation();
   const locale = useLocale();
   const toast = useToast();
-  const [params] = useSearchParams();
+  const { can, user } = useAuth();
   usePageTitle(t('requests.title'));
-
-  const [method, setMethod] = useState('');
-  const [status, setStatus] = useState('');
-  const [path, setPath] = useState('');
-  const [userId, setUserId] = useState('');
-  const [from, setFrom] = useState(toLocalInput(params.get('fromUtc')));
-  const [to, setTo] = useState(toLocalInput(params.get('toUtc')));
+  const deletes = can(Permissions.RequestsDelete) || !!user?.isAdmin;
   const [rangeId, setRangeId] = useState<RangeId>('day');
   const [rangeParams, setRangeParams] = useState(() => rangeToParams('day'));
   const [summary, setSummary] = useState<RequestHistorySummary | null>(null);
@@ -76,28 +67,29 @@ export function RequestHistoryPage() {
   const [json, setJson] = useState<RequestHistoryEntry | null>(null);
   const [remove, setRemove] = useState<RequestHistoryEntry | null>(null);
   const [removeMatching, setRemoveMatching] = useState(false);
+  const [removeMany, setRemoveMany] = useState<RequestHistoryEntry[] | null>(null);
 
-  const debouncedPath = useDebounced(path.trim());
-  const debouncedUser = useDebounced(userId.trim());
-  const statusCode = /^\d{3}$/.test(status.trim()) ? Number(status.trim()) : undefined;
-  const filters: Omit<RequestHistoryQuery, 'pageNumber' | 'pageSize'> = useMemo(
-    () => ({
-      method: method || undefined,
-      statusCode,
-      pathContains: debouncedPath || undefined,
-      userId: debouncedUser || undefined,
-      fromUtc: fromLocalInput(from),
-      toUtc: fromLocalInput(to),
-    }),
-    [method, statusCode, debouncedPath, debouncedUser, from, to],
-  );
-  const filterKey = JSON.stringify(filters);
-
-  const { data, loading, error, reload, paging } = usePaged<RequestHistoryEntry>(
+  // Filters, page, and sort live in the URL. Links from the overview carry fromUtc and toUtc as ISO timestamps.
+  const { table, data, loading, error, reload, paging } = useServerTable<RequestHistoryEntry>(
     'requests',
-    (pageNumber, pageSize) => requestHistoryApi.list(api, { ...filters, pageNumber, pageSize }),
-    filterKey,
+    FILTERS,
+    (query) => {
+      const code = String(query.statusCode ?? '');
+      return requestHistoryApi.list(api, { ...query, statusCode: /^\d{3}$/.test(code) ? Number(code) : undefined });
+    },
   );
+  const f = table.filters;
+  const from = f.fromUtc.endsWith('Z') ? toLocalInput(f.fromUtc) : f.fromUtc;
+  const to = f.toUtc.endsWith('Z') ? toLocalInput(f.toUtc) : f.toUtc;
+  const statusCode = /^\d{3}$/.test(f.statusCode.trim()) ? Number(f.statusCode.trim()) : undefined;
+  const filters = {
+    method: f.method || undefined,
+    statusCode,
+    pathContains: f.pathContains.trim() || undefined,
+    userId: f.userId.trim() || undefined,
+    fromUtc: f.fromUtc.endsWith('Z') ? f.fromUtc : localInputToUtc(f.fromUtc),
+    toUtc: f.toUtc.endsWith('Z') ? f.toUtc : localInputToUtc(f.toUtc),
+  };
 
   const loadSummary = useCallback(async (id: RangeId) => {
     const p = rangeToParams(id);
@@ -115,14 +107,16 @@ export function RequestHistoryPage() {
     void loadSummary(rangeId);
   }, [rangeId, loadSummary]);
 
+  // Each filter as one localized phrase ("Status code is 500"), joined with the locale's list format.
   const filterText = () => {
     const parts: string[] = [];
-    if (filters.method) parts.push(t('requests.method') + '=' + filters.method);
-    if (filters.statusCode) parts.push(t('requests.statusCode') + '=' + filters.statusCode);
-    if (filters.pathContains) parts.push(t('requests.pathContains') + ' "' + filters.pathContains + '"');
-    if (filters.userId) parts.push(t('requests.userId') + '=' + filters.userId);
-    if (filters.fromUtc) parts.push(t('requests.from') + ' ' + formatDateTime(locale, filters.fromUtc));
-    if (filters.toUtc) parts.push(t('requests.to') + ' ' + formatDateTime(locale, filters.toUtc));
+    const line = (name: string, value: string | number) => t('audit.filterLine', { name, value });
+    if (filters.method) parts.push(line(t('requests.method'), filters.method));
+    if (filters.statusCode) parts.push(line(t('requests.statusCode'), filters.statusCode));
+    if (filters.pathContains) parts.push(line(t('requests.pathContains'), filters.pathContains));
+    if (filters.userId) parts.push(line(t('requests.userId'), filters.userId));
+    if (filters.fromUtc) parts.push(line(t('requests.from'), formatDateTime(locale, filters.fromUtc)));
+    if (filters.toUtc) parts.push(line(t('requests.to'), formatDateTime(locale, filters.toUtc)));
     return parts;
   };
 
@@ -134,6 +128,7 @@ export function RequestHistoryPage() {
       id: 'when',
       mobile: 'meta',
       header: t('requests.colWhen'),
+      sortKey: 'createdUtc',
       pinned: true,
       className: 'nowrap',
       render: (r) => (
@@ -151,6 +146,7 @@ export function RequestHistoryPage() {
       id: 'path',
       mobile: 'title',
       header: t('requests.colPath'),
+      sortKey: 'path',
       pinned: true,
       render: (r) => (
         <span className="mono truncate" title={r.path}>
@@ -162,12 +158,14 @@ export function RequestHistoryPage() {
       id: 'status',
       mobile: 'badge',
       header: t('requests.colStatus'),
+      sortKey: 'statusCode',
       render: (r) => <StatusCodeBadge code={r.statusCode} />,
     },
     {
       id: 'duration',
       mobile: 'meta',
       header: t('requests.colDuration'),
+      sortKey: 'durationMs',
       className: 'num',
       render: (r) => formatDuration(locale, r.durationMs),
     },
@@ -211,8 +209,8 @@ export function RequestHistoryPage() {
           params={rangeParams}
           rangeId={rangeId}
           onBucketClick={(b) => {
-            setFrom(toLocalInput(b.bucketStartUtc));
-            setTo(toLocalInput(b.bucketEndUtc));
+            table.setFilter('fromUtc', toLocalInput(b.bucketStartUtc));
+            table.setFilter('toUtc', toLocalInput(b.bucketEndUtc));
           }}
         />
       </section>
@@ -233,7 +231,7 @@ export function RequestHistoryPage() {
             type="button"
             className="btn btn-sm"
             onClick={() => setRemoveMatching(true)}
-            disabled={!data?.totalCount}
+            disabled={!deletes || !data?.totalCount}
           >
             <Icon name="trash" size={15} />
             {t('requests.deleteMatching')}
@@ -247,14 +245,34 @@ export function RequestHistoryPage() {
             icon: 'trash',
             danger: true,
             separatorBefore: true,
+            disabled: !deletes,
             onSelect: () => setRemove(r),
           },
         ]}
+        selectable={deletes}
+        bulkActions={(selected, done) => (
+          <button
+            type="button"
+            className="btn btn-sm btn-danger"
+            onClick={() => {
+              setRemoveMany(selected);
+              done();
+            }}
+          >
+            <Icon name="trash" size={14} />
+            {t('common.delete')}
+          </button>
+        )}
         filters={
           <>
             <div className="field">
               <label htmlFor="rh-method">{t('requests.method')}</label>
-              <select id="rh-method" className="select" value={method} onChange={(e) => setMethod(e.target.value)}>
+              <select
+                id="rh-method"
+                className="select"
+                value={f.method}
+                onChange={(e) => table.setFilter('method', e.target.value)}
+              >
                 <option value="">{t('common.any')}</option>
                 {METHODS.map((m) => (
                   <option key={m} value={m}>
@@ -270,9 +288,9 @@ export function RequestHistoryPage() {
                 className="input"
                 style={{ minWidth: 90 }}
                 inputMode="numeric"
-                placeholder="500"
-                value={status}
-                onChange={(e) => setStatus(e.target.value)}
+                placeholder={EXAMPLES.status}
+                value={f.statusCode}
+                onChange={(e) => table.setFilter('statusCode', e.target.value.trim())}
               />
             </div>
             <div className="field">
@@ -280,9 +298,9 @@ export function RequestHistoryPage() {
               <input
                 id="rh-path"
                 className="input"
-                placeholder="/v3.0/api/"
-                value={path}
-                onChange={(e) => setPath(e.target.value)}
+                placeholder={EXAMPLES.path}
+                value={f.pathContains}
+                onChange={(e) => table.setFilter('pathContains', e.target.value)}
               />
             </div>
             <div className="field">
@@ -290,9 +308,9 @@ export function RequestHistoryPage() {
               <input
                 id="rh-user"
                 className="input"
-                placeholder="usr_"
-                value={userId}
-                onChange={(e) => setUserId(e.target.value)}
+                placeholder={EXAMPLES.user}
+                value={f.userId}
+                onChange={(e) => table.setFilter('userId', e.target.value.trim())}
               />
             </div>
             <div className="field">
@@ -302,7 +320,7 @@ export function RequestHistoryPage() {
                 className="input"
                 type="datetime-local"
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
+                onChange={(e) => table.setFilter('fromUtc', e.target.value)}
               />
             </div>
             <div className="field">
@@ -312,22 +330,10 @@ export function RequestHistoryPage() {
                 className="input"
                 type="datetime-local"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={(e) => table.setFilter('toUtc', e.target.value)}
               />
             </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() => {
-                setMethod('');
-                setStatus('');
-                setPath('');
-                setUserId('');
-                setFrom('');
-                setTo('');
-              }}
-              disabled={!anyFilter && !status && !path && !userId}
-            >
+            <button type="button" className="btn btn-sm" onClick={table.clearFilters} disabled={!table.filtered}>
               {t('common.clear')}
             </button>
           </>
@@ -355,9 +361,25 @@ export function RequestHistoryPage() {
           }}
         />
       ) : null}
+      {removeMany ? (
+        <ConfirmModal
+          title={t('requests.deleteManyTitle', { count: removeMany.length })}
+          body={t('requests.deleteEntryBody')}
+          confirmLabel={t('common.delete')}
+          danger
+          onClose={() => setRemoveMany(null)}
+          onConfirm={async () => {
+            const results = await Promise.allSettled(removeMany.map((r) => requestHistoryApi.remove(api, r.id)));
+            const failed = results.filter((r) => r.status === 'rejected').length;
+            await reload();
+            if (failed) toast.error(t('table.bulkPartial', { count: failed }));
+            else toast.success(t('table.bulkDone', { count: removeMany.length }));
+          }}
+        />
+      ) : null}
       {removeMatching ? (
         <ConfirmModal
-          title={t('requests.deleteMatchingTitle', { count: formatNumber(locale, data?.totalCount ?? 0) })}
+          title={t('requests.deleteMatchingTitle', { count: data?.totalCount ?? 0 })}
           body={
             anyFilter
               ? t('requests.deleteMatchingBody', { filters: formatList(locale, filterText()) })
@@ -368,7 +390,7 @@ export function RequestHistoryPage() {
           onClose={() => setRemoveMatching(false)}
           onConfirm={async () => {
             const result = await requestHistoryApi.removeMatching(api, filters);
-            toast.success(t('requests.deletedCount', { count: formatNumber(locale, result?.deletedCount ?? 0) }));
+            toast.success(t('requests.deletedCount', { count: result?.deletedCount ?? 0 }));
             await reload();
             await loadSummary(rangeId);
           }}

@@ -22,6 +22,7 @@ export function ActionMenu({
   trigger,
   keepOpen = false,
   triggerClassName,
+  onOpen,
 }: {
   items: MenuItem[];
   label?: string;
@@ -29,6 +30,8 @@ export function ActionMenu({
   keepOpen?: boolean;
   /** Overrides the trigger button's class (default: small button with a trigger, icon button without). */
   triggerClassName?: string;
+  /** Called each time the menu opens (to load its items lazily). */
+  onOpen?: () => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -115,6 +118,7 @@ export function ActionMenu({
         data-ignore-row-click
         onClick={(event) => {
           event.stopPropagation();
+          if (!open) onOpen?.();
           setOpen(!open);
         }}
       >

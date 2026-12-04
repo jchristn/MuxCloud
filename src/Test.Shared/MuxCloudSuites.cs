@@ -41,6 +41,7 @@ namespace Test.Shared
                     PipelineSuites.ClientVersion(),
                     PipelineSuites.LegacyClients(),
                     ListSuites.ListConventions(),
+                    OpenApiSuites.OpenApi(),
                     SettingsAdminSuites.SettingsAdmin(),
                     TunnelSuites.Tunnel(),
                     TunnelProtocolSuites.TunnelProtocol3(),

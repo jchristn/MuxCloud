@@ -1,27 +1,31 @@
 /**
- * Shapes returned by a machine's own mux API (relayed through /m/{machineId}). Mux serializes PascalCase.
- * Source: Mux src/Mux.Server/Routes/SessionRoutes.cs and Models/ServerDtos.cs.
+ * Shapes returned by a machine's own mux 3.0 API (relayed through /m/{machineId}). Every body is camelCase JSON.
+ * Source: the Mux repository's docs/REST_API.md and src/Mux.Server/Models (Requests and Responses).
  */
 
 export interface MuxSessionTag {
-  Key: string;
-  Value: string;
+  key: string;
+  value: string;
 }
 
 export interface MuxSessionSummary {
-  Id: string;
-  Title?: string;
-  EndpointName?: string;
-  Model?: string;
-  CreatedUtc?: string;
-  UpdatedUtc?: string;
-  MessageCount?: number;
-  WorkingDirectory?: string;
-  Labels?: string[];
-  Tags?: MuxSessionTag[];
+  id: string;
+  title?: string;
+  endpointName?: string;
+  model?: string;
+  createdUtc?: string;
+  updatedUtc?: string;
+  messageCount?: number;
+  workingDirectory?: string;
+  labels?: string[];
+  tags?: MuxSessionTag[];
 }
 
-export interface MuxListResponse<T> {
-  Items: T[];
-  Count?: number;
+/** A page of a mux collection: every mux list route answers this way (`?pageNumber=&pageSize=`, size 1 to 1000). */
+export interface MuxPage<T> {
+  items: T[];
+  pageNumber: number;
+  pageSize: number;
+  totalCount: number;
+  totalPages: number;
 }

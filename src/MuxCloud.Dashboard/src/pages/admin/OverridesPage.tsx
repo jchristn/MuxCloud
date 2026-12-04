@@ -6,6 +6,7 @@ import { api } from '../../apiClient';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { DataTable, EmptyState, type Column } from '../../components/DataTable';
 import { ErrorBanner } from '../../components/ErrorBanner';
+import { FormField, useServerFieldErrors } from '../../components/FormField';
 import { JsonViewerModal } from '../../components/JsonViewerModal';
 import { Modal } from '../../components/Modal';
 import { PageHeader } from '../../components/PageHeader';
@@ -16,26 +17,49 @@ import { FEATURE_KEYS } from '../../lib/entitlements';
 import { formatDateTime, formatNumber } from '../../lib/format';
 import type { EntitlementOverride } from '../../types';
 
+function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/**
+ * Add an override; with `initial` it starts from an existing one (Duplicate), and with `readOnly` it shows one
+ * (View). Overrides cannot be edited in place: duplicate, then delete the old one.
+ */
 function AddOverrideModal({
   accountId,
   onClose,
   onSaved,
+  initial,
+  readOnly = false,
 }: {
   accountId: string;
   onClose: () => void;
   onSaved: () => void;
+  initial?: EntitlementOverride;
+  readOnly?: boolean;
 }) {
   const { t } = useTranslation();
-  const [featureKey, setFeatureKey] = useState<string>(FEATURE_KEYS[0]);
-  const [limit, setLimit] = useState('');
-  const [reason, setReason] = useState('');
-  const [expires, setExpires] = useState('');
+  const [featureKey, setFeatureKey] = useState<string>(initial?.featureKey ?? FEATURE_KEYS[0]);
+  const [limit, setLimit] = useState(
+    initial?.limit === null || initial?.limit === undefined ? '' : String(initial.limit),
+  );
+  const [reason, setReason] = useState(initial?.reason ?? '');
+  const [expires, setExpires] = useState(readOnly ? toLocalInput(initial?.expiresUtc) : '');
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
+  const server = useServerFieldErrors(error);
+  const keyMessage = touched && !featureKey.trim() ? t('errors.detail.Required') : server('featureKey');
+  const limitMessage = touched && limit !== '' && !/^\d+$/.test(limit) ? t('errors.detail.Negative') : server('limit');
+  const expiresMessage = server('expiresUtc');
   const valid = featureKey.trim() && (limit === '' || /^\d+$/.test(limit));
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!valid) return;
+    setTouched(true);
+    if (!valid || readOnly) return;
     setBusy(true);
     setError(null);
     try {
@@ -54,7 +78,7 @@ function AddOverrideModal({
   };
   return (
     <Modal
-      title={t('admin.addOverride')}
+      title={readOnly ? t('admin.viewOverride') : initial ? t('admin.duplicateOverride') : t('admin.addOverride')}
       subtitle={accountId}
       onClose={onClose}
       blocking={busy}
@@ -63,63 +87,75 @@ function AddOverrideModal({
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             {t('common.cancel')}
           </button>
-          <button type="submit" form="override-form" className="btn btn-primary" disabled={busy || !valid}>
-            {t('common.save')}
-          </button>
+          {readOnly ? null : (
+            <button type="submit" form="override-form" className="btn btn-primary" disabled={busy}>
+              {t('common.save')}
+            </button>
+          )}
         </>
       }
     >
-      <form id="override-form" className="form-stack" onSubmit={submit}>
-        {error ? <ErrorBanner error={error} /> : null}
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="o-key">{t('admin.featureKey')}</label>
-            <input
-              id="o-key"
-              className="input mono"
-              list="o-feature-keys"
-              value={featureKey}
-              onChange={(e) => setFeatureKey(e.target.value)}
-            />
-            <datalist id="o-feature-keys">
-              {FEATURE_KEYS.map((k) => (
-                <option key={k} value={k} />
-              ))}
-            </datalist>
-          </div>
-          <div className="field">
-            <label htmlFor="o-limit">{t('admin.featureLimit')}</label>
-            <input
+      <form id="override-form" className="form-stack" onSubmit={submit} noValidate>
+        {error && !keyMessage && !limitMessage && !expiresMessage ? <ErrorBanner error={error} /> : null}
+        <fieldset className="plain-fieldset" disabled={readOnly}>
+          <div className="form-grid">
+            <FormField id="o-key" label={t('admin.featureKey')} error={keyMessage}>
+              <input
+                id="o-key"
+                className="input mono"
+                list="o-feature-keys"
+                value={featureKey}
+                onChange={(e) => setFeatureKey(e.target.value)}
+                aria-invalid={!!keyMessage}
+                aria-describedby="o-key-msg"
+              />
+              <datalist id="o-feature-keys">
+                {FEATURE_KEYS.map((k) => (
+                  <option key={k} value={k} />
+                ))}
+              </datalist>
+            </FormField>
+            <FormField
               id="o-limit"
-              className="input"
-              inputMode="numeric"
-              placeholder={t('common.unlimited')}
-              value={limit}
-              onChange={(e) => setLimit(e.target.value)}
-            />
-            <span className="field-hint">{t('admin.featureLimitHint')}</span>
+              label={t('admin.featureLimit')}
+              error={limitMessage}
+              hint={t('admin.featureLimitHint')}
+            >
+              <input
+                id="o-limit"
+                className="input"
+                inputMode="numeric"
+                placeholder={t('common.unlimited')}
+                value={limit}
+                onChange={(e) => setLimit(e.target.value)}
+                onBlur={() => setTouched(true)}
+                aria-invalid={!!limitMessage}
+                aria-describedby="o-limit-msg"
+              />
+            </FormField>
+            <FormField id="o-expires" label={t('admin.overrideExpires')} error={expiresMessage}>
+              <input
+                id="o-expires"
+                className="input"
+                type="datetime-local"
+                value={expires}
+                onChange={(e) => setExpires(e.target.value)}
+                aria-invalid={!!expiresMessage}
+                aria-describedby="o-expires-msg"
+              />
+            </FormField>
           </div>
           <div className="field">
-            <label htmlFor="o-expires">{t('admin.overrideExpires')}</label>
+            <label htmlFor="o-reason">{t('admin.overrideReason')}</label>
             <input
-              id="o-expires"
+              id="o-reason"
               className="input"
-              type="datetime-local"
-              value={expires}
-              onChange={(e) => setExpires(e.target.value)}
+              value={reason}
+              maxLength={200}
+              onChange={(e) => setReason(e.target.value)}
             />
           </div>
-        </div>
-        <div className="field">
-          <label htmlFor="o-reason">{t('admin.overrideReason')}</label>
-          <input
-            id="o-reason"
-            className="input"
-            value={reason}
-            maxLength={200}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </div>
+        </fieldset>
       </form>
     </Modal>
   );
@@ -139,6 +175,8 @@ export function OverridesPage() {
   const [adding, setAdding] = useState(false);
   const [remove, setRemove] = useState<EntitlementOverride | null>(null);
   const [json, setJson] = useState<EntitlementOverride | null>(null);
+  const [view, setView] = useState<EntitlementOverride | null>(null);
+  const [duplicate, setDuplicate] = useState<EntitlementOverride | null>(null);
 
   const load = async (id = accountId) => {
     if (!id) return;
@@ -220,8 +258,10 @@ export function OverridesPage() {
           onRefresh={() => void load()}
           onAdd={() => setAdding(true)}
           addLabel={t('admin.addOverride')}
-          onRowClick={setJson}
+          onRowClick={setView}
           rowActions={(o) => [
+            { label: t('common.view'), icon: 'eye', onSelect: () => setView(o) },
+            { label: t('common.duplicate'), icon: 'copyPlus', onSelect: () => setDuplicate(o) },
             { label: t('common.viewJson'), icon: 'braces', onSelect: () => setJson(o) },
             {
               label: t('common.delete'),
@@ -238,6 +278,26 @@ export function OverridesPage() {
         <AddOverrideModal
           accountId={accountId}
           onClose={() => setAdding(false)}
+          onSaved={() => {
+            toast.success(t('admin.overrideSaved'));
+            void load();
+          }}
+        />
+      ) : null}
+      {view ? (
+        <AddOverrideModal
+          accountId={accountId}
+          initial={view}
+          readOnly
+          onClose={() => setView(null)}
+          onSaved={() => {}}
+        />
+      ) : null}
+      {duplicate ? (
+        <AddOverrideModal
+          accountId={accountId}
+          initial={duplicate}
+          onClose={() => setDuplicate(null)}
           onSaved={() => {
             toast.success(t('admin.overrideSaved'));
             void load();

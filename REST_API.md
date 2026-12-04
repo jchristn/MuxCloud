@@ -14,7 +14,7 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | Request ids | Every response carries `X-Request-Id` (the `req_` id in error bodies and request history). A caller may send `X-Correlation-Id` (1 to 128 letters, digits, and `.-_:`); it is echoed in the response header, else the request id is. A W3C `traceparent` header sets the trace id used in logs. |
 | Client version | Clients send `X-Mux-Client: web/<version>` or `mobile/<version>`. See [Client versions](#client-versions). |
 | Lists | Every list route returns a page, `{ "items": [...], "pageNumber": 1, "pageSize": 25, "totalCount": 248, "totalPages": 10 }`, and takes the [list parameters](#lists). |
-| OpenAPI | `GET /openapi.json` (document) and `GET /swagger` (browser UI). |
+| OpenAPI | `GET /openapi.json` (document) and `GET /swagger` (browser UI). Every operation has its `operationId` (the operation name in [Operation scopes](#operation-scopes)), its path and query parameters (paging, the `sortBy` allow-list, and filters), its request body, and its responses, with request and response types under `components.schemas` (a page of `T` is `TPage`). |
 
 ### Status codes
 

@@ -11,6 +11,9 @@ import { LanguageSelector } from './LanguageSelector';
 import { Logo } from './Logo';
 import { ThemeToggle } from './ThemeToggle';
 import { TopbarSlotProvider, useTopbarSlotHost } from '../context/TopbarSlotContext';
+import { Permissions, canAny } from '../lib/permissions';
+import { EnvironmentChip } from './EnvironmentChip';
+import { TenantSwitcher } from './TenantSwitcher';
 
 const GITHUB_URL = 'https://github.com/jchristn/MuxCloud';
 
@@ -19,48 +22,66 @@ interface NavItem {
   key: string;
   icon: string;
   end?: boolean;
+  /** Shown when the session holds any of these permissions (GET /v3.0/api/auth/permissions); always when absent. */
+  any?: string[];
 }
 
 interface NavGroup {
   key: string;
   items: NavItem[];
-  admin?: boolean;
 }
+
+const SYSTEM = [Permissions.SystemAdmin];
 
 const GROUPS: NavGroup[] = [
   {
     key: 'nav.groupWork',
     items: [
-      { to: '/machines', key: 'nav.machines', icon: 'server' },
-      { to: '/conversations', key: 'nav.conversations', icon: 'messages' },
+      { to: '/machines', key: 'nav.machines', icon: 'server', any: [Permissions.MachinesRead] },
+      { to: '/conversations', key: 'nav.conversations', icon: 'messages', any: [Permissions.MachinesRead] },
+    ],
+  },
+  {
+    key: 'nav.groupTeam',
+    items: [
+      { to: '/team/members', key: 'nav.members', icon: 'users', any: [Permissions.MembersRead] },
+      { to: '/team/roles', key: 'nav.roles', icon: 'list' },
+      { to: '/team/settings', key: 'nav.teamSettings', icon: 'settings', any: [Permissions.TenantRead] },
+      { to: '/invitations', key: 'nav.invitations', icon: 'inbox' },
     ],
   },
   {
     key: 'nav.groupAccount',
     items: [
       { to: '/account', key: 'nav.account', icon: 'user', end: true },
-      { to: '/account/billing', key: 'nav.billing', icon: 'card' },
-    ],
-  },
-  {
-    key: 'nav.groupAdmin',
-    admin: true,
-    items: [
-      { to: '/admin', key: 'nav.adminOverview', icon: 'gauge', end: true },
-      { to: '/admin/users', key: 'nav.adminUsers', icon: 'users' },
-      { to: '/admin/machines', key: 'nav.adminMachines', icon: 'layers' },
-      { to: '/admin/plans', key: 'nav.adminPlans', icon: 'tag' },
-      { to: '/admin/overrides', key: 'nav.adminOverrides', icon: 'key' },
-      { to: '/admin/audit', key: 'nav.adminAudit', icon: 'shield' },
+      { to: '/account/security', key: 'nav.security', icon: 'lock' },
+      { to: '/account/credentials', key: 'nav.credentials', icon: 'key', any: [Permissions.CredentialsOwn] },
+      { to: '/account/billing', key: 'nav.billing', icon: 'card', any: [Permissions.BillingRead] },
     ],
   },
   {
     key: 'nav.groupObserve',
-    admin: true,
     items: [
-      { to: '/admin/requests', key: 'nav.adminRequests', icon: 'activity' },
-      { to: '/admin/explorer', key: 'nav.adminExplorer', icon: 'terminal' },
-      { to: '/admin/settings', key: 'nav.adminSettings', icon: 'settings' },
+      { to: '/audit', key: 'nav.adminAudit', icon: 'shield', any: [Permissions.AuditRead, Permissions.SystemAdmin] },
+      {
+        to: '/requests',
+        key: 'nav.adminRequests',
+        icon: 'activity',
+        any: [Permissions.RequestsRead, Permissions.SystemAdmin],
+      },
+    ],
+  },
+  {
+    key: 'nav.groupAdmin',
+    items: [
+      { to: '/admin', key: 'nav.adminOverview', icon: 'gauge', end: true, any: SYSTEM },
+      { to: '/admin/users', key: 'nav.adminUsers', icon: 'users', any: SYSTEM },
+      { to: '/admin/machines', key: 'nav.adminMachines', icon: 'layers', any: SYSTEM },
+      { to: '/admin/plans', key: 'nav.adminPlans', icon: 'tag', any: SYSTEM },
+      { to: '/admin/overrides', key: 'nav.adminOverrides', icon: 'key', any: SYSTEM },
+      { to: '/admin/credentials', key: 'nav.adminCredentials', icon: 'key', any: SYSTEM },
+      { to: '/admin/explorer', key: 'nav.adminExplorer', icon: 'terminal', any: SYSTEM },
+      { to: '/admin/settings', key: 'nav.adminSettings', icon: 'settings', any: SYSTEM },
     ],
   },
 ];
@@ -93,7 +114,7 @@ export function Shell({ children, flush = false }: { children: ReactNode; flush?
 function ShellFrame({ children, flush }: { children: ReactNode; flush: boolean }) {
   const { t } = useTranslation();
   const { setSlot, custom } = useTopbarSlotHost();
-  const { user, logout } = useAuth();
+  const { user, logout, permissions } = useAuth();
   const title = useCurrentTitle();
   const navigate = useNavigate();
   const location = useLocation();
@@ -102,7 +123,12 @@ function ShellFrame({ children, flush }: { children: ReactNode; flush: boolean }
 
   useEffect(() => setDrawer(false), [location.pathname]);
 
-  const groups = GROUPS.filter((g) => !g.admin || user?.isAdmin);
+  // A system administrator's flag also unlocks the admin group if the permissions route has not answered yet.
+  const granted = user?.isAdmin ? [...permissions, Permissions.SystemAdmin] : permissions;
+  const groups = GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((i) => !i.any || canAny(granted, ...i.any)),
+  })).filter((g) => g.items.length > 0);
 
   return (
     <div className={'shell' + (collapsed ? ' collapsed' : '') + (drawer ? ' drawer-open' : '')}>
@@ -212,6 +238,8 @@ function ShellFrame({ children, flush }: { children: ReactNode; flush: boolean }
           {custom ? null : <LiveStatus />}
           <div className="topbar-slot" ref={setSlot} />
           {custom ? null : <span className="topbar-spacer" />}
+          <TenantSwitcher />
+          {custom ? null : <EnvironmentChip />}
           <span className="principal" title={user ? t('shell.signedInAs', { email: user.email }) : undefined}>
             <Icon name="user" size={16} />
             <span className="email">{user?.email}</span>

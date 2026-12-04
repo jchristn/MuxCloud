@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { initI18n } from './i18n/runtime';
 import { App } from './App';
 import './index.css';
+import './styles/v3.css';
 
 initI18n();
 

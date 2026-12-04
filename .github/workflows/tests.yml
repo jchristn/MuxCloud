@@ -274,6 +274,12 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Lint (ESLint, including the i18n hard-coded literal rule)
+        run: npm run lint
+
+      - name: Format check (Prettier)
+        run: npm run format:check
+
       - name: Unit tests and i18n check
         run: npm test
 

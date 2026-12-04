@@ -49,8 +49,8 @@ export function ConversationsPage() {
       const online = list.items.filter((m) => m.online && !m.revoked);
       const loaded = await mapWithConcurrency(online, 4, async (machine): Promise<MachineLoadResult> => {
         try {
-          const response = await relayApi.sessions(api, machine.id);
-          return { machine, sessions: response?.Items ?? [], errorCode: null };
+          const sessions = await relayApi.allSessions(api, machine.id);
+          return { machine, sessions, errorCode: null };
         } catch (e) {
           return { machine, sessions: null, errorCode: e instanceof ApiError ? e.code : 'generic' };
         }
@@ -80,7 +80,7 @@ export function ConversationsPage() {
   const online = machines.filter((m) => m.online && !m.revoked);
 
   const open = (row: ConversationRow) =>
-    navigate('/machines/' + encodeURIComponent(row.machineId) + '?session=' + encodeURIComponent(row.session.Id));
+    navigate('/machines/' + encodeURIComponent(row.machineId) + '?session=' + encodeURIComponent(row.session.id));
 
   const machineCell = (machineId: string, machineName: string) => (
     <span className="machine-tag" title={machineId}>
@@ -95,13 +95,13 @@ export function ConversationsPage() {
       header: t('conversations.colTitle'),
       pinned: true,
       mobile: 'title',
-      sortValue: (r) => (r.session.Title ?? '').toLowerCase(),
+      sortValue: (r) => (r.session.title ?? '').toLowerCase(),
       render: (r) => (
         <div className="cell-stack">
-          <div className="cell-title truncate">{r.session.Title || t('conversations.untitled')}</div>
-          {r.session.WorkingDirectory ? (
-            <div className="cell-sub mono truncate" title={r.session.WorkingDirectory}>
-              {r.session.WorkingDirectory}
+          <div className="cell-title truncate">{r.session.title || t('conversations.untitled')}</div>
+          {r.session.workingDirectory ? (
+            <div className="cell-sub mono truncate" title={r.session.workingDirectory}>
+              {r.session.workingDirectory}
             </div>
           ) : null}
         </div>
@@ -119,26 +119,26 @@ export function ConversationsPage() {
       id: 'model',
       header: t('conversations.colModel'),
       mobile: 'meta',
-      sortValue: (r) => r.session.Model ?? '',
+      sortValue: (r) => r.session.model ?? '',
       className: 'mono nowrap',
-      render: (r) => <span className="truncate">{r.session.Model ?? ''}</span>,
+      render: (r) => <span className="truncate">{r.session.model ?? ''}</span>,
     },
     {
       id: 'messages',
       header: t('conversations.colMessages'),
       hideBelow: 'lg',
       className: 'num',
-      sortValue: (r) => r.session.MessageCount ?? 0,
-      render: (r) => formatNumber(locale, r.session.MessageCount ?? 0),
+      sortValue: (r) => r.session.messageCount ?? 0,
+      render: (r) => formatNumber(locale, r.session.messageCount ?? 0),
     },
     {
       id: 'updated',
       header: t('conversations.colUpdated'),
       className: 'nowrap',
       mobile: 'meta',
-      sortValue: (r) => r.session.UpdatedUtc ?? r.session.CreatedUtc ?? '',
+      sortValue: (r) => r.session.updatedUtc ?? r.session.createdUtc ?? '',
       render: (r) => {
-        const when = r.session.UpdatedUtc ?? r.session.CreatedUtc;
+        const when = r.session.updatedUtc ?? r.session.createdUtc;
         return when ? <span title={formatDateTime(locale, when)}>{formatRelativeTime(locale, when)}</span> : '';
       },
     },
@@ -147,13 +147,13 @@ export function ConversationsPage() {
       header: t('conversations.colFolder'),
       defaultHidden: true,
       className: 'mono',
-      render: (r) => <span className="truncate">{r.session.WorkingDirectory ?? ''}</span>,
+      render: (r) => <span className="truncate">{r.session.workingDirectory ?? ''}</span>,
     },
     {
       id: 'endpoint',
       header: t('conversations.colEndpoint'),
       defaultHidden: true,
-      render: (r) => r.session.EndpointName ?? '',
+      render: (r) => r.session.endpointName ?? '',
     },
     {
       id: 'labels',
@@ -161,7 +161,7 @@ export function ConversationsPage() {
       defaultHidden: true,
       render: (r) => (
         <span className="row">
-          {(r.session.Labels ?? []).map((l) => (
+          {(r.session.labels ?? []).map((l) => (
             <span key={l} className="pill">
               {l}
             </span>
@@ -169,7 +169,7 @@ export function ConversationsPage() {
         </span>
       ),
     },
-    { id: 'id', header: t('common.id'), defaultHidden: true, className: 'mono nowrap', render: (r) => r.session.Id },
+    { id: 'id', header: t('common.id'), defaultHidden: true, className: 'mono nowrap', render: (r) => r.session.id },
   ];
 
   const filteredMachine = online.find((m) => m.id === machineFilter);
@@ -335,7 +335,7 @@ export function ConversationsPage() {
       )}
       {json ? (
         <JsonViewerModal
-          title={json.session.Title || json.session.Id}
+          title={json.session.title || json.session.id}
           value={json.session}
           onClose={() => setJson(null)}
         />

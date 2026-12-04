@@ -10,6 +10,9 @@ const PATHS: Record<string, string> = {
   tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
   shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  lock: 'M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4M12 15v2',
+  inbox: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1 3h6l1-3h5',
+  copyPlus: 'M8 8h12v12H8zM4 16V4h12M14 11v6M11 14h6',
   activity: 'M3 12h4l3 8 4-16 3 8h4',
   terminal: 'M4 17l6-5-6-5M12 19h8',
   settings:

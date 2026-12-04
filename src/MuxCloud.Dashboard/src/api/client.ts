@@ -55,6 +55,19 @@ export interface RawResult {
   url: string;
 }
 
+/**
+ * A 401 `InvalidCredentials` on a signed-in call (MFA enroll or disable, a password re-check) means the password typed
+ * was wrong, not that the session ended: the caller shows it beside the field and the session stays.
+ */
+async function isWrongPassword(response: Response): Promise<boolean> {
+  try {
+    const body = (await response.clone().json()) as { code?: string } | null;
+    return body?.code === 'InvalidCredentials';
+  } catch {
+    return false;
+  }
+}
+
 const NO_REFRESH_PATHS = [
   '/v3.0/api/auth/login',
   '/v3.0/api/auth/refresh',
@@ -137,7 +150,12 @@ export class ApiClient {
   /** Send a request and return the raw Response (streaming, relay). Throws ApiError only on network failure. */
   async send(path: string, options: RequestOptions = {}): Promise<Response> {
     let response = await this.fetchOnce(path, options);
-    if (response.status === 401 && !options.skipRefresh && !NO_REFRESH_PATHS.includes(path)) {
+    if (
+      response.status === 401 &&
+      !options.skipRefresh &&
+      !NO_REFRESH_PATHS.includes(path) &&
+      !(await isWrongPassword(response))
+    ) {
       const refreshed = await this.tryRefresh();
       if (refreshed) response = await this.fetchOnce(path, options);
       if (response.status === 401) this.options.onUnauthorized?.();
@@ -145,13 +163,18 @@ export class ApiClient {
     return response;
   }
 
-  /** Raw request for the API Explorer: never throws on HTTP status, always reports timing. */
+  /**
+   * Raw request for the API Explorer: never throws on HTTP status, always reports timing. With `onChunk`, the body is
+   * read as a stream where the host supports it, and `onChunk` gets the text so far after each chunk (streamed and
+   * long-running responses show as they arrive).
+   */
   async raw(
     method: string,
     pathAndQuery: string,
     body: string | null,
     headers: Record<string, string>,
     signal?: AbortSignal,
+    onChunk?: (textSoFar: string, bytesSoFar: number) => void,
   ): Promise<RawResult> {
     const started = Date.now();
     const init: RequestInit = {
@@ -168,7 +191,23 @@ export class ApiClient {
     } catch (error) {
       throw this.networkError(error);
     }
-    const bodyText = await response.text();
+    let bodyText = '';
+    let bytes = 0;
+    const reader = onChunk && typeof TextDecoder !== 'undefined' ? response.body?.getReader() : undefined;
+    if (reader) {
+      const decoder = new TextDecoder();
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        bytes += chunk.value.byteLength;
+        bodyText += decoder.decode(chunk.value, { stream: true });
+        onChunk?.(bodyText, bytes);
+      }
+      bodyText += decoder.decode();
+    } else {
+      bodyText = await response.text();
+      bytes = new TextEncoder().encode(bodyText).length;
+    }
     const result: Record<string, string> = {};
     response.headers.forEach((value, key) => {
       result[key] = value;
@@ -179,7 +218,7 @@ export class ApiClient {
       headers: result,
       bodyText,
       durationMs: Date.now() - started,
-      bytes: new TextEncoder().encode(bodyText).length,
+      bytes,
       url,
     };
   }
