@@ -1,9 +1,9 @@
 name: Tests
 
 # Every push to every branch and every pull request runs every test project: the Touchstone console runner
-# under both target frameworks, and the xUnit v3 and NUnit adapters, on Linux, Windows, and macOS, and the
+# on .NET 10, and the xUnit v3 and NUnit adapters, on Linux, Windows, and macOS, and the
 # protocol suites as a native AOT binary (Test.Aot) on the same three. The mux job
-# builds Mux's feature/v3.0.0 against this commit's MuxCloud.Protocol and runs its cloud suites.
+# builds Mux's main against this commit's MuxCloud.Protocol and runs its cloud suites.
 
 on:
   push:
@@ -219,11 +219,11 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Checkout Mux feature/v3.0.0
+      - name: Checkout Mux main
         uses: actions/checkout@v7
         with:
           repository: jchristn/Mux
-          ref: feature/v3.0.0
+          ref: main
           path: .mux
 
       - name: Set up .NET 10.0
