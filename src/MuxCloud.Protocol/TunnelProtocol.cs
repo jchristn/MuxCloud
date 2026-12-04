@@ -74,6 +74,13 @@ namespace MuxCloud.Protocol
         public const int HandshakeSkewSeconds = 120;
 
         /// <summary>
+        /// Close reason sent with <see cref="TunnelCloseCodes.UnsupportedVersion"/> to a machine whose hello is older than
+        /// <see cref="MinimumSupportedVersion"/> or that connects to the mux 2.x tunnel path. Mux 2.x shows it
+        /// to the user as is.
+        /// </summary>
+        public const string UnsupportedVersionReason = "Update mux to 3.0 to reconnect to Mux Cloud";
+
+        /// <summary>
         /// Serializer options for tunnel frames: camelCase, nulls omitted, case-insensitive reads (source generated).
         /// </summary>
         public static JsonSerializerOptions JsonOptions
