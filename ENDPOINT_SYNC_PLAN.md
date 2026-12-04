@@ -556,6 +556,11 @@ Mux Cloud keeps embedding the machine's dashboard through the relay. Detail: `mu
 
 The binary ships through the stores, not as an over-the-air update.
 
+**P4.5 `ask_user` on every surface, with a yes/no kind** (owner request 2026-12-03):
+- **Contract.** The `ask_user` tool gains `kind`: `choice` (the default, today's 2 to 4 options with `multi_select`) or `confirm` (a yes/no question: the model sends no options; the server supplies the options `Yes` and `No`, and `multi_select` must be false or the call fails with `invalid_arguments`). The `ask_user` WebSocket frame and SSE event, the run-state reply, and OpenAPI carry `kind`. The answer route is unchanged: clients send the label `Yes` or `No` (wire values, never localized; clients display localized text), free text under "Other", or a dismissal. For `confirm` the tool result adds `confirmed: true|false` beside `answers`. True/false questions use `confirm`.
+- **Surfaces.** TUI, desktop, the React dashboard, VS Code (new: today it cannot answer `ask_user` at all; it uses a quick pick, single or multi-select, with an "Other" entry and a cancel that dismisses), the mobile app, and `@mux/sdk` types. Each surface renders `confirm` as a yes/no prompt.
+- **Tests.** Tool-schema and validation cases for both kinds (including `confirm` with `multi_select`), the result shape, the frame and event payloads, each client's rendering and answer path, and a VS Code test that a run asking a question is answered from the extension.
+
 ---
 
 ## 8. Phase 5: observability, tests, docs (parallel track)
