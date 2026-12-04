@@ -1,6 +1,12 @@
-# mux hub for the app-review demo machine. Build from a Mux checkout:
-#   docker buildx build --platform linux/amd64 -f docker/demo/mux.Dockerfile -t muxcloud-demo-mux:local ~/Code/Mux
+# mux hub for the app-review demo machine. Build from a clean export of Mux, with MuxCloud exported into .muxcloud
+# inside it while MuxCloud.Protocol 3.0.0 is unpublished (the same layout CI uses):
+#   git -C ~/Code/Mux archive --format=tar HEAD | tar -x -C <ctx>
+#   mkdir <ctx>/.muxcloud && git -C ~/Code/MuxCloud archive --format=tar HEAD | tar -x -C <ctx>/.muxcloud
+#   docker buildx build --platform linux/amd64 -f docker/demo/mux.Dockerfile -t muxcloud-demo-mux:local <ctx>
+# Without .muxcloud, set --build-arg MUXCLOUD_ROOT= to restore MuxCloud.Protocol from NuGet instead.
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+ARG MUXCLOUD_ROOT=/src/.muxcloud
+ENV MuxCloudRoot=${MUXCLOUD_ROOT}
 WORKDIR /src
 COPY . .
 RUN dotnet publish src/Mux.Cli/Mux.Cli.csproj -c Release -f net10.0 -o /out -p:UseAppHost=false
