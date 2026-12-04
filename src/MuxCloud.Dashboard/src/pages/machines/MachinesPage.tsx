@@ -183,7 +183,7 @@ export function MachinesPage() {
       pinned: true,
       mobile: 'title',
       render: (m) => (
-        <div className="cell-stack">
+        <div className="cell-stack cell-fluid">
           <div className="cell-title truncate">{m.name}</div>
           <div className="cell-sub mono truncate">{m.id}</div>
         </div>
@@ -212,7 +212,7 @@ export function MachinesPage() {
       sortKey: 'hostname',
       mobile: 'meta',
       render: (m) => (
-        <div className="cell-stack">
+        <div className="cell-stack cell-fluid">
           <div className="mono truncate" title={m.hostname}>
             {m.hostname ?? ''}
           </div>

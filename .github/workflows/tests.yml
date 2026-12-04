@@ -257,6 +257,10 @@ jobs:
   dashboard:
     name: Dashboard (lint, unit, build, Playwright)
     runs-on: ubuntu-latest
+    # The official Playwright image, at the exact @playwright/test version in package.json, so the fonts match the
+    # committed *-chromium-linux.png screenshot baselines. Bump the tag together with @playwright/test.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.1-noble
     defaults:
       run:
         working-directory: src/MuxCloud.Dashboard
@@ -285,9 +289,6 @@ jobs:
 
       - name: Build
         run: npm run build
-
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
 
       - name: Playwright (mocked API)
         run: npx playwright test

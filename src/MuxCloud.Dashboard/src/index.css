@@ -1894,6 +1894,13 @@ table.data td .truncate {
   max-width: clamp(140px, 17vw, 240px);
 }
 
+/* A stack of truncated lines whose minimum width is zero: the column takes its text width when there is room and
+   shrinks (with ellipses) when there is not, so wider platform fonts never make the table scroll sideways. */
+table.data td .cell-stack.cell-fluid {
+  display: grid;
+  grid-template-columns: minmax(0, max-content);
+}
+
 .table-toolbar .pager-nav {
   display: inline-flex;
   align-items: center;

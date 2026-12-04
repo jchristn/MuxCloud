@@ -32,6 +32,18 @@ npm run typecheck
 Playwright runs against `vite preview` with every API and WebSocket call mocked (`tests/mockServer.ts`). Set
 `MUXCLOUD_E2E_BASE_URL` to run against a live server instead. Screenshots land in `test-results/screens/`.
 
+`tests/v3-visual.spec.ts` compares pages against committed baselines, one set per platform: `*-chromium-darwin.png`
+for macOS and `*-chromium-linux.png` for CI, which runs in the official Playwright image. After an intended visual
+change, rebuild (`npm run build`) and regenerate the Linux set in that image, at the tag that matches
+`@playwright/test` in `package.json`, keeping its `node_modules` in a volume apart from the host's:
+
+```
+docker run --rm --platform linux/amd64 --ipc=host -e CI=1 -v "$(git rev-parse --show-toplevel)":/repo \
+  -v muxcloud-dashboard-nm:/repo/src/MuxCloud.Dashboard/node_modules -w /repo/src/MuxCloud.Dashboard \
+  mcr.microsoft.com/playwright:v1.65.1-noble \
+  bash -c 'npm ci && npx playwright test tests/v3-visual.spec.ts --update-snapshots'
+```
+
 The i18n gate fails when a locale is missing a key, has an extra key, changes an `{{interpolation}}` or `<tag>`, has an
 empty value, when source code references an unknown key, when an English key is unused, or when JSX contains
 hard-coded text.
