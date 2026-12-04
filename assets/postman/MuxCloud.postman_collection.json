@@ -1746,7 +1746,82 @@
                 "settings"
               ]
             },
-            "description": "Effective settings, secrets masked."
+            "description": "Saved settings with secrets masked, plus field metadata (type, range, default, secret, live or restart, environment override), pendingRestart, writable, and restartAvailable."
+          }
+        },
+        {
+          "name": "Settings fields",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/admin/settings/fields",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "admin",
+                "settings",
+                "fields"
+              ]
+            },
+            "description": "Field metadata for every setting: path, section, type, applyMode (live or restart), secret, minimum, maximum, default, allowedValues, format, environmentVariable, environmentOverridden, pendingRestart."
+          }
+        },
+        {
+          "name": "Update settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/admin/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "admin",
+                "settings"
+              ]
+            },
+            "description": "Change any subset of settings, in the shape of the GET settings object. Live fields apply at once; restart fields are saved and listed in pendingRestart. Secrets sent as \"(set)\", \"(not set)\", or null are kept. Answers 400 ValidationFailed with per-field errors (nothing is changed), or 409 SettingsNotWritable when the settings file is missing or read only.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"auth\": {\n    \"accessTokenMinutes\": 30\n  },\n  \"requestHistory\": {\n    \"retentionDays\": 14\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Restart",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/admin/restart",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "admin",
+                "restart"
+              ]
+            },
+            "description": "Answers 202, then the server drains its tunnels and exits with code 75 so its supervisor (Docker restart policy, systemd) starts it again. 409 RestartUnavailable when the host cannot restart it."
           }
         },
         {
