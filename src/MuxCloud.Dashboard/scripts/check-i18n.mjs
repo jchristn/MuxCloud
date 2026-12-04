@@ -78,7 +78,16 @@ for (const [, text] of sources) {
   for (const m of text.matchAll(/['"`]([a-zA-Z]+(?:\.[a-zA-Z0-9.]+)+)['"`]/g)) if (en.has(m[1])) referenced.add(m[1]);
 }
 // Keys built at runtime from a prefix: everything under these prefixes counts as referenced.
-const dynamicPrefixes = ['errors.', 'features.', 'billing.status', 'explorer.tab'];
+const dynamicPrefixes = [
+  'errors.',
+  'features.',
+  'billing.status',
+  'explorer.tab',
+  'serverSettings.fields.',
+  'serverSettings.sections.',
+  'serverSettings.values.',
+  'serverSettings.fieldErrors.',
+];
 for (const key of en.keys()) if (dynamicPrefixes.some((p) => key.startsWith(p))) referenced.add(key);
 for (const [file, text] of sources) {
   for (const m of text.matchAll(/\bt\(\s*['"]([a-zA-Z]+(?:\.[a-zA-Z0-9]+)+)['"]/g)) {
