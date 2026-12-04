@@ -28,6 +28,8 @@ namespace Test.Shared
                     CascadeSuites.Cascade(),
                     SessionSecuritySuites.SessionSecurity(),
                     AuditHttpSuites.AuditHttp(),
+                    TenancySuites.Tenancy(),
+                    TenancyScopeSuites.TenancyScope(),
                     AccountSuites.Accounts(),
                     EmailSuites.Email(),
                     HttpSuites.Http(),
