@@ -37,6 +37,24 @@ namespace Test.Shared
         }
 
         /// <summary>
+        /// Run any tool (for example <c>node</c> with a script from <c>scripts/</c>) and collect its exit code and output.
+        /// </summary>
+        /// <param name="fileName">The executable, resolved on PATH.</param>
+        /// <param name="args">Arguments, passed without shell quoting.</param>
+        /// <param name="workingDirectory">Working directory.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Exit code and combined output. A run longer than five minutes is killed and reports -1.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        /// <exception cref="InvalidOperationException">The process could not be started.</exception>
+        public static async Task<SourceCheckResult> RunToolAsync(string fileName, IEnumerable<string> args, string workingDirectory, CancellationToken token)
+        {
+            ArgumentNullException.ThrowIfNull(fileName);
+            ArgumentNullException.ThrowIfNull(args);
+            ArgumentNullException.ThrowIfNull(workingDirectory);
+            return await RunProcessAsync(fileName, args.ToList(), workingDirectory, token).ConfigureAwait(false);
+        }
+
+        /// <summary>
         /// Create an empty git repository in a new temporary directory.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
