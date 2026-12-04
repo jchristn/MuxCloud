@@ -50,7 +50,7 @@ const buildConfig = ({ config }: ConfigContext): ExpoConfig => ({
     bundleIdentifier: IOS_BUNDLE_ID,
     ...(LOCAL_TEAM_ID ? { appleTeamId: LOCAL_TEAM_ID } : null),
     supportsTablet: true,
-    buildNumber: '1',
+    buildNumber: '2',
     config: { usesNonExemptEncryption: false },
     infoPlist: {
       NSFaceIDUsageDescription: FACE_ID_USAGE,
@@ -62,7 +62,7 @@ const buildConfig = ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: BUNDLE_ID,
     ...(GOOGLE_SERVICES_JSON ? { googleServicesFile: GOOGLE_SERVICES_JSON } : null),
-    versionCode: 1,
+    versionCode: 2,
     adaptiveIcon: {
       backgroundColor: SPLASH_BACKGROUND,
       foregroundImage: './assets/images/adaptive-foreground.png',
