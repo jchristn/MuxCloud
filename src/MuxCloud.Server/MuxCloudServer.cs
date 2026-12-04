@@ -11,6 +11,7 @@ namespace MuxCloud.Server
     using MuxCloud.Core.Settings;
     using MuxCloud.Email;
     using MuxCloud.Protocol;
+    using MuxCloud.Server.ApiDocs;
     using MuxCloud.Server.Events;
     using MuxCloud.Server.Http;
     using MuxCloud.Server.Relay;
@@ -19,7 +20,6 @@ namespace MuxCloud.Server
     using MuxCloud.Server.Tunnel;
     using WatsonWebserver;
     using WatsonWebserver.Core;
-    using WatsonWebserver.Core.OpenApi;
 
     /// <summary>
     /// The Mux Cloud host: REST API, machine tunnels, the relay, account events, and the dashboard, on one Watson server
@@ -439,7 +439,7 @@ namespace MuxCloud.Server
             app.Routes.AuthenticateRequest = (HttpContextBase ctx) => pipeline.AuthenticateAsync(ctx, app.Routes.PostAuthentication);
             app.Routes.Preflight = PreflightAsync;
             app.Routes.PostRouting = PostRoutingAsync;
-            ConfigureOpenApi(app);
+            ApiDocumentBuilder.Configure(app, MuxCloud.Core.Constants.Version, MuxCloud.Core.Constants.SessionCookieName);
 
             new HealthRoutes(this).Register(app);
             new AuthRoutes(this).Register(app);
@@ -461,29 +461,6 @@ namespace MuxCloud.Server
             app.WebSocket("/v3.0/events", new EventsEndpoint(this).HandleAsync);
             app.WebSocket(RelayWebSocketHandler.Path, new RelayWebSocketHandler(this).HandleAsync);
             return app;
-        }
-
-        private void ConfigureOpenApi(Webserver app)
-        {
-            OpenApiSettings openApi = new OpenApiSettings
-            {
-                DocumentPath = "/openapi.json",
-                SwaggerUiPath = "/swagger",
-                EnableSwaggerUi = true,
-                Info = new OpenApiInfo
-                {
-                    Title = "Mux Cloud API",
-                    Version = MuxCloud.Core.Constants.Version,
-                    Description = "Accounts, machines, billing, and the relay to your mux machines. See REST_API.md and WEBSOCKETS_API.md."
-                },
-                IncludePreAuthRoutes = true,
-                IncludePostAuthRoutes = true,
-                IncludeContentRoutes = false
-            };
-            openApi.SecuritySchemes["bearerAuth"] = new OpenApiSecurityScheme { Type = "http", Scheme = "bearer", BearerFormat = "opaque", Description = "Access token from POST /v3.0/api/auth/login with client mobile." };
-            openApi.SecuritySchemes["accessKey"] = new OpenApiSecurityScheme { Type = "apiKey", In = "header", Name = "x-access-key", Description = "API key credential: x-access-key with x-secret-key, or with x-date, x-nonce, and x-signature (see REST_API.md)." };
-            openApi.SecuritySchemes["cookieAuth"] = new OpenApiSecurityScheme { Type = "apiKey", In = "cookie", Name = MuxCloud.Core.Constants.SessionCookieName, Description = "Session cookie set by POST /v3.0/api/auth/login with client web." };
-            app.UseOpenApi(openApi);
         }
 
         private async Task DefaultRouteAsync(HttpContextBase ctx)
