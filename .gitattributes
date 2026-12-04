@@ -1,0 +1,26 @@
+# Text files are stored with LF line endings and checked out with the platform's own, except where a tool needs one
+# form: shell scripts and the Dockerfile always LF (they run in Linux containers), batch files always CRLF.
+* text=auto
+
+*.sh text eol=lf
+*.py text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets: never converted or diffed as text.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.webp binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.p12 binary
+*.pfx binary
