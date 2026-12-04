@@ -56,9 +56,11 @@ Then open `http://127.0.0.1:8800` and sign in as `admin@muxcloud.local`.
 
 ## Configuration
 
-Mount a `muxcloud.json` at `/app/muxcloud.json` or use environment variables (`MUXCLOUD_PUBLIC_URL`, `MUXCLOUD_DB_*`, `MUXCLOUD_AUTH_SIGNING_KEY`, `MUXCLOUD_ADMIN_*`, `MUXCLOUD_EMAIL_PROVIDER`, `MUXCLOUD_MAILGUN_API_KEY`). Behind a TLS reverse proxy, set `MUXCLOUD_PUBLIC_URL` to the https origin and allow WebSocket upgrades on `/v3.0/tunnel`, `/v3.0/events`, and `/m/`.
+Mount a `muxcloud.json` at `/app/muxcloud.json` (read-write, so administrators can change settings from the dashboard; add `:ro` to lock it) or use environment variables (`MUXCLOUD_PUBLIC_URL`, `MUXCLOUD_DB_*`, `MUXCLOUD_AUTH_SIGNING_KEY`, `MUXCLOUD_ADMIN_*`, `MUXCLOUD_EMAIL_PROVIDER`, `MUXCLOUD_MAILGUN_API_KEY`). Behind a TLS reverse proxy, set `MUXCLOUD_PUBLIC_URL` to the https origin and allow WebSocket upgrades on `/v3.0/tunnel`, `/v3.0/events`, and `/m/`.
 
 Volumes: `/app/data` (SQLite and generated files), `/app/logs`, `/app/email-outbox` (File email provider).
+
+The dashboard's "Restart server" action makes the container exit with code 75; run it with `restart: unless-stopped` (or `--restart unless-stopped`) so it starts again.
 
 ## Links
 

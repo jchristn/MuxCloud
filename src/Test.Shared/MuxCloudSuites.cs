@@ -27,6 +27,7 @@ namespace Test.Shared
                     AccountSuites.Accounts(),
                     EmailSuites.Email(),
                     HttpSuites.Http(),
+                    SettingsAdminSuites.SettingsAdmin(),
                     TunnelSuites.Tunnel(),
                     TunnelProtocolSuites.TunnelProtocol3(),
                     DeviceSuites.Devices(),

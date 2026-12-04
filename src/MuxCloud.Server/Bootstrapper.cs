@@ -6,6 +6,7 @@ namespace MuxCloud.Server
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Settings;
+    using MuxCloud.Server.Services;
     using SyslogLogging;
 
     /// <summary>
@@ -19,7 +20,8 @@ namespace MuxCloud.Server
         /// Run until stopped.
         /// </summary>
         /// <param name="args">Arguments: --config path (or MUXCLOUD_SETTINGS_FILE).</param>
-        /// <returns>Exit code: 0 after a clean stop, 1 on startup failure.</returns>
+        /// <returns>Exit code: 0 after a clean stop, 1 on startup failure, <see cref="RuntimeSettingsService.RestartExitCode"/>
+        /// after POST /v3.0/api/admin/restart so a supervisor starts the server again.</returns>
         public static async Task<int> RunAsync(string[] args)
         {
             string? path = null;
@@ -29,9 +31,10 @@ namespace MuxCloud.Server
             }
 
             MuxCloudSettings settings;
+            string settingsPath = SettingsLoader.ResolvePath(path);
             try
             {
-                settings = SettingsLoader.Load(SettingsLoader.ResolvePath(path));
+                settings = SettingsLoader.Load(settingsPath);
             }
             catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
             {
@@ -40,12 +43,19 @@ namespace MuxCloud.Server
             }
 
             LoggingModule logging = CreateLogging(settings.Logging);
+            int restart = 0;
             using (MuxCloudServer server = new MuxCloudServer(settings))
             {
                 server.Logger = (string line) => logging.Info("[MuxCloud] " + line);
                 server.ErrorLogger = (string line) => logging.Warn("[MuxCloud] " + line);
+                server.RuntimeSettings.FilePath = settingsPath;
                 using (CancellationTokenSource stop = new CancellationTokenSource())
                 {
+                    server.RuntimeSettings.RestartRequested += (object? sender, EventArgs e) =>
+                    {
+                        Interlocked.Exchange(ref restart, 1);
+                        stop.Cancel();
+                    };
                     Console.CancelKeyPress += (object? sender, ConsoleCancelEventArgs e) =>
                     {
                         e.Cancel = true;
@@ -70,12 +80,12 @@ namespace MuxCloud.Server
                     {
                     }
 
-                    logging.Info("[MuxCloud] stopping; draining tunnels");
+                    logging.Info("[MuxCloud] stopping; draining tunnels" + (restart == 1 ? " before the requested restart" : String.Empty));
                     await server.StopAsync().ConfigureAwait(false);
                 }
             }
 
-            return 0;
+            return restart == 1 ? RuntimeSettingsService.RestartExitCode : 0;
         }
 
         #endregion

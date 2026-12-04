@@ -1,96 +1,115 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adminApi } from '../../api';
+import { ApiError } from '../../api/ApiError';
 import { api } from '../../apiClient';
 import { Banner } from '../../components/Banner';
 import { CodeBlock } from '../../components/CodeBlock';
 import { Collapsible } from '../../components/Collapsible';
+import { ConfirmModal } from '../../components/ConfirmModal';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { PageHeader } from '../../components/PageHeader';
 import { Loading } from '../../components/Spinner';
 import { usePageTitle } from '../../context/PageTitleContext';
 import { useToast } from '../../context/ToastContext';
-import type { AdminSettings } from '../../types';
+import {
+  buildPatch,
+  groupBySection,
+  initialDraft,
+  labelKey,
+  readPath,
+  serverProblems,
+  type DraftValue,
+  type FieldProblem,
+} from '../../lib/settingsForm';
+import type { AdminSettings, SettingsFieldInfo } from '../../types';
 
-/** "rest.port" -> "Port"; camelCase and PascalCase become words. */
-function humanize(key: string): string {
-  const words = key
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[_.-]+/g, ' ')
-    .trim();
-  return words.charAt(0).toUpperCase() + words.slice(1);
+interface FieldProps {
+  field: SettingsFieldInfo;
+  value: DraftValue;
+  saved: unknown;
+  problem?: FieldProblem;
+  readOnly: boolean;
+  onChange: (value: DraftValue) => void;
 }
 
-function isOverridden(overrides: string[], path: string): boolean {
-  return overrides.some((o) => o.toLowerCase() === path.toLowerCase());
-}
-
-function FieldValue({ path, value, overrides }: { path: string; value: unknown; overrides: string[] }) {
+function SettingField({ field, value, saved, problem, readOnly, onChange }: FieldProps) {
   const { t } = useTranslation();
-  const env = isOverridden(overrides, path);
+  const id = 'setting-' + field.path.replace(/\./g, '-');
+  const disabled = readOnly || field.environmentOverridden === true;
+  const describedBy = id + '-hint' + (problem ? ' ' + id + '-error' : '');
+  const common = { id, disabled, 'aria-invalid': problem ? true : undefined, 'aria-describedby': describedBy };
+  const text = typeof value === 'string' ? value : '';
   let control;
-  if (value === '(set)' || value === '(not set)') {
-    control = (
-      <span className={'pill ' + (value === '(set)' ? 'pill-success' : '')}>
-        {value === '(set)' ? t('admin.secretSet') : t('admin.secretNotSet')}
-      </span>
-    );
-  } else if (typeof value === 'boolean') {
+  if (field.type === 'boolean') {
     control = (
       <label className="checkbox">
-        <input type="checkbox" checked={value} disabled readOnly />
-        <span>{value ? t('common.enabled') : t('common.disabled')}</span>
+        <input {...common} type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+        <span>{t(labelKey(field.path))}</span>
       </label>
     );
-  } else if (Array.isArray(value)) {
+  } else if (field.type === 'enum') {
     control = (
-      <input
-        className="input mono"
-        value={value.map((v) => (typeof v === 'object' ? JSON.stringify(v) : String(v))).join(', ')}
-        disabled
-        readOnly
-      />
+      <select {...common} className="input" value={text} onChange={(e) => onChange(e.target.value)}>
+        {(field.allowedValues ?? []).map((v) => (
+          <option key={v} value={v}>
+            {t('serverSettings.values.' + v)}
+          </option>
+        ))}
+      </select>
+    );
+  } else if (field.type === 'stringList' || field.type === 'syslogServerList') {
+    control = (
+      <textarea {...common} className="input mono" rows={3} value={text} onChange={(e) => onChange(e.target.value)} />
     );
   } else {
     control = (
       <input
-        className="input mono"
-        value={value === null || value === undefined ? '' : String(value)}
-        disabled
-        readOnly
-        type={typeof value === 'number' ? 'number' : 'text'}
+        {...common}
+        className={'input' + (field.type === 'integer' || field.secret ? ' mono' : '')}
+        type={field.secret ? 'password' : field.type === 'integer' ? 'number' : 'text'}
+        min={field.minimum ?? undefined}
+        max={field.maximum ?? undefined}
+        autoComplete={field.secret ? 'new-password' : 'off'}
+        placeholder={
+          field.secret ? (saved === '(set)' ? t('serverSettings.secretKeep') : t('admin.secretNotSet')) : undefined
+        }
+        value={text}
+        onChange={(e) => onChange(e.target.value)}
       />
     );
   }
+  const hints: string[] = [];
+  if (field.type === 'integer' && field.minimum != null && field.maximum != null)
+    hints.push(t('serverSettings.range', { min: field.minimum, max: field.maximum }));
+  if (field.type === 'stringList') hints.push(t('serverSettings.listHint'));
+  if (field.type === 'syslogServerList') hints.push(t('serverSettings.syslogHint'));
+  if (field.environmentOverridden && field.environmentVariable)
+    hints.push(t('serverSettings.envHint', { name: field.environmentVariable }));
   return (
-    <div className="field">
+    <div className="field" data-setting={field.path}>
       <span className="field-label row">
-        {humanize(path.split('.').pop() ?? path)}
-        {env ? <span className="pill pill-info">{t('admin.envOverride')}</span> : null}
+        {field.type === 'boolean' ? null : <label htmlFor={id}>{t(labelKey(field.path))}</label>}
+        {field.applyMode === 'live' ? (
+          <span className="pill pill-success">{t('serverSettings.live')}</span>
+        ) : (
+          <span className="pill">{t('serverSettings.restartRequired')}</span>
+        )}
+        {field.secret && saved === '(set)' ? <span className="pill pill-accent">{t('admin.secretSet')}</span> : null}
+        {field.environmentOverridden ? <span className="pill pill-info">{t('admin.envOverride')}</span> : null}
+        {field.pendingRestart ? <span className="pill pill-warning">{t('serverSettings.pendingRestart')}</span> : null}
       </span>
       {control}
-      <span className="field-hint mono">{path}</span>
-    </div>
-  );
-}
-
-function Section({ name, value, overrides }: { name: string; value: Record<string, unknown>; overrides: string[] }) {
-  const scalars = Object.entries(value).filter(([, v]) => v === null || typeof v !== 'object' || Array.isArray(v));
-  const nested = Object.entries(value).filter(([, v]) => v !== null && typeof v === 'object' && !Array.isArray(v));
-  return (
-    <fieldset className="panel form-stack" style={{ margin: 0 }}>
-      <legend className="section-title">{humanize(name)}</legend>
-      {scalars.length ? (
-        <div className="form-grid">
-          {scalars.map(([k, v]) => (
-            <FieldValue key={k} path={name + '.' + k} value={v} overrides={overrides} />
-          ))}
-        </div>
+      {problem ? (
+        <span id={id + '-error'} className="field-error" role="alert">
+          {t('serverSettings.fieldErrors.' + problem.key, problem.values ?? {})}
+        </span>
       ) : null}
-      {nested.map(([k, v]) => (
-        <Section key={k} name={name + '.' + k} value={v as Record<string, unknown>} overrides={overrides} />
-      ))}
-    </fieldset>
+      <span id={id + '-hint'} className="field-hint">
+        <span className="mono">{field.path}</span>
+        {hints.length ? ' · ' + hints.join(' · ') : null}
+      </span>
+    </div>
   );
 }
 
@@ -98,23 +117,85 @@ export function SettingsPage() {
   const { t } = useTranslation();
   const toast = useToast();
   usePageTitle(t('admin.settingsTitle'));
-  const [settings, setSettings] = useState<AdminSettings | null>(null);
+  const [data, setData] = useState<AdminSettings | null>(null);
   const [error, setError] = useState<unknown>(null);
+  const [initial, setInitial] = useState<Record<string, DraftValue>>({});
+  const [draft, setDraft] = useState<Record<string, DraftValue>>({});
+  const [problems, setProblems] = useState<Record<string, FieldProblem>>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  const [restarting, setRestarting] = useState(false);
   const [to, setTo] = useState('');
   const [sending, setSending] = useState(false);
+
+  const accept = useCallback((value: AdminSettings) => {
+    const values = initialDraft(value.fields ?? [], value.settings);
+    setData(value);
+    setInitial(values);
+    setDraft(values);
+    setProblems({});
+  }, []);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setSettings(await adminApi.settings(api));
+      accept(await adminApi.settings(api));
     } catch (e) {
       setError(e);
     }
-  }, []);
+  }, [accept]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  const fields = useMemo(() => data?.fields ?? [], [data]);
+  const pending = useMemo(() => buildPatch(fields, initial, draft), [fields, initial, draft]);
+  const writable = data?.writable === true;
+
+  const setValue = (path: string, value: DraftValue) => {
+    setDraft((d) => ({ ...d, [path]: value }));
+    setProblems((p) => {
+      if (!(path in p)) return p;
+      const next = { ...p };
+      delete next[path];
+      return next;
+    });
+  };
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setSaveError(null);
+    if (Object.keys(pending.problems).length) {
+      setProblems(pending.problems);
+      setSaveError('serverSettings.invalid');
+      return;
+    }
+    setSaving(true);
+    try {
+      const result = await adminApi.updateSettings(api, pending.patch);
+      accept(result);
+      toast.success(t((result.pendingRestart ?? []).length ? 'serverSettings.savedRestart' : 'serverSettings.saved'));
+    } catch (e) {
+      const fromServer = serverProblems(e, fields);
+      if (Object.keys(fromServer).length) {
+        setProblems(fromServer);
+        setSaveError('serverSettings.invalid');
+      } else if (e instanceof ApiError && e.code === 'SettingsNotWritable') {
+        setSaveError('serverSettings.notWritable');
+      } else {
+        toast.error(e);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const restart = async () => {
+    await adminApi.restart(api);
+    setRestarting(true);
+  };
 
   const sendTest = async (event: FormEvent) => {
     event.preventDefault();
@@ -129,27 +210,73 @@ export function SettingsPage() {
     }
   };
 
-  const overrides = settings?.environmentOverrides ?? [];
-  const entries = Object.entries(settings ?? {}).filter(([k]) => k !== 'environmentOverrides');
-  const top = entries.filter(([, v]) => v === null || typeof v !== 'object' || Array.isArray(v));
-  const sections = entries.filter(([, v]) => v !== null && typeof v === 'object' && !Array.isArray(v));
+  const shownProblems = { ...problems };
+  for (const [path, problem] of Object.entries(pending.problems)) shownProblems[path] ??= problem;
+  const pendingRestart = data?.pendingRestart ?? [];
+  const dirty = pending.changed.length > 0 || Object.keys(pending.problems).length > 0;
 
   return (
     <div className="page">
-      <PageHeader title={t('admin.settingsTitle')} subtitle={t('admin.settingsSubtitle')} />
-      <Banner tone="info">{t('admin.settingsReadOnly')}</Banner>
+      <PageHeader
+        title={t('admin.settingsTitle')}
+        subtitle={t('admin.settingsSubtitle')}
+        actions={
+          data?.restartAvailable ? (
+            <button type="button" className="btn" onClick={() => setConfirmRestart(true)} disabled={restarting}>
+              {t('serverSettings.restart')}
+            </button>
+          ) : null
+        }
+      />
       {error ? <ErrorBanner error={error} onRetry={load} /> : null}
-      {!settings && !error ? <Loading /> : null}
-      {top.length ? (
-        <div className="panel form-grid">
-          {top.map(([k, v]) => (
-            <FieldValue key={k} path={k} value={v} overrides={overrides} />
-          ))}
-        </div>
+      {!data && !error ? <Loading /> : null}
+      {data && !writable ? <Banner tone="warning">{t('serverSettings.notWritable')}</Banner> : null}
+      {restarting ? <Banner tone="info">{t('serverSettings.restarting')}</Banner> : null}
+      {pendingRestart.length && !restarting ? (
+        <Banner tone="warning">
+          {t(data?.restartAvailable ? 'serverSettings.pending' : 'serverSettings.pendingManual')}
+        </Banner>
       ) : null}
-      {sections.map(([k, v]) => (
-        <Section key={k} name={k} value={v as Record<string, unknown>} overrides={overrides} />
-      ))}
+      {data ? (
+        <form className="form-stack" onSubmit={save} noValidate>
+          {groupBySection(fields).map((group) => (
+            <fieldset key={group.section} className="panel form-stack" style={{ margin: 0 }}>
+              <legend className="section-title">{t('serverSettings.sections.' + group.section)}</legend>
+              <div className="form-grid">
+                {group.fields.map((field) => (
+                  <SettingField
+                    key={field.path}
+                    field={field}
+                    value={draft[field.path] ?? ''}
+                    saved={readPath(data.settings, field.path)}
+                    problem={shownProblems[field.path]}
+                    readOnly={!writable}
+                    onChange={(value) => setValue(field.path, value)}
+                  />
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {saveError ? <Banner tone="danger">{t(saveError)}</Banner> : null}
+          <div className="row">
+            <button type="submit" className="btn btn-primary" disabled={!writable || !dirty || saving}>
+              {saving ? t('common.saving') : t('common.save')}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!dirty || saving}
+              onClick={() => {
+                setDraft(initial);
+                setProblems({});
+                setSaveError(null);
+              }}
+            >
+              {t('serverSettings.discard')}
+            </button>
+          </div>
+        </form>
+      ) : null}
       <section className="section panel">
         <h2 className="section-title">{t('admin.testEmail')}</h2>
         <form className="row" style={{ alignItems: 'flex-end' }} onSubmit={sendTest}>
@@ -162,10 +289,24 @@ export function SettingsPage() {
           </button>
         </form>
       </section>
-      {settings ? (
-        <Collapsible title={t('admin.rawSettings')} copyValue={JSON.stringify(settings, null, 2)} defaultOpen={false}>
-          <CodeBlock text={JSON.stringify(settings, null, 2)} />
+      {data ? (
+        <Collapsible
+          title={t('admin.rawSettings')}
+          copyValue={JSON.stringify(data.settings, null, 2)}
+          defaultOpen={false}
+        >
+          <CodeBlock text={JSON.stringify(data.settings, null, 2)} />
         </Collapsible>
+      ) : null}
+      {confirmRestart ? (
+        <ConfirmModal
+          title={t('serverSettings.restartTitle')}
+          body={t('serverSettings.restartBody')}
+          confirmLabel={t('serverSettings.restart')}
+          danger
+          onConfirm={restart}
+          onClose={() => setConfirmRestart(false)}
+        />
       ) : null}
     </div>
   );

@@ -2,7 +2,9 @@ namespace MuxCloud.Core.Settings
 {
     using System;
     using System.Collections;
+    using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Security.Cryptography;
     using System.Text.Json;
     using System.Text.Json.Serialization;
@@ -56,7 +58,8 @@ namespace MuxCloud.Core.Settings
         /// <param name="path">Settings file path.</param>
         /// <returns>Settings.</returns>
         /// <exception cref="ArgumentException">path is blank.</exception>
-        /// <exception cref="InvalidDataException">The file is not valid settings JSON.</exception>
+        /// <exception cref="InvalidDataException">The file is not valid settings JSON, or a value is invalid (for example a
+        /// public URL that is not an absolute http or https URL).</exception>
         public static MuxCloudSettings Load(string path)
         {
             if (String.IsNullOrWhiteSpace(path)) throw new ArgumentException("A settings file path is required.", nameof(path));
@@ -87,6 +90,8 @@ namespace MuxCloud.Core.Settings
 
             if (write) Save(settings, path);
             ApplyEnvironment(settings, Environment.GetEnvironmentVariables());
+            List<SettingsFieldError> errors = SettingsCatalog.Validate(settings);
+            if (errors.Count > 0) throw new InvalidDataException("Settings in '" + path + "' are invalid: " + String.Join(" ", errors.Select(e => e.Message)));
             return settings;
         }
 

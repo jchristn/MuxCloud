@@ -154,6 +154,11 @@ namespace MuxCloud.Server
         public OriginPolicy Origins { get; }
 
         /// <summary>
+        /// Runtime settings management (updates, field metadata, restart requests).
+        /// </summary>
+        public RuntimeSettingsService RuntimeSettings { get; }
+
+        /// <summary>
         /// Dashboard files.
         /// </summary>
         public DashboardFiles Dashboard { get; }
@@ -216,6 +221,7 @@ namespace MuxCloud.Server
             ArgumentNullException.ThrowIfNull(settings);
             Settings = settings;
             Origins = new OriginPolicy(settings.Server);
+            RuntimeSettings = new RuntimeSettingsService(settings);
             Dashboard = new DashboardFiles(settings.Server.DashboardDirectory);
             Email = new EmailService(settings) { Log = (string line) => Log(line) };
         }
@@ -378,6 +384,7 @@ namespace MuxCloud.Server
             new MachineRoutes(this).Register(app);
             new BillingRoutes(this).Register(app);
             new TicketRoutes(this).Register(app);
+            new SettingsRoutes(this).Register(app);
             new DeviceRoutes(this).Register(app);
             new AdminRoutes(this).Register(app);
             new RequestHistoryRoutes(this).Register(app);

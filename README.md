@@ -136,6 +136,14 @@ Settings live in `muxcloud.json` (path from `--config`, then `MUXCLOUD_SETTINGS_
 
 Changing `Auth.SigningKey` signs everyone out and invalidates every machine secret, so machines must sign in again. [EMAIL.md](EMAIL.md) covers email settings.
 
+Administrators can also change settings on the dashboard's Server settings page (`PUT /v3.0/api/admin/settings`). The
+server validates every field, writes the change to `muxcloud.json`, and applies live fields (token lifetimes, request
+history, push, tunnel timings, and a few more) at once; the rest are marked as waiting for a restart. Secrets are never
+shown, and a field set by an environment variable is read only. "Restart server" (`POST /v3.0/api/admin/restart`)
+drains tunnels and exits with code 75, so run the server under a supervisor that restarts it (the Docker compose file's
+`restart: unless-stopped`, or systemd's `Restart=on-failure`). Invalid values in `muxcloud.json` stop the server at
+startup with the field named. See [REST_API.md](REST_API.md#runtime-settings).
+
 ## Documentation
 
 | Document | Contents |

@@ -1,4 +1,5 @@
 import type { Page, Route, WebSocketRoute } from '@playwright/test';
+import { settingsResponse } from './settingsFixture';
 
 /** Fixtures and route mocks that stand in for a Mux Cloud server (REST_API.md, WEBSOCKETS_API.md). */
 export const now = new Date('2026-11-17T18:00:00Z');
@@ -320,13 +321,7 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
           },
         ]),
       );
-    if (path === '/v3.0/api/admin/settings')
-      return json(route, 200, {
-        rest: { hostname: '0.0.0.0', port: 8800, ssl: false },
-        database: { type: 'Postgresql', server: 'postgres', password: '(set)' },
-        email: { provider: 'Mailgun', apiKey: '(not set)' },
-        environmentOverrides: ['database.password'],
-      });
+    if (path === '/v3.0/api/admin/settings') return json(route, 200, settingsResponse());
     if (path === '/v3.0/api/request-history/summary') {
       const from = new Date(url.searchParams.get('fromUtc')!).getTime();
       const minutes = Number(url.searchParams.get('bucketMinutes'));

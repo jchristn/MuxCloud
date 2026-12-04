@@ -580,7 +580,10 @@ Every admin route requires a user with `isAdmin: true`. Anyone else gets `403 Fo
 | `POST /v3.0/api/admin/accounts/{accountId}/overrides` | `{ "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null }` returns `201` with the override |
 | `DELETE /v3.0/api/admin/accounts/{accountId}/overrides/{id}` | `204` |
 | `GET /v3.0/api/admin/audit` | Paged audit records. Filter with `eventType`, `userId`, `fromUtc`, and `toUtc`. |
-| `GET /v3.0/api/admin/settings` | Effective server settings with secrets shown as `"(set)"` or `"(not set)"`, and environment-overridden fields listed in `environmentOverrides`. Read only in 2.0.0. |
+| `GET /v3.0/api/admin/settings` | Saved server settings with secrets shown as `"(set)"` or `"(not set)"`, plus field metadata and status. See [Runtime settings](#runtime-settings). |
+| `GET /v3.0/api/admin/settings/fields` | Field metadata only: an array of field objects. |
+| `PUT /v3.0/api/admin/settings` | Change settings. `200` with the saved settings, `400 ValidationFailed` with per-field `errors`, `409 SettingsNotWritable`. Audited as `admin.settings.update`. |
+| `POST /v3.0/api/admin/restart` | `202 { "accepted": true }`, then the server drains its tunnels and exits so its supervisor starts it again. `409 RestartUnavailable` when the host cannot restart it. Audited as `admin.restart`. |
 | `POST /v3.0/api/admin/email/test` | `{ "to": "ops@example.com" }` sends the admin test email. Returns `202`. |
 
 User object (the admin routes and `GET /v3.0/api/account` return the same shape):
@@ -630,6 +633,79 @@ Entitlement override (the override routes return these; `limit` and `expiresUtc`
 ```json
 { "id": "eno_...", "accountId": "acct_...", "featureKey": "machines.max", "limit": null, "reason": "comp", "expiresUtc": null, "createdUtc": "2026-11-18T09:00:00.0000000Z" }
 ```
+
+### Runtime settings
+
+`GET /v3.0/api/admin/settings` returns:
+
+```json
+{
+  "settings": { "server": { "publicUrl": "https://app.usemux.ai", "...": "..." }, "auth": { "signingKey": "(set)", "accessTokenMinutes": 60, "...": "..." }, "...": {} },
+  "environmentOverrides": [ "Database.Password", "Auth.SigningKey" ],
+  "fields": [ { "path": "auth.accessTokenMinutes", "...": "..." } ],
+  "pendingRestart": [ "rest.port" ],
+  "writable": true,
+  "restartAvailable": true,
+  "changed": []
+}
+```
+
+- `settings` holds the saved values. A restart-mode field changed since the server started shows its new value and is listed in `pendingRestart`.
+- `writable` is false when the settings file is missing or mounted read only; updates then answer `409 SettingsNotWritable`.
+- `restartAvailable` is false when the process was started by a host that cannot restart it (for example an embedding test host).
+- `changed` lists the paths an update changed (always empty on `GET`).
+
+Field object (`fields` and `GET /v3.0/api/admin/settings/fields`):
+
+```json
+{
+  "path": "auth.accessTokenMinutes",
+  "section": "auth",
+  "type": "integer",
+  "applyMode": "live",
+  "secret": false,
+  "minimum": 5,
+  "maximum": 1440,
+  "default": 60,
+  "allowedValues": [],
+  "format": "any",
+  "environmentVariable": null,
+  "environmentOverridden": false,
+  "pendingRestart": false,
+  "description": "Access token lifetime in minutes."
+}
+```
+
+- `type` is `string`, `integer`, `boolean`, `enum` (one of `allowedValues`), `stringList`, or `syslogServerList` (an array of `{ "hostname", "port" }`).
+- `applyMode` is `live` (applies to the running server at once) or `restart` (saved now, applied at the next start).
+- `format` constrains strings: `any`, `notBlank`, `url` (absolute http or https), `email`, `hostname`, or `signingKey` (32 characters or more).
+- `default` is null for secrets. Paths are camelCase and match the JSON of `settings`. Clients label fields by path.
+
+Live fields: `server.trustForwardedHeaders`; `auth.accessTokenMinutes`, `auth.refreshTokenDays`, `auth.minimumPasswordLength`, `auth.requireEmailVerification`, `auth.termsVersion`; `email.fromName`, `email.fromAddress`, and `email.mailgun.*`; every `tunnel.*` field except the handshake failure limits (heartbeat and stream limits apply to tunnels that connect afterwards); every `requestHistory.*` and `push.*` field. Everything else needs a restart.
+
+`PUT /v3.0/api/admin/settings` takes an object of the same shape as `settings`, with any subset of sections and fields. Property names match ignoring case, so the settings file's PascalCase names work too. Sending back the whole `settings` object from `GET` is safe:
+
+- Secrets sent as `"(set)"`, `"(not set)"`, or `null` are left unchanged. Any other value replaces the secret, and the response never echoes it.
+- A field set by an environment variable may only be sent with its current value; any other value is an `EnvironmentOverridden` error.
+- Unchanged values are skipped. `createdUtc` is ignored.
+- Nothing changes when any field is invalid. The error body is the standard error plus `errors`:
+
+```json
+{
+  "error": "ValidationFailed",
+  "message": "2 settings are invalid.",
+  "errors": [
+    { "field": "auth.accessTokenMinutes", "code": "OutOfRange", "message": "auth.accessTokenMinutes must be between 5 and 1440." },
+    { "field": "email.provider", "code": "InvalidValue", "message": "email.provider must be one of disabled, file, mailgun." }
+  ]
+}
+```
+
+Field error codes: `UnknownSetting`, `InvalidType`, `OutOfRange`, `InvalidValue`, `Required`, `EnvironmentOverridden`.
+
+Changes are written to the settings file in place (so a single-file Docker bind mount works; mount it read-write), then live fields are applied. The request body is never captured in request history.
+
+`POST /v3.0/api/admin/restart` answers `202`, drains machine tunnels (machines reconnect after `tunnel.drainRetryAfterSeconds`), and exits with code 75. The Docker compose file's `restart: unless-stopped` policy, or a systemd unit with `Restart=on-failure`, starts the server again. Run outside a supervisor, the process simply exits.
 
 ### Request history
 
