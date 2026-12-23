@@ -4,12 +4,20 @@
 #   mkdir <ctx>/.muxcloud && git -C ~/Code/MuxCloud archive --format=tar HEAD | tar -x -C <ctx>/.muxcloud
 #   docker buildx build --platform linux/amd64 -f docker/demo/mux.Dockerfile -t muxcloud-demo-mux:local <ctx>
 # Without .muxcloud, set --build-arg MUXCLOUD_ROOT= to restore MuxCloud.Protocol from NuGet instead.
+# The dashboard stage builds mux's web dashboard, which the publish embeds; without it /dashboard is only a notice.
+FROM --platform=$BUILDPLATFORM node:22-alpine AS dashboard
+WORKDIR /src
+COPY sdk/typescript/ sdk/typescript/
+COPY dashboard/ dashboard/
+RUN cd dashboard && npm ci --no-audit --no-fund && npm run build
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG MUXCLOUD_ROOT=/src/.muxcloud
 ENV MuxCloudRoot=${MUXCLOUD_ROOT}
 WORKDIR /src
 COPY . .
-RUN dotnet publish src/Mux.Cli/Mux.Cli.csproj -c Release -f net10.0 -o /out -p:UseAppHost=false
+COPY --from=dashboard /src/dashboard/dist/ dashboard/dist/
+RUN dotnet publish src/Mux.Cli/Mux.Cli.csproj -c Release -f net10.0 -o /out -p:UseAppHost=false -p:MuxRequireDashboard=true
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 RUN apt-get update && apt-get install -y --no-install-recommends curl git ca-certificates && rm -rf /var/lib/apt/lists/*

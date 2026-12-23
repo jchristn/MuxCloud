@@ -70,6 +70,7 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
   relay took for an invalid Mux Cloud ticket and refused (`4401`), so the status pill flickered between "Connecting" and
   "Offline" while the machine was online. The relay now ignores such a ticket and checks the session cookie and Origin.
 - The dashboard sidebar's scrollbar uses the sidebar's colors in both themes.
+- The app-review demo hub image includes mux's web dashboard; it was built without one and showed only a notice.
 
 ## [2.0.0] - 2026-11-18
 
