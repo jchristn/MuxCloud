@@ -6,8 +6,12 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
 
 ## [Unreleased]
 
-Mux Cloud 3.0.0, in step with mux 3.0.0. A breaking release: 2.x clients and machines are refused with an upgrade
-message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md](docs/MIGRATING_TO_3.0.md).
+## [3.1.0] - 2026-12-23
+
+Mux Cloud 3.1.0, in step with mux 3.1.0. It is the first tagged release since 2.0.0, so it also carries the 3.0.0
+changes below (3.0.0 was merged but never tagged). Against 2.x it is a breaking release: 2.x clients and machines are
+refused with an upgrade message rather than served. Upgrading is described in
+[docs/MIGRATING_TO_3.0.md](docs/MIGRATING_TO_3.0.md).
 
 ### Breaking
 
