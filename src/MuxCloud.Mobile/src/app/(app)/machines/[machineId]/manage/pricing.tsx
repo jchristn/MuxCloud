@@ -2,14 +2,18 @@ import { useState } from 'react';
 import { RefreshControl, View } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Empty, ErrorBox, Field, Loading, Notice, Screen, T } from '@/components/ui';
+import { PricingSourceCard } from '@/components/PricingSourceCard';
+import { Badge, Button, Card, Empty, ErrorBox, Field, Loading, Notice, Screen, T } from '@/components/ui';
 import { listAll } from '@/relay/machineApi';
 import { useAsync } from '@/state/useAsync';
 import { useMachineApi } from '@/state/useMachineApi';
-import { pricingRows, pricingWrites, type PricingRow as Row } from '@/lib/pricing';
+import { canDeletePricing, originKey, pricingRows, pricingWrites, type PricingRow as Row } from '@/lib/pricing';
 import { spacing } from '@/theme/palette';
 
-/** Model pricing (USD per million tokens), used for the cost figures in usage analytics. */
+/**
+ * Model pricing (USD per million tokens), used for the cost figures in usage analytics. On mux 3.1 the table is the
+ * effective one: each row says where its price comes from, and only prices stored in pricing.json can be deleted.
+ */
 export default function Pricing() {
   const { machineId } = useLocalSearchParams<{ machineId: string }>();
   const { t } = useTranslation();
@@ -54,12 +58,19 @@ export default function Pricing() {
     <Screen refreshControl={<RefreshControl refreshing={table.loading && !!table.data} onRefresh={() => void table.reload()} />}>
       <Stack.Screen options={{ title: t('mobile.manage.pricing') }} />
       <T variant="muted">{t('mobile.manage.pricingIntro')}</T>
+      <PricingSourceCard api={api} onChanged={() => void table.reload()} />
       {table.loading && !table.data ? <Loading /> : null}
       {table.error ? <ErrorBox error={table.error} onRetry={() => void table.reload()} /> : null}
       {table.data && rows.length === 0 ? <Empty title={t('mobile.pricing.none')} body={t('mobile.pricing.noneBody')} /> : null}
       {rows.map((r, i) => (
         <Card key={i}>
-          <Field label={t('mobile.pricing.model')} value={r.model} onChangeText={(model) => set(i, { model })} autoCapitalize="none" />
+          {originKey(r.origin) ? (
+            <View style={{ flexDirection: 'row', gap: spacing.sm, alignItems: 'center', flexWrap: 'wrap' }}>
+              <Badge label={t(originKey(r.origin) as string)} tone={r.origin === 'provider' ? 'info' : 'neutral'} />
+              {r.upstream && r.upstream !== r.model ? <T variant="small">{t('mobile.pricing.upstream', { name: r.upstream })}</T> : null}
+            </View>
+          ) : null}
+          <Field label={t('mobile.pricing.model')} value={r.model} onChangeText={(model) => set(i, { model })} autoCapitalize="none" editable={canDeletePricing(r)} />
           <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <View style={{ flex: 1 }}>
               <Field label={t('mobile.pricing.input')} value={r.input} keyboardType="decimal-pad" onChangeText={(input) => set(i, { input })} />
@@ -71,7 +82,11 @@ export default function Pricing() {
               <Field label={t('mobile.pricing.output')} value={r.output} keyboardType="decimal-pad" onChangeText={(output) => set(i, { output })} />
             </View>
           </View>
-          <Button title={t('common.delete')} kind="ghost" compact onPress={() => setRows((list) => list.filter((_, j) => j !== i))} />
+          {canDeletePricing(r) ? (
+            <Button title={t('common.delete')} kind="ghost" compact onPress={() => setRows((list) => list.filter((_, j) => j !== i))} />
+          ) : (
+            <T variant="small">{t('mobile.pricing.noDelete', { origin: t(originKey(r.origin) ?? 'mobile.pricing.origin.default') })}</T>
+          )}
         </Card>
       ))}
       <Button title={t('mobile.pricing.add')} kind="secondary" onPress={() => setRows((list) => [...list, { model: '', input: '0', cached: '0', output: '0' }])} />

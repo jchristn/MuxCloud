@@ -64,3 +64,27 @@ export function pricingWrites(stored: MuxModelPricing[], rows: PricingRow[]): Pr
   for (const [modelId, old] of before) if (!wanted.has(modelId) && canDeletePricing({ origin: old.origin ?? undefined })) writes.push({ kind: 'delete', modelId });
   return writes;
 }
+
+/** The parts of `GET /pricing/source` (mux 3.1) the pricing screen shows. */
+export interface PricingSourceView {
+  source: string;
+  displayName: string;
+  remote: boolean;
+  usingFallback: boolean;
+  modelCount: number;
+  providerModelCount: number;
+  overrideCount: number;
+  fetchedUtc?: string | null;
+  stale: boolean;
+  refreshing: boolean;
+  lastError?: string | null;
+}
+
+/** The notices for a price source, most important first: refresh error, fallback in use, stale prices. */
+export function sourceNotices(s: Pick<PricingSourceView, 'remote' | 'usingFallback' | 'stale' | 'lastError'>): { key: string; tone: 'warning' | 'danger'; values?: Record<string, string> }[] {
+  const out: { key: string; tone: 'warning' | 'danger'; values?: Record<string, string> }[] = [];
+  if (s.lastError) out.push({ key: 'mobile.pricing.lastError', tone: 'danger', values: { message: s.lastError } });
+  if (s.usingFallback) out.push({ key: 'mobile.pricing.usingFallback', tone: 'warning' });
+  if (s.remote && s.stale) out.push({ key: 'mobile.pricing.stale', tone: 'warning' });
+  return out;
+}
