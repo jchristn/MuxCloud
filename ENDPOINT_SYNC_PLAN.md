@@ -1,5 +1,7 @@
 # Mux 3.0.0 Plan
 
+> **Branch note (2026-12-22):** `feature/v3.0.0` was merged to `main` in both repositories and deleted. Where this plan says to work on, push to, or check out `feature/v3.0.0`, read `main`. The rest of the plan is kept as written.
+
 Status: approved direction, written 2026-12-03 for an executing agent. Nothing in this plan has been implemented.
 
 Mux 3.0.0 is one major release of both products, Mux (`~/Code/Mux`) and Mux Cloud (`~/Code/MuxCloud`), built on one branch name in both repositories and shipped under one version number. It has three goals:

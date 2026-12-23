@@ -1,6 +1,6 @@
 # Mux Cloud Plan
 
-Status: 2.0.0 shipped from this plan (decisions in section 9, 2026-11-17). Mux 3.0.0, the next release of both products, is planned in [ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md) and built on `feature/v3.0.0` in both repositories; its decisions are recorded in section 9.1. Where the two documents disagree about 3.0.0, ENDPOINT_SYNC_PLAN.md wins.
+Status: 2.0.0 shipped from this plan (decisions in section 9, 2026-11-17). Mux 3.0.0, the next release of both products, is planned in [ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md) and was built on `feature/v3.0.0` in both repositories, which was merged to `main` on 2026-12-22; its decisions are recorded in section 9.1. Where the two documents disagree about 3.0.0, ENDPOINT_SYNC_PLAN.md wins.
 
 Production runs at `https://app.usemux.ai` (one environment, no staging). The marketing site at `https://usemux.ai` (`~/Websites/usemux.ai`) gains Log in and Sign up links to the app. Email goes out through Mailgun from `hello@latticetech.ai`. The operator is Lattice AI, LLC.
 
@@ -420,7 +420,7 @@ Defaults I will use unless you say otherwise:
 11. **Cross-machine conversation view** on the web dashboard. In version 1. It costs one fan-out per online machine.
 12. **Parity.** Full parity with no exceptions. Remote users can do everything a local user can, including editing the machine's `cloud` block.
 13. **Domain.** `app.usemux.ai` for the app. `usemux.ai` stays the marketing site and links to the app.
-14. **Git.** For 2.0.0: MuxCloud on `main`, Mux on `feature/v2.0.0`. For 3.0.0: all work on `feature/v3.0.0` in both repositories, committed and pushed at each green milestone, and nothing reaches `main` until the owner approves the merge.
+14. **Git.** For 2.0.0: MuxCloud on `main`, Mux on `feature/v2.0.0`. For 3.0.0: all work on `feature/v3.0.0` in both repositories, committed and pushed at each green milestone, and nothing reaches `main` until the owner approves the merge. The owner approved it, and the branch was merged to `main` in both repositories on 2026-12-22 and deleted.
 15. **Legal.** Terms and privacy for Lattice AI, LLC, drafted from the BjjWithJoel legal pages, with placeholders for you to fill in.
 
 ### 9.1 Mux 3.0.0 decisions (2026-12-03)

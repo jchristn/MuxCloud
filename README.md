@@ -12,7 +12,7 @@ Conversations stay on your machines. Mux Cloud stores your account and the list 
 
 The hosted service runs at [app.usemux.ai](https://app.usemux.ai). The code is MIT licensed, and you can run your own.
 
-> **Status:** 3.0.0 in development on `feature/v3.0.0`, in step with mux 3.0.0 ([ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md)). 2.0.0 is the released version. [PLAN.md](PLAN.md) has the architecture, decisions, and roadmap.
+> **Status:** 3.0.0 in development on `main`, in step with mux 3.0.0 ([ENDPOINT_SYNC_PLAN.md](ENDPOINT_SYNC_PLAN.md)). 2.0.0 is the released version. [PLAN.md](PLAN.md) has the architecture, decisions, and roadmap.
 
 ## How it works
 

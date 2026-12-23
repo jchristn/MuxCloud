@@ -15,12 +15,14 @@ it is in `docs/v3/`). The tunnel protocol reference is `WEBSOCKETS_API.md`; the 
 - **Versions.** Never change a version number unless the owner explicitly asks (`~/Code/Agents/requirements/VERSIONING.md`).
   0.x releases are alpha.
 - **No em-dashes anywhere**: code, comments, docs, Postman descriptions, commit messages.
-- **Git.** All work goes on `feature/v3.0.0` in both repositories (MuxCloud and Mux) until the owner approves the
-  merge. Commit and push at each green milestone. Never commit to, merge to, or push `main`, and never force-push.
+- **Git.** 3.0.0 was merged to `main` in both repositories (MuxCloud and Mux) on 2026-12-22, and `feature/v3.0.0` is
+  deleted. Work on a branch off `main`. Commit to, merge to, or push `main` only when the owner asks, and never
+  force-push.
 - **Publishing and production.** Publish nothing (NuGet, Docker Hub, VS Code Marketplace, app stores, GitHub releases)
   and touch nothing in production (`app.usemux.ai`) without the owner's explicit go-ahead.
 - **Cross-repository build.** Mux builds against this checkout's `MuxCloud.Protocol` (Mux's `MuxCloudRoot`, default
-  `../MuxCloud`) until 3.0.0 is published, so keep both repositories on `feature/v3.0.0` side by side.
+  `../MuxCloud`) until 3.0.0 is published, so keep both repositories checked out side by side on matching branches (`main` unless the owner says
+  otherwise).
 - **Loopback** is `127.0.0.1`, never `localhost`, in binds, clients, tests, SDKs, and health probes.
 
 ## Code style (strict)
