@@ -219,11 +219,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Checkout Mux main
+      - name: Pick the Mux branch (the same branch name when it exists, else main)
+        id: mux
+        shell: bash
+        run: |
+          b="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          if git ls-remote --exit-code --heads https://github.com/jchristn/Mux.git "$b" >/dev/null 2>&1; then
+            echo "ref=$b" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout Mux (matching branch)
         uses: actions/checkout@v7
         with:
           repository: jchristn/Mux
-          ref: main
+          ref: ${{ steps.mux.outputs.ref }}
           path: .mux
 
       - name: Set up .NET 10.0
