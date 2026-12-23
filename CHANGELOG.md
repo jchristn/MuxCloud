@@ -6,6 +6,11 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
 
 ## [Unreleased]
 
+### Changed
+
+- The release workflow no longer publishes the server image. It still builds and smoke-tests it on both architectures;
+  the image is published only with `build-server.sh` or `build-server.bat`.
+
 ## [3.1.0] - 2026-12-23
 
 Mux Cloud 3.1.0, in step with mux 3.1.0. It is the first tagged release since 2.0.0, so it also carries the 3.0.0

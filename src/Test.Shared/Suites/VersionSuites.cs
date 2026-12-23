@@ -27,6 +27,8 @@ namespace Test.Shared.Suites
 
         private static readonly Regex _ApiPath = new Regex(@"\\?/\(?v(\d+)\\?\.(\d+)\\?/(api|events|tunnel|ws)\b", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
+        private static readonly Regex _ImagePublish = new Regex(@"docker/login-action|docker\s+(login|push|image\s+push)\b|\bpush:\s*[""']?true|--push\b|imagetools\s+create|type=registry|build-(server|all)\.(sh|bat)", RegexOptions.Compiled | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
         private static readonly string[] _ScannedDirectories = new[]
         {
             "src/MuxCloud.Core",
@@ -125,6 +127,23 @@ namespace Test.Shared.Suites
                     }
 
                     TestAssert.True(offenders.Count == 0, "paths not on /v" + expected + ": " + String.Join(", ", offenders.Take(20)));
+                }),
+
+                Cases.Sync(suite, "WorkflowsNeverPublishImages", "No GitHub workflow signs in to a registry or pushes a Docker image", () =>
+                {
+                    List<string> offenders = new List<string>();
+                    foreach (string file in Directory.EnumerateFiles(RepositoryRoot.Combine(".github"), "*", SearchOption.AllDirectories))
+                    {
+                        string[] lines = File.ReadAllLines(file);
+                        for (int i = 0; i < lines.Length; i++)
+                        {
+                            string line = lines[i].TrimStart();
+                            if (line.StartsWith('#')) continue;
+                            if (_ImagePublish.IsMatch(line)) offenders.Add(System.IO.Path.GetRelativePath(RepositoryRoot.Path, file) + ":" + (i + 1) + " " + line);
+                        }
+                    }
+
+                    TestAssert.True(offenders.Count == 0, "images are published only with build-server: " + String.Join(", ", offenders));
                 }),
 
                 Cases.Async(suite, "HealthReportsVersion", "GET /v{major}.0/api/health reports the product version", async (CancellationToken token) =>

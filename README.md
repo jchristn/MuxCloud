@@ -63,8 +63,9 @@ is built into the server image, so it is the only image.
 Releases are cut by pushing a `v<version>` tag (`.github/workflows/release.yml`): the tag must equal `<Version>` in
 `src/Directory.Build.props` and `CHANGELOG.md` must have a `## [<version>]` section. The workflow tests, builds and
 smoke-tests the image on both architectures, packs `MuxCloud.Protocol` with symbols and its license file, then pushes
-the multi-arch image and the package and creates the GitHub Release. Running it by hand is a dry run that publishes
-nothing.
+the package and creates the GitHub Release. It never publishes the image: run `build-server.sh v<version>` for that,
+before pushing the tag, because the release notes point to it. Running the workflow by hand is a dry run that
+publishes nothing.
 
 ## Getting started with Docker
 
