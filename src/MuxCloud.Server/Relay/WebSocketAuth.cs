@@ -10,7 +10,8 @@ namespace MuxCloud.Server.Relay
 
     /// <summary>
     /// Authenticates a browser or mobile WebSocket upgrade: a single-use ticket in ?ticket= (mobile), or the session cookie
-    /// with an allowed Origin header (browser).
+    /// with an allowed Origin header (browser). On a relayed socket ?ticket= can also be the machine's own ticket, which the
+    /// machine's dashboard always sends; it means nothing here, so the cookie and Origin decide.
     /// Thread safety: stateless.
     /// </summary>
     public static class WebSocketAuth
@@ -22,8 +23,10 @@ namespace MuxCloud.Server.Relay
         /// </summary>
         /// <param name="ctx">Upgrade context.</param>
         /// <param name="server">Server.</param>
+        /// <param name="relayed">True for a machine's relayed socket: a ticket Mux Cloud did not issue is ignored and the
+        /// session cookie is checked instead. Default false: such a ticket is refused.</param>
         /// <returns>Request context with a principal, or null when authentication failed.</returns>
-        public static async Task<RequestContext?> AuthenticateAsync(HttpContextBase ctx, MuxCloudServer server)
+        public static async Task<RequestContext?> AuthenticateAsync(HttpContextBase ctx, MuxCloudServer server, bool relayed = false)
         {
             ArgumentNullException.ThrowIfNull(ctx);
             ArgumentNullException.ThrowIfNull(server);
@@ -34,10 +37,10 @@ namespace MuxCloud.Server.Relay
                 Origin = ctx.Request.RetrieveHeaderValue("Origin") ?? String.Empty
             };
             string? ticket = ctx.Request.RetrieveQueryValue("ticket");
-            if (!String.IsNullOrEmpty(ticket))
+            TicketEntry? entry = String.IsNullOrEmpty(ticket) ? null : server.Tickets.Redeem(ticket);
+            if (entry == null && !String.IsNullOrEmpty(ticket) && !relayed) return null;
+            if (entry != null)
             {
-                TicketEntry? entry = server.Tickets.Redeem(ticket);
-                if (entry == null) return null;
                 AuthenticatedPrincipal? principal = await server.Sessions.ValidateSessionAsync(entry.TenantId, entry.UserId, entry.SessionId, ctx.Token).ConfigureAwait(false);
                 if (principal == null) return null;
                 rc.Principal = principal;

@@ -64,6 +64,13 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
 - The dashboard's Machines and Conversations tables shrink their name and host columns instead of scrolling sideways
   with wider platform fonts, and Linux CI compares screenshots against Linux baselines.
 
+### Fixed
+
+- A machine's dashboard opened through the relay stays live. Its socket carries a ticket the machine issued, which the
+  relay took for an invalid Mux Cloud ticket and refused (`4401`), so the status pill flickered between "Connecting" and
+  "Offline" while the machine was online. The relay now ignores such a ticket and checks the session cookie and Origin.
+- The dashboard sidebar's scrollbar uses the sidebar's colors in both themes.
+
 ## [2.0.0] - 2026-11-18
 
 First release, versioned in step with mux 2.0.0. `MuxCloud.Protocol` 2.0.0 is on NuGet (0.1.0-alpha was published

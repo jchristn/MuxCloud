@@ -86,7 +86,7 @@ namespace MuxCloud.Server.Relay
 
         private async Task RelayAsync(HttpContextBase ctx, WebSocketSession session, RelayMeasurement measure)
         {
-            RequestContext? rc = await WebSocketAuth.AuthenticateAsync(ctx, _Server).ConfigureAwait(false);
+            RequestContext? rc = await WebSocketAuth.AuthenticateAsync(ctx, _Server, true).ConfigureAwait(false);
             if (rc?.Principal == null)
             {
                 measure.Outcome = "refused";

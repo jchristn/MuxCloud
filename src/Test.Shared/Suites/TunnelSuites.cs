@@ -10,6 +10,7 @@ namespace Test.Shared.Suites
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using MuxCloud.Core;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Responses;
@@ -227,6 +228,35 @@ namespace Test.Shared.Suites
                         }
                     }
                 }),
+                Cases.Async(suite, "RelayWebSocketMachineTicket", "A signed-in browser stays connected when the URL carries the machine's own ticket, and that ticket alone is refused", async (CancellationToken token) =>
+                {
+                    await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
+                    {
+                        EnrollResponse enrolled = await f.EnrollAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, "studio", token).ConfigureAwait(false);
+                        LoginResponse login = await f.MobileLoginAsync(TestSettings.AdminEmail, TestSettings.AdminPassword, token).ConfigureAwait(false);
+                        string cookie = Constants.SessionCookieName + "=" + login.AccessToken;
+                        string url = WsUrl(f, "/m/" + enrolled.MachineId + "/v3.0/ws?ticket=issued-by-the-machine");
+                        await using (FakeMachine machine = new FakeMachine(f.BaseUrl, enrolled.MachineId, enrolled.MachineSecret))
+                        {
+                            await machine.ConnectAsync(token).ConfigureAwait(false);
+                            TestAssert.True(await machine.WaitWelcomeAsync(_Wait, token).ConfigureAwait(false), "welcomed");
+                            await using (WsClient browser = new WsClient())
+                            {
+                                await browser.ConnectAsync(url, f.BaseUrl, cookie, token).ConfigureAwait(false);
+                                TestAssert.True(await TestWait.UntilAsync(() => machine.OpenedChannels.Count > 0, token).ConfigureAwait(false), "the session cookie opens the channel");
+                                await Task.Delay(200, token).ConfigureAwait(false);
+                                await browser.SendAsync("{\"action\":\"subscribe\",\"all\":true}", token).ConfigureAwait(false);
+                                TestAssert.True(await browser.WaitForAsync("echo:{\"action\":\"subscribe\"", _Wait, token).ConfigureAwait(false) != null, "browser to machine and back");
+                            }
+
+                            int opened = machine.OpenedChannels.Count;
+                            TestAssert.Equal<int?>(4401, await RefusedAsync(url, f.BaseUrl, null, token).ConfigureAwait(false), "no cookie");
+                            TestAssert.Equal<int?>(4401, await RefusedAsync(url, "https://evil.example", cookie, token).ConfigureAwait(false), "foreign origin");
+                            TestAssert.Equal<int?>(4401, await RefusedAsync(WsUrl(f, "/v3.0/events?ticket=issued-by-the-machine"), f.BaseUrl, cookie, token).ConfigureAwait(false), "the events socket takes only Mux Cloud tickets");
+                            TestAssert.Equal(opened, machine.OpenedChannels.Count, "refused sockets never reach the machine");
+                        }
+                    }
+                }),
                 Cases.Async(suite, "CancelAndTimeout", "A client that leaves cancels the machine request, and a silent machine yields 504", async (CancellationToken token) =>
                 {
                     await using (ServerFixture f = await ServerFixture.StartAsync(token, (MuxCloud.Core.Settings.MuxCloudSettings s) => s.Tunnel.FirstByteTimeoutSeconds = 2).ConfigureAwait(false))
@@ -406,6 +436,15 @@ namespace Test.Shared.Suites
         {
             HttpResponseMessage response = await mobile.PostAsync("/v3.0/api/ws-tickets", null, token).ConfigureAwait(false);
             return Uri.EscapeDataString((await ServerFixture.ReadAsync<WsTicketResponse>(response, token).ConfigureAwait(false)).Ticket);
+        }
+
+        private static async Task<int?> RefusedAsync(string url, string origin, string? cookie, CancellationToken token)
+        {
+            await using (WsClient client = new WsClient())
+            {
+                await client.ConnectAsync(url, origin, cookie, token).ConfigureAwait(false);
+                return await client.WaitClosedAsync(_Wait, token).ConfigureAwait(false);
+            }
         }
 
         private static async Task<int?> RejectAsync(ServerFixture f, EnrollResponse enrolled, CancellationToken token, Action<TunnelHelloPayload>? mutate, string? firstFrame)

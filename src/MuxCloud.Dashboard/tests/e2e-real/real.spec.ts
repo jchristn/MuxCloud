@@ -249,7 +249,7 @@ test.describe('real mux through Mux Cloud', () => {
       headers: { Authorization: 'Bearer ' + bearer },
     });
     expect(relayed.status).toBe(200);
-    expect(await relayed.json()).toHaveProperty('Items');
+    expect(await relayed.json()).toHaveProperty('items');
 
     stopHub(hubB);
     await expect(rowB.getByText('Offline')).toBeVisible({ timeout: 30_000 });
@@ -262,6 +262,21 @@ test.describe('real mux through Mux Cloud', () => {
     await expect(await machineRow(page, 'machine-b')).toBeVisible();
     await expect(await machineRow(page, 'machine-a')).toHaveCount(0);
     await page.getByLabel('State').selectOption({ label: 'All' });
+  });
+
+  test('the relayed mux dashboard connects its live socket once and stays live', async () => {
+    const sockets: string[] = [];
+    page.on('websocket', (ws) => {
+      if (ws.url().includes('/m/' + hubA.machineId + '/v3.0/ws')) sockets.push(ws.url());
+    });
+    await page.goto('/machines/' + hubA.machineId);
+    const status = page.frameLocator('[data-testid="machine-frame"]').getByTestId('live-status');
+    await expect(status).toHaveText('Live', { timeout: 30_000 });
+    // A refused socket retries after a second, so five quiet seconds show that this one was accepted.
+    await page.waitForTimeout(5_000);
+    await expect(status).toHaveText('Live');
+    expect(sockets).toHaveLength(1);
+    await page.goto('/machines');
   });
 
   test('chat through the relay streams the reply as it is generated', async () => {
