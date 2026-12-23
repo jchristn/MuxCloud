@@ -1,6 +1,6 @@
 import { MuxSocket, type MuxHttp, type WebSocketLike } from '@mux/sdk/rest';
 import type { SocketLike } from '@dashboard/lib';
-import type { MuxErrorResponse, MuxWsFrame } from '@/types/mux';
+import type { MuxApprovalDecision, MuxErrorResponse, MuxWsFrame } from '@/types/mux';
 
 export type MachineSocketState = 'connecting' | 'open' | 'closed';
 
@@ -75,10 +75,23 @@ export class MachineSocket {
   }
 
   /** Approve or deny a pending tool call (mux WS action `approve`). Returns false when the socket is not open. */
-  approve(runId: string, toolCallId: string, decision: 'y' | 'always' | 'n'): boolean {
+  approve(runId: string, toolCallId: string, decision: MuxApprovalDecision): boolean {
     if (!this.socket || this.state !== 'open') return false;
     try {
-      this.socket.approve(runId, toolCallId, decision);
+      // send(), not approve(): the SDK's approve() is typed for the 3.0 decisions only, and mux 3.1 also takes
+      // always-tool and always-pattern[:<glob>].
+      this.socket.send({ action: 'approve', runId, toolCallId, decision });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Send a message into a running turn (mux 3.1 WS action `steer`). Returns false when the socket is not open. */
+  steer(runId: string, text: string): boolean {
+    if (!this.socket || this.state !== 'open') return false;
+    try {
+      this.socket.send({ action: 'steer', runId, text });
       return true;
     } catch {
       return false;

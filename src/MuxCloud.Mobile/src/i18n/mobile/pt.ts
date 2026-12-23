@@ -1,6 +1,7 @@
 import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { ptParity } from './parity/pt';
+import { ptV31 } from './v31/pt';
 
 const base: BaseCatalog = {
   common: { back: 'Voltar', confirm: 'Confirmar', all: 'Todos', name: 'Nome', filter: 'Filtrar', details: 'Detalhes', less: 'Menos' },
@@ -47,4 +48,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: 'Encerrar a sessão de {{device}}?', revokeSessionBody: 'Esse dispositivo terá de entrar novamente.', turnOffTitle: 'Desativar o login em duas etapas?', loadMore: 'Carregar mais' },
 };
 
-export const pt: MobileCatalog = mergeCatalog(base, ptParity);
+export const pt: MobileCatalog = mergeCatalog(mergeCatalog(base, ptParity), ptV31);

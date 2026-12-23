@@ -5,6 +5,7 @@
  */
 import { mergeCatalog } from './merge';
 import { enParity } from './parity/en';
+import { enV31 } from './v31/en';
 
 const enBase = {
   common: { back: 'Back', confirm: 'Confirm', all: 'All', name: 'Name', filter: 'Filter', details: 'Details', less: 'Less' },
@@ -293,7 +294,7 @@ const enBase = {
   secure: { revokeSessionTitle: 'Sign out {{device}}?', revokeSessionBody: 'That device has to sign in again.', turnOffTitle: 'Turn off two-step sign-in?', loadMore: 'Load more' },
 };
 
-export const en = mergeCatalog(enBase, enParity);
+export const en = mergeCatalog(mergeCatalog(enBase, enParity), enV31);
 
 type Strings<T> = { [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
 
@@ -303,3 +304,5 @@ export type MobileCatalog = Strings<typeof en>;
 export type BaseCatalog = Strings<typeof enBase>;
 /** The desktop-parity strings (`./parity/*.ts`). */
 export type ParityCatalog = Strings<typeof enParity>;
+/** The mux 3.1 feature strings (`./v31/*.ts`). */
+export type V31Catalog = Strings<typeof enV31>;

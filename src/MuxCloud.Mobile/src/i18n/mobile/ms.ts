@@ -1,6 +1,7 @@
 import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { msParity } from './parity/ms';
+import { msV31 } from './v31/ms';
 
 const base: BaseCatalog = {
   common: { back: 'Kembali', confirm: 'Sahkan', all: 'Semua', name: 'Nama', filter: 'Tapis', details: 'Butiran', less: 'Kurang' },
@@ -47,4 +48,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: 'Log keluar {{device}}?', revokeSessionBody: 'Peranti itu perlu log masuk semula.', turnOffTitle: 'Matikan log masuk dua langkah?', loadMore: 'Muat lagi' },
 };
 
-export const ms: MobileCatalog = mergeCatalog(base, msParity);
+export const ms: MobileCatalog = mergeCatalog(mergeCatalog(base, msParity), msV31);

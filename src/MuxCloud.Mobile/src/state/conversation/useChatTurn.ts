@@ -9,7 +9,7 @@ import { applyChatEvent, historyForRequest, type PendingApproval, type Turn } fr
 import { startChatStream, type ChatStreamEvent } from '@/relay/chatStream';
 import type { MachineApi } from '@/relay/machineApi';
 import type { QuestionAnswer } from '@/components/AskUserSheet';
-import type { MuxQuestion, MuxRunTask } from '@/types/mux';
+import type { MuxApprovalDecision, MuxQuestion, MuxRunTask } from '@/types/mux';
 import { answerTurn, nextKey, noteTurn } from './turns';
 import type { ConversationRefs, ConversationState } from './useConversationState';
 
@@ -26,7 +26,7 @@ export interface ChatTurn {
   /** Cancel the run in progress (this screen's own, or a mirrored one). */
   stop: () => void;
   /** Answer a tool approval. */
-  decide: (approval: PendingApproval, decision: 'y' | 'always' | 'n') => void;
+  decide: (approval: PendingApproval, decision: MuxApprovalDecision) => void;
   /** Answer an ask_user question; 404 means it was already answered elsewhere or timed out, so it just goes away. */
   answerQuestion: (q: MuxQuestion, a: QuestionAnswer) => Promise<void>;
   /** A local note in the transcript (not sent to the model). */
@@ -58,7 +58,7 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
   const answer = useCallback((content: string) => setTurns((list) => [...list, answerTurn(content)]), [setTurns]);
 
   const decide = useCallback(
-    (approval: PendingApproval, decision: 'y' | 'always' | 'n') => {
+    (approval: PendingApproval, decision: MuxApprovalDecision) => {
       setApprovals((list) => list.filter((a) => a.toolCallId !== approval.toolCallId));
       void api.chat.decideRunApproval(approval.runId, approval.toolCallId, { runId: approval.runId, toolCallId: approval.toolCallId, decision }).catch((e) => setError(e));
     },

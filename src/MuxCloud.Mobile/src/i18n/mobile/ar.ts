@@ -1,6 +1,7 @@
 import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { arParity } from './parity/ar';
+import { arV31 } from './v31/ar';
 
 const base: BaseCatalog = {
   common: { back: 'رجوع', confirm: 'تأكيد', all: 'الكل', name: 'الاسم', filter: 'تصفية', details: 'التفاصيل', less: 'أقل' },
@@ -47,4 +48,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: 'تسجيل خروج {{device}}؟', revokeSessionBody: 'سيتعين على ذلك الجهاز تسجيل الدخول مرة أخرى.', turnOffTitle: 'إيقاف تسجيل الدخول بخطوتين؟', loadMore: 'تحميل المزيد' },
 };
 
-export const ar: MobileCatalog = mergeCatalog(base, arParity);
+export const ar: MobileCatalog = mergeCatalog(mergeCatalog(base, arParity), arV31);
