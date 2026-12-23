@@ -6,6 +6,7 @@ import type { AuthController } from '@/auth/AuthController';
 import { addQuestion } from '@/lib/questions';
 import { splitAtSteer, steeredText, undeliveredTexts } from '@/lib/steering';
 import { verifyNotice } from '@/lib/verifyNotice';
+import { capStopNotice, routeNotice, spendNotice, spendStatus, unpricedNotice, type RoutingNoticeText, type SpendStatus } from '@/lib/routing';
 import { applyChatEvent, historyForRequest, type PendingApproval, type Turn } from '@/lib/transcript';
 import { startChatStream, type ChatStreamEvent } from '@/relay/chatStream';
 import type { MachineApi } from '@/relay/machineApi';
@@ -94,6 +95,10 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
     s.setTasks(null);
     setError(null);
     let ownRunId: string | null = null;
+    // mux 3.1 routing and spend caps: the run's latest spend, and the one spend line this turn keeps up to date.
+    let lastSpend: SpendStatus | null = null;
+    let spendKey: string | null = null;
+    const addNote = (line: RoutingNoticeText) => setTurns((list) => [...list, noteTurn(t(line.key, line.values), line.warning)]);
     const update = (event: ChatStreamEvent) => {
       if (event.type === 'run_accepted') {
         ownRunId = event.runId;
@@ -162,6 +167,23 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
           }
           return;
         }
+        const route = routeNotice(event.frame);
+        if (route) return addNote(route);
+        const spend = spendStatus(event.frame);
+        if (spend) {
+          lastSpend = spend;
+          const unpriced = unpricedNotice(spend);
+          if (unpriced) addNote(unpriced);
+          if (spend.maxRunUsd === null && spend.maxDailyUsd === null) return;
+          const line = spendNotice(spend, t('mobile.routing.capOff'));
+          const turn: Turn = { ...noteTurn(t(line.key, line.values)), key: spendKey ?? nextKey() };
+          const replace = spendKey !== null;
+          spendKey = turn.key;
+          setTurns((list) => (replace ? list.map((x) => (x.key === turn.key ? turn : x)) : [...list, turn]));
+          return;
+        }
+        const capStop = capStopNotice(event.frame, lastSpend);
+        if (capStop) return addNote(capStop);
         const verify = verifyNotice(event.frame);
         if (verify) {
           const notice = noteTurn(t(verify.key, verify.values));

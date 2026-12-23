@@ -81,6 +81,7 @@ export const CHAT_COMMANDS: { command: string; args?: string }[] = [
   { command: 'commands' },
   { command: 'keybindings' },
   { command: 'pricing' },
+  { command: 'routing' },
   { command: 'settings' },
 ];
 

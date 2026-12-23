@@ -2,6 +2,7 @@ import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { zhParity } from './parity/zh';
 import { zhV31 } from './v31/zh';
+import { zhRouting } from './routing/zh';
 
 const base: BaseCatalog = {
   common: { back: '返回', confirm: '确认', all: '全部', name: '名称', filter: '筛选', details: '详情', less: '收起' },
@@ -48,4 +49,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: '要退出 {{device}} 吗？', revokeSessionBody: '该设备需要重新登录。', turnOffTitle: '要关闭两步登录吗？', loadMore: '加载更多' },
 };
 
-export const zh: MobileCatalog = mergeCatalog(mergeCatalog(base, zhParity), zhV31);
+export const zh: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, zhParity), zhV31), zhRouting);

@@ -2,6 +2,7 @@ import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { itParity } from './parity/it';
 import { itV31 } from './v31/it';
+import { itRouting } from './routing/it';
 
 const base: BaseCatalog = {
   common: { back: 'Indietro', confirm: 'Conferma', all: 'Tutti', name: 'Nome', filter: 'Filtra', details: 'Dettagli', less: 'Meno' },
@@ -48,4 +49,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: 'Disconnettere {{device}}?', revokeSessionBody: 'Quel dispositivo dovrà accedere di nuovo.', turnOffTitle: 'Disattivare l\'accesso in due passaggi?', loadMore: 'Carica altro' },
 };
 
-export const it: MobileCatalog = mergeCatalog(mergeCatalog(base, itParity), itV31);
+export const it: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, itParity), itV31), itRouting);

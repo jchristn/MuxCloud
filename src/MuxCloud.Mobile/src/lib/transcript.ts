@@ -269,6 +269,7 @@ export const SLASH_SCREENS: Record<string, string> = {
   skills: 'skills',
   subagents: 'subagents',
   pricing: 'pricing',
+  routing: 'routing',
   plugins: 'hooks',
   hooks: 'hooks',
   commands: 'commands',

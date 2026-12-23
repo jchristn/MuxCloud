@@ -42,7 +42,7 @@ export function TurnView({
   if (turn.card === 'help') return <HelpCard onCommand={onCommand} />;
   if (turn.role === 'system') {
     return (
-      <T variant="small" style={{ textAlign: 'center', paddingVertical: spacing.xs }}>
+      <T variant="small" style={{ textAlign: 'center', paddingVertical: spacing.xs, ...(turn.error ? { color: p.danger } : null) }}>
         {turn.content}
       </T>
     );

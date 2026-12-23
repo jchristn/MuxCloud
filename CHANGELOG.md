@@ -65,6 +65,10 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
   - Send now steers the app's own running turn; the message shows when mux reads it, and a message the turn ended
     without reading goes out as the next prompt.
   - Verify command notices in the transcript.
+  - Model routing: a Model routing screen (and `/routing`) lists, adds, renames, and deletes routing profiles, edits
+    and reorders their rules, chooses the active profile or Off, and shows today's spend and the spend caps. In the
+    chat, route notices, the turn's spend against the caps, unpriced model warnings, and a clear stop line when a run
+    reaches a spend cap.
 
 ### Changed
 
@@ -76,8 +80,9 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
   behavior change.
 - The dashboard's Machines and Conversations tables shrink their name and host columns instead of scrolling sideways
   with wider platform fonts, and Linux CI compares screenshots against Linux baselines.
-- The vendored `@mux/sdk` is refreshed from mux 3.1 (approval rules, price sources, retry, MCP import, steering, and
-  the update check).
+- The vendored `@mux/sdk` is refreshed from mux 3.1 (approval rules, price sources, retry, MCP import, steering,
+  the update check, and model routing with spend caps). Mobile approvals use the SDK's typed `approve()`, which now
+  takes `always-tool` and `always-pattern[:<glob>]`.
 
 ## [2.0.0] - 2026-11-18
 

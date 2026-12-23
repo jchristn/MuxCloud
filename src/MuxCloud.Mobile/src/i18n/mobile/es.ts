@@ -2,6 +2,7 @@ import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { esParity } from './parity/es';
 import { esV31 } from './v31/es';
+import { esRouting } from './routing/es';
 
 const base: BaseCatalog = {
   common: { back: 'Atrás', confirm: 'Confirmar', all: 'Todo', name: 'Nombre', filter: 'Filtrar', details: 'Detalles', less: 'Menos' },
@@ -290,4 +291,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: '¿Cerrar la sesión de {{device}}?', revokeSessionBody: 'Ese dispositivo tendrá que iniciar sesión de nuevo.', turnOffTitle: '¿Desactivar el inicio de sesión en dos pasos?', loadMore: 'Cargar más' },
 };
 
-export const es: MobileCatalog = mergeCatalog(mergeCatalog(base, esParity), esV31);
+export const es: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, esParity), esV31), esRouting);

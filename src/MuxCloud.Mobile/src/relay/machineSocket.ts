@@ -78,9 +78,7 @@ export class MachineSocket {
   approve(runId: string, toolCallId: string, decision: MuxApprovalDecision): boolean {
     if (!this.socket || this.state !== 'open') return false;
     try {
-      // send(), not approve(): the SDK's approve() is typed for the 3.0 decisions only, and mux 3.1 also takes
-      // always-tool and always-pattern[:<glob>].
-      this.socket.send({ action: 'approve', runId, toolCallId, decision });
+      this.socket.approve(runId, toolCallId, decision);
       return true;
     } catch {
       return false;

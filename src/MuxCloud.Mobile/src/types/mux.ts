@@ -5,6 +5,8 @@
  * handshake guarantees it.
  */
 
+import type { ApprovalDecision } from '@mux/sdk/rest';
+
 /** Mux's `ErrorResponse`: every REST failure, a WebSocket `error` frame, and the chat stream's terminal `error` event. */
 export interface MuxErrorResponse {
   /** PascalCase code shared with Mux Cloud: `BadRequest`, `NotFound`, `UpstreamError`, and so on. */
@@ -152,7 +154,7 @@ export interface MuxTurnCompleted {
  * Decision values mux accepts: approve once, always for this session, or deny; from mux 3.1 also `always-tool` and
  * `always-pattern[:<glob>]`, which approve and save an allow rule on the machine.
  */
-export type MuxApprovalDecision = 'y' | 'always' | 'n' | 'always-tool' | 'always-pattern' | `always-pattern:${string}`;
+export type MuxApprovalDecision = ApprovalDecision;
 
 /** `POST /runs/{runId}/approvals/{toolCallId}` and `/questions/{questionId}/answer` reply. */
 export interface MuxRunPromptReply {

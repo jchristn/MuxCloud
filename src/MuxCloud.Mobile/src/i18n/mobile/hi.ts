@@ -2,6 +2,7 @@ import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { hiParity } from './parity/hi';
 import { hiV31 } from './v31/hi';
+import { hiRouting } from './routing/hi';
 
 const base: BaseCatalog = {
   common: { back: 'वापस', confirm: 'पुष्टि करें', all: 'सभी', name: 'नाम', filter: 'फ़िल्टर', details: 'विवरण', less: 'कम' },
@@ -48,4 +49,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: '{{device}} से साइन आउट करें?', revokeSessionBody: 'उस डिवाइस को फिर से साइन इन करना होगा।', turnOffTitle: 'दो-चरणीय साइन-इन बंद करें?', loadMore: 'और लोड करें' },
 };
 
-export const hi: MobileCatalog = mergeCatalog(mergeCatalog(base, hiParity), hiV31);
+export const hi: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, hiParity), hiV31), hiRouting);

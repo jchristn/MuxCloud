@@ -2,6 +2,7 @@ import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { ruParity } from './parity/ru';
 import { ruV31 } from './v31/ru';
+import { ruRouting } from './routing/ru';
 
 const base: BaseCatalog = {
   common: { back: 'Назад', confirm: 'Подтвердить', all: 'Все', name: 'Имя', filter: 'Фильтр', details: 'Подробнее', less: 'Свернуть' },
@@ -48,4 +49,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: 'Выйти на {{device}}?', revokeSessionBody: 'На этом устройстве придется войти снова.', turnOffTitle: 'Отключить двухэтапный вход?', loadMore: 'Загрузить еще' },
 };
 
-export const ru: MobileCatalog = mergeCatalog(mergeCatalog(base, ruParity), ruV31);
+export const ru: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, ruParity), ruV31), ruRouting);

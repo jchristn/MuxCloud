@@ -6,6 +6,7 @@
 import { mergeCatalog } from './merge';
 import { enParity } from './parity/en';
 import { enV31 } from './v31/en';
+import { enRouting } from './routing/en';
 
 const enBase = {
   common: { back: 'Back', confirm: 'Confirm', all: 'All', name: 'Name', filter: 'Filter', details: 'Details', less: 'Less' },
@@ -294,7 +295,7 @@ const enBase = {
   secure: { revokeSessionTitle: 'Sign out {{device}}?', revokeSessionBody: 'That device has to sign in again.', turnOffTitle: 'Turn off two-step sign-in?', loadMore: 'Load more' },
 };
 
-export const en = mergeCatalog(mergeCatalog(enBase, enParity), enV31);
+export const en = mergeCatalog(mergeCatalog(mergeCatalog(enBase, enParity), enV31), enRouting);
 
 type Strings<T> = { [K in keyof T]: T[K] extends string ? string : Strings<T[K]> };
 
@@ -306,3 +307,5 @@ export type BaseCatalog = Strings<typeof enBase>;
 export type ParityCatalog = Strings<typeof enParity>;
 /** The mux 3.1 feature strings (`./v31/*.ts`). */
 export type V31Catalog = Strings<typeof enV31>;
+/** The mux 3.1 model routing and spend cap strings (`./routing/*.ts`). */
+export type RoutingCatalog = Strings<typeof enRouting>;
