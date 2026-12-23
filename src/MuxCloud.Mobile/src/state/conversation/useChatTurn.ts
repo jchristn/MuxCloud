@@ -97,6 +97,7 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
     let ownRunId: string | null = null;
     // mux 3.1 routing and spend caps: the run's latest spend, and the one spend line this turn keeps up to date.
     let lastSpend: SpendStatus | null = null;
+    let capStopped = false;
     let spendKey: string | null = null;
     const addNote = (line: RoutingNoticeText) => setTurns((list) => [...list, noteTurn(t(line.key, line.values), line.warning)]);
     const update = (event: ChatStreamEvent) => {
@@ -183,7 +184,10 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
           return;
         }
         const capStop = capStopNotice(event.frame, lastSpend);
-        if (capStop) return addNote(capStop);
+        if (capStop) {
+          capStopped = true;
+          return addNote(capStop);
+        }
         const verify = verifyNotice(event.frame);
         if (verify) {
           const notice = noteTurn(t(verify.key, verify.values));
@@ -194,6 +198,13 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
       if (event.type === 'turn_completed' && event.reply.id && !sessionId) {
         s.setSessionId(event.reply.id);
         onSessionCreated?.(event.reply.id);
+      }
+      if (event.type === 'error' && capStopped && event.code === 'spend_cap_reached') {
+        // The stream's terminal error repeats the cap stop the note above already explains: end the reply quietly.
+        reply.pending = false;
+        const ended: Turn = { ...reply, tools: [...reply.tools] };
+        setTurns((list) => list.map((x) => (x.key === ended.key ? ended : x)));
+        return;
       }
       applyChatEvent(reply, event);
       // Snapshot now: the updater runs later, when `reply` may already be the next one.

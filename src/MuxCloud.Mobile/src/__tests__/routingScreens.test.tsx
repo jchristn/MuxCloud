@@ -183,6 +183,18 @@ describe('chat turn routing and spend notices', () => {
       ['Spent $2.60 this run (cap $2.50), $6.60 today (cap none)', false],
       ['Stopped: this run spent $2.60, reaching its spend cap of $2.50.', true],
     ]);
+    // mux 3.1 ends the stream with the cap's own terminal error: it must not repeat under the stop line.
+    await emit({ type: 'error', code: 'spend_cap_reached', message: 'This run has spent $2.60, reaching the per-run spend cap of $2.50 (limits.maxRunUsd).' });
+    const assistant = result.current.s.turns.filter((x) => x.role === 'assistant');
+    expect(assistant.some((x) => x.content.includes('per-run spend cap'))).toBe(false);
+    expect(assistant.every((x) => !x.pending)).toBe(true);
+  });
+
+  it('still shows a terminal error that no cap stop explained', async () => {
+    const { result } = await chatHook();
+    await act(async () => result.current.turn.runTurn('hi', { planMode: false }));
+    await act(async () => mockStream!.onEvent({ type: 'error', code: 'UpstreamError', message: 'The model backend failed: connection refused' }));
+    expect(result.current.s.turns.some((x) => x.role === 'assistant' && !!x.error && x.content.includes('connection refused'))).toBe(true);
   });
 
   it('shows no spend line when no cap is set (only the unpriced warning)', async () => {
