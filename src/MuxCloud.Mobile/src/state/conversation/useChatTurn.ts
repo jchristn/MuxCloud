@@ -4,7 +4,7 @@ import type { TFunction } from 'i18next';
 import { ApiError, relayError } from '@dashboard/api';
 import type { AuthController } from '@/auth/AuthController';
 import { addQuestion } from '@/lib/questions';
-import { steeredText, undeliveredTexts } from '@/lib/steering';
+import { splitAtSteer, steeredText, undeliveredTexts } from '@/lib/steering';
 import { verifyNotice } from '@/lib/verifyNotice';
 import { applyChatEvent, historyForRequest, type PendingApproval, type Turn } from '@/lib/transcript';
 import { startChatStream, type ChatStreamEvent } from '@/relay/chatStream';
@@ -149,10 +149,8 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
         if (steered !== null) {
           // mux read a steering message: the reply so far ends, the message shows as a user bubble, and the model's
           // answer to it streams into a new reply.
-          const done: Turn = { ...reply, pending: false, tools: [...reply.tools] };
-          const bubble: Turn = { key: nextKey(), role: 'user', content: steered, tools: [], origin: 'steering' };
-          reply = { key: nextKey(), role: 'assistant', content: '', tools: [], pending: true, runId: done.runId };
-          const next = reply;
+          const { done, bubble, next } = splitAtSteer(reply, steered, nextKey);
+          reply = next;
           setTurns((list) => [...list.map((x) => (x.key === done.key ? done : x)), bubble, next]);
           return;
         }

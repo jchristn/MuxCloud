@@ -37,3 +37,14 @@ export function retryFailureKey(error: unknown): string | null {
   if (e.status === 404 || e.status === 405) return 'mobile.common.unsupported';
   return null;
 }
+
+/** How long after this screen's own retry its rewind events are its own echo, in milliseconds. */
+export const OWN_REWIND_WINDOW_MS = 10000;
+
+/**
+ * True when a `session_rewound` frame should reload the transcript: a rewind from another surface while this screen
+ * streams nothing. This screen's own retry already shows the rewound transcript, so its echo is skipped.
+ */
+export function reloadOnRewind(streaming: boolean, ownRewindAt: number, now: number): boolean {
+  return !streaming && now - ownRewindAt >= OWN_REWIND_WINDOW_MS;
+}

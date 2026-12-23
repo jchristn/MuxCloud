@@ -3,6 +3,7 @@ import { Keyboard } from 'react-native';
 import type { TFunction } from 'i18next';
 import type { AuthController } from '@/auth/AuthController';
 import { addQuestion, questionFrom } from '@/lib/questions';
+import { OWN_REWIND_WINDOW_MS, reloadOnRewind } from '@/lib/retry';
 import { applyRunFrame, approvalFromFrame, type Turn } from '@/lib/transcript';
 import { listAll, type MachineApi } from '@/relay/machineApi';
 import { createMachineSocket } from '@/state/accountEvents';
@@ -57,9 +58,9 @@ export function useMachineEvents(auth: AuthController, api: MachineApi, machineI
         }
         // mux 3.1: the conversation was rewound (a retry on any surface). Reload it, unless this screen's own retry just
         // did and already shows the rewound transcript (its transcript_changed follows and is skipped the same way).
-        const ownRewind = Date.now() - ownRewindAtRef.current < 10000;
+        const ownRewind = Date.now() - ownRewindAtRef.current < OWN_REWIND_WINDOW_MS;
         if (frame.eventType === 'session_rewound') {
-          if (!streamRef.current && !ownRewind) void loadDetail();
+          if (reloadOnRewind(!!streamRef.current, ownRewindAtRef.current, Date.now())) void loadDetail();
           return;
         }
         if (frame.eventType === 'transcript_changed') {

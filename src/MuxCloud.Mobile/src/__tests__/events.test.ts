@@ -96,6 +96,27 @@ describe('machine socket', () => {
     socket.stop();
   });
 
+  it('sends mux 3.1 rule-saving approvals and steer actions', async () => {
+    const { auth } = await signedIn({});
+    const socket = createMachineSocket(auth, 'mch_1', { subscription: { sessionId: 'ses_9' }, onFrame: () => undefined, socketFactory: (url) => new FakeSocket(url) });
+    expect(socket.steer('run_1', 'early')).toBe(false);
+    socket.start();
+    await flush();
+    await flush();
+    const ws = FakeSocket.created[0];
+    ws.open();
+    await flush();
+    expect(socket.approve('run_1', 'tc_1', 'always-pattern:src/**')).toBe(true);
+    expect(socket.approve('run_1', 'tc_2', 'always-tool')).toBe(true);
+    expect(socket.steer('run_1', 'also run the tests')).toBe(true);
+    expect(ws.sent.slice(1).map((x) => JSON.parse(x))).toEqual([
+      { action: 'approve', runId: 'run_1', toolCallId: 'tc_1', decision: 'always-pattern:src/**' },
+      { action: 'approve', runId: 'run_1', toolCallId: 'tc_2', decision: 'always-tool' },
+      { action: 'steer', runId: 'run_1', text: 'also run the tests' },
+    ]);
+    socket.stop();
+  });
+
   it('mirrors a run started elsewhere into a live turn', () => {
     const turn: Turn = { key: 'live', role: 'assistant', content: '', tools: [], pending: true };
     applyRunFrame(turn, { eventType: 'assistant_text', text: 'Hel' });

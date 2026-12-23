@@ -1,4 +1,5 @@
 import { ApiError, relayError } from '@dashboard/api';
+import type { Turn } from '@/lib/transcript';
 import type { MuxWsFrame } from '@/types/mux';
 
 /** What to do after a `POST /runs/{runId}/steer` (mux 3.1) that did not answer 202. */
@@ -43,4 +44,16 @@ export function undeliveredTexts(frame: MuxWsFrame): string[] | null {
 export function joinQueued(texts: string[]): string | null {
   const parts = texts.map((x) => x.trim()).filter((x) => x.length > 0);
   return parts.length > 0 ? parts.join('\n\n') : null;
+}
+
+/**
+ * The turns after mux read a steering message mid-run: the reply so far ends (`done`), the message shows as a steering
+ * user bubble, and the model's answer to it streams into a new pending reply (`next`) on the same run.
+ */
+export function splitAtSteer(reply: Turn, text: string, key: () => string): { done: Turn; bubble: Turn; next: Turn } {
+  return {
+    done: { ...reply, pending: false, tools: [...reply.tools] },
+    bubble: { key: key(), role: 'user', content: text, tools: [], origin: 'steering' },
+    next: { key: key(), role: 'assistant', content: '', tools: [], pending: true, runId: reply.runId },
+  };
 }
