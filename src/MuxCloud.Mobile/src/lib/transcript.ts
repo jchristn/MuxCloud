@@ -53,6 +53,12 @@ export interface PendingApproval {
   suggestedPattern?: string;
   /** mux 3.1: the approval rule that asked, as mux names it. */
   matchedRule?: string;
+  /**
+   * True when the machine's mux takes rule-saving answers (`always-tool`, `always-pattern`). mux 3.1 always writes the
+   * `suggestedPattern` and `matchedRule` keys (null when empty); an older mux writes neither and treats those answers
+   * as a denial, so the card must not offer them.
+   */
+  rulesSupported?: boolean;
 }
 
 /**
@@ -207,6 +213,7 @@ export function approvalFromFrame(frame: MuxWsFrame, now: number): PendingApprov
     sessionId: frame.sessionId,
     suggestedPattern: frame.suggestedPattern || undefined,
     matchedRule: frame.matchedRule || undefined,
+    rulesSupported: 'suggestedPattern' in frame || 'matchedRule' in frame,
   };
 }
 

@@ -1,10 +1,8 @@
 import { ApiError, relayError } from '@dashboard/api';
 import type { MuxWsFrame } from '@/types/mux';
 
-/** What to do after a `POST /runs/{runId}/steer` (mux 3.1). */
+/** What to do after a `POST /runs/{runId}/steer` (mux 3.1) that did not answer 202. */
 export type SteerOutcome =
-  /** 202: the run took the message; `run_steered` shows it when the model reads it. */
-  | { kind: 'sent' }
   /** 409 RunFinished: the turn ended first; run the text as the next prompt. */
   | { kind: 'queue' }
   /** 409 SteeringFull: too many messages are waiting. */

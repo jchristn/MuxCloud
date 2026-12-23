@@ -26,6 +26,8 @@ export interface SlashCommandContext {
   api: MachineApi;
   machineId: string;
   turn: ChatTurn;
+  /** `/retry` (mux 3.1). */
+  retry: (prompt?: string) => Promise<void>;
   loadDetail: () => Promise<void>;
   onOpenScreen?: (segment: string) => void;
   onNewConversation?: () => void;
@@ -34,7 +36,7 @@ export interface SlashCommandContext {
 
 /** The chat commands, as on the desktop dashboard's chat. */
 export function useSlashCommands(s: ConversationState, ctx: SlashCommandContext): SlashCommands {
-  const { api, machineId, turn, loadDetail, onOpenScreen, onNewConversation, t } = ctx;
+  const { api, machineId, turn, retry, loadDetail, onOpenScreen, onNewConversation, t } = ctx;
   const { note, answer, runTurn } = turn;
   const { sessionId, detail, folder, endpoint, endpoints, busy, setError } = s;
 
@@ -142,6 +144,8 @@ export function useSlashCommands(s: ConversationState, ctx: SlashCommandContext)
         }
         return;
       }
+      case 'retry':
+        return retry(args || undefined);
       case 'memory':
         try {
           await runMemory(args);

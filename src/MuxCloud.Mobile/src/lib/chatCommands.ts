@@ -64,6 +64,7 @@ export const CHAT_COMMANDS: { command: string; args?: string }[] = [
   { command: 'processes' },
   { command: 'undo' },
   { command: 'redo' },
+  { command: 'retry' },
   { command: 'label', args: '[a, b]' },
   { command: 'tag', args: '[key=value]' },
   { command: 'effort', args: '[level]' },

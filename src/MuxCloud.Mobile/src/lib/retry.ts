@@ -26,13 +26,14 @@ export function turnsAfterRetry(detail: MuxSessionDetail | null, messages: MuxCh
 }
 
 /**
- * The i18n key for a retry that failed with an expected answer: 409 (a run is in progress, or no turn to retry), or a
- * machine whose mux has no retry route. Null for anything else, which is shown as an error.
+ * The i18n key for a retry that failed with an expected answer: 409 (a run is in progress, or no turn to retry), or 404
+ * and 405 (an unknown conversation, or a mux without the retry route: both read as "update mux"). Null for anything
+ * else, which is shown as an error.
  */
 export function retryFailureKey(error: unknown): string | null {
   const e = relayError(error);
   if (!(e instanceof ApiError)) return null;
   if (e.status === 409) return /progress|running/i.test(e.message) ? 'mobile.chat.retryBusy' : 'mobile.chat.retryNothing';
-  if (e.status === 405) return 'mobile.common.unsupported';
+  if (e.status === 404 || e.status === 405) return 'mobile.common.unsupported';
   return null;
 }

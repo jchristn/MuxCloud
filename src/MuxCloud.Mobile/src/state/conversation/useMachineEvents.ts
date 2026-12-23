@@ -17,7 +17,7 @@ import type { ConversationRefs, ConversationState } from './useConversationState
  */
 export function useMachineEvents(auth: AuthController, api: MachineApi, machineId: string, online: boolean, s: ConversationState, refs: ConversationRefs, loadDetail: () => Promise<void>, t: TFunction): void {
   const { sessionId } = s;
-  const { streamRef, liveTurnRef, liveRunIdRef, ownFinishedAtRef, stopRequestedRef } = refs;
+  const { streamRef, liveTurnRef, liveRunIdRef, ownFinishedAtRef, stopRequestedRef, ownRewindAtRef } = refs;
   const { setRunId, setApprovals, setQuestions, setQuestionHidden, setTasks, setDetail, setTurns, setMirroring } = s;
 
   useEffect(() => {
@@ -55,7 +55,15 @@ export function useMachineEvents(auth: AuthController, api: MachineApi, machineI
           if (list.length > 0) setTasks({ tasks: list, completed: frame.completedCount ?? 0, total: frame.totalCount ?? list.length });
           return;
         }
+        // mux 3.1: the conversation was rewound (a retry on any surface). Reload it, unless this screen's own retry just
+        // did and already shows the rewound transcript (its transcript_changed follows and is skipped the same way).
+        const ownRewind = Date.now() - ownRewindAtRef.current < 10000;
+        if (frame.eventType === 'session_rewound') {
+          if (!streamRef.current && !ownRewind) void loadDetail();
+          return;
+        }
         if (frame.eventType === 'transcript_changed') {
+          if (ownRewind) return;
           if (!streamRef.current && Date.now() - ownFinishedAtRef.current > 5000) void loadDetail();
           // Right after this screen's own turn, the change is usually the AI-generated title: take just the title.
           else if (!streamRef.current)
@@ -112,7 +120,7 @@ export function useMachineEvents(auth: AuthController, api: MachineApi, machineI
     });
     socket.start();
     return () => socket.stop();
-  }, [auth, machineId, sessionId, online, loadDetail, t, api, streamRef, liveTurnRef, liveRunIdRef, ownFinishedAtRef, stopRequestedRef, setRunId, setApprovals, setQuestions, setQuestionHidden, setTasks, setDetail, setTurns, setMirroring]);
+  }, [auth, machineId, sessionId, online, loadDetail, t, api, streamRef, liveTurnRef, liveRunIdRef, ownFinishedAtRef, stopRequestedRef, ownRewindAtRef, setRunId, setApprovals, setQuestions, setQuestionHidden, setTasks, setDetail, setTurns, setMirroring]);
 
   useEffect(() => () => streamRef.current?.abort(), [streamRef]);
 

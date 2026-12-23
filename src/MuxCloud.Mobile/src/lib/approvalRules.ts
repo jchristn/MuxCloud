@@ -80,10 +80,11 @@ export interface RuleChoice {
 
 /**
  * The rule-saving answers for an approval: "Always allow {tool}" (saves an allow rule for the tool), and when the
- * machine suggested a pattern, "Always allow {pattern}" (saves it with that pattern). None for an unnamed tool.
+ * machine suggested a pattern, "Always allow {pattern}" (saves it with that pattern). None for an unnamed tool, or for a
+ * machine whose mux predates approval rules (it would read those answers as a denial).
  */
-export function ruleChoices(approval: { toolName: string; suggestedPattern?: string }): RuleChoice[] {
-  if (!approval.toolName) return [];
+export function ruleChoices(approval: { toolName: string; suggestedPattern?: string; rulesSupported?: boolean }): RuleChoice[] {
+  if (!approval.toolName || !approval.rulesSupported) return [];
   const list: RuleChoice[] = [
     { decision: 'always-tool', labelKey: 'mobile.approval.alwaysTool', values: { tool: approval.toolName }, testID: 'approve-always-tool' },
   ];

@@ -58,6 +58,8 @@ export function useConversationState(propSessionId: string | null, initialEndpoi
   const [checkpoint, setCheckpoint] = useState<MuxCheckpointStatus | null>(null);
   const [tasks, setTasks] = useState<TaskPlan | null>(null);
   const [skillNames, setSkillNames] = useState<string[]>([]);
+  // Steering messages the run did not take (it finished first): sent as the next prompt once the run ends.
+  const [queued, setQueued] = useState<string[]>([]);
   const [fileSuggestions, setFileSuggestions] = useState<Suggestion[]>([]);
   // Sheets.
   const [pickEndpoint, setPickEndpoint] = useState(false);
@@ -127,6 +129,8 @@ export function useConversationState(propSessionId: string | null, initialEndpoi
     setTasks,
     skillNames,
     setSkillNames,
+    queued,
+    setQueued,
     fileSuggestions,
     setFileSuggestions,
     pickEndpoint,
@@ -164,7 +168,9 @@ export function useConversationRefs() {
   const ownFinishedAtRef = useRef(0);
   /** Set when the user taps Stop, so the end of the run is acknowledged in the transcript. */
   const stopRequestedRef = useRef(false);
-  return { streamRef, liveTurnRef, liveRunIdRef, ownFinishedAtRef, stopRequestedRef };
+  /** When this screen last rewound the conversation for a retry, so its own session_rewound does not reload over it. */
+  const ownRewindAtRef = useRef(0);
+  return { streamRef, liveTurnRef, liveRunIdRef, ownFinishedAtRef, stopRequestedRef, ownRewindAtRef };
 }
 
 /** What {@link useConversationRefs} returns. */

@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { ApiError, relayError } from '@dashboard/api';
 import type { AuthController } from '@/auth/AuthController';
 import { addQuestion } from '@/lib/questions';
+import { steeredText, undeliveredTexts } from '@/lib/steering';
 import { verifyNotice } from '@/lib/verifyNotice';
 import { applyChatEvent, historyForRequest, type PendingApproval, type Turn } from '@/lib/transcript';
 import { startChatStream, type ChatStreamEvent } from '@/relay/chatStream';
@@ -17,6 +18,8 @@ import type { ConversationRefs, ConversationState } from './useConversationState
 export interface TurnOptions {
   planMode: boolean;
   autoApprove?: boolean;
+  /** Retry: the rewound conversation to send as history, and the turns to show before the new prompt. */
+  replace?: { history: Turn[]; shown: Turn[] };
 }
 
 /** What {@link useChatTurn} returns. */
@@ -80,9 +83,11 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
   const runTurn = (text: string, options: TurnOptions) => {
     const { sessionId, cwdOverride, endpoint, autoApprove, canAutoApprove } = s;
     const user: Turn = { key: nextKey(), role: 'user', content: text, tools: [] };
-    const reply: Turn = { key: nextKey(), role: 'assistant', content: '', tools: [], pending: true };
-    const history = historyForRequest(s.turns);
-    setTurns((list) => [...list, user, reply]);
+    // `let`: a steering message mux reads mid-run closes this reply and starts the next one.
+    let reply: Turn = { key: nextKey(), role: 'assistant', content: '', tools: [], pending: true };
+    const history = historyForRequest(options.replace?.history ?? s.turns);
+    const shown = options.replace?.shown;
+    setTurns((list) => [...(shown ?? list), user, reply]);
     s.setBusy(true);
     s.setPlan(null);
     s.setPlanFeedback(null);
@@ -132,13 +137,33 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
           }),
         );
         // The notice goes before the reply being streamed, where the compaction happened.
+        const at0 = reply.key;
         setTurns((list) => {
-          const at = list.findIndex((x) => x.key === reply.key);
+          const at = list.findIndex((x) => x.key === at0);
           return at < 0 ? [...list, notice] : [...list.slice(0, at), notice, ...list.slice(at)];
         });
         return;
       }
       if (event.type === 'run_frame') {
+        const steered = steeredText(event.frame);
+        if (steered !== null) {
+          // mux read a steering message: the reply so far ends, the message shows as a user bubble, and the model's
+          // answer to it streams into a new reply.
+          const done: Turn = { ...reply, pending: false, tools: [...reply.tools] };
+          const bubble: Turn = { key: nextKey(), role: 'user', content: steered, tools: [], origin: 'steering' };
+          reply = { key: nextKey(), role: 'assistant', content: '', tools: [], pending: true, runId: done.runId };
+          const next = reply;
+          setTurns((list) => [...list.map((x) => (x.key === done.key ? done : x)), bubble, next]);
+          return;
+        }
+        const undelivered = undeliveredTexts(event.frame);
+        if (undelivered !== null) {
+          if (undelivered.length > 0) {
+            s.setQueued((list) => [...list, ...undelivered]);
+            setTurns((list) => [...list, noteTurn(t('mobile.chat.undelivered'))]);
+          }
+          return;
+        }
         const verify = verifyNotice(event.frame);
         if (verify) {
           const notice = noteTurn(t(verify.key, verify.values));
@@ -151,10 +176,12 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
         onSessionCreated?.(event.reply.id);
       }
       applyChatEvent(reply, event);
+      // Snapshot now: the updater runs later, when `reply` may already be the next one.
+      const current: Turn = { ...reply, tools: [...reply.tools] };
       setTurns((list) =>
         event.type === 'run_canceled'
-          ? list.filter((x) => x.key !== reply.key && x.key !== user.key)
-          : list.map((x) => (x.key === reply.key ? { ...reply, tools: [...reply.tools] } : x)),
+          ? list.filter((x) => x.key !== current.key && x.key !== user.key)
+          : list.map((x) => (x.key === current.key ? current : x)),
       );
     };
     const finish = () => {
@@ -192,12 +219,14 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
       onEvent: update,
       onError: (status, code, message) => {
         applyChatEvent(reply, { type: 'error', code, message: t('errors.' + code, { defaultValue: message, status, seconds: 0 }) });
-        setTurns((list) => list.map((x) => (x.key === reply.key ? { ...reply } : x)));
+        const failed: Turn = { ...reply };
+        setTurns((list) => list.map((x) => (x.key === failed.key ? failed : x)));
         finish();
       },
       onDone: () => {
         reply.pending = false;
-        setTurns((list) => list.map((x) => (x.key === reply.key ? { ...reply } : x)));
+        const last: Turn = { ...reply };
+        setTurns((list) => list.map((x) => (x.key === last.key ? last : x)));
         finish();
       },
     });

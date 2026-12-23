@@ -22,6 +22,7 @@ export function TurnView({
   expandThinking = false,
   onInfo,
   onCommand,
+  onRetry,
 }: {
   turn: Turn;
   /** Open the thinking section by default (app setting). */
@@ -30,6 +31,8 @@ export function TurnView({
   onInfo?: (turn: Turn) => void;
   /** A command tapped on the help card. */
   onCommand?: (command: string) => void;
+  /** Retry this prompt (mux 3.1); set only on the last prompt while the conversation is idle. */
+  onRetry?: () => void;
 }) {
   const p = useTheme();
   const { t, i18n } = useTranslation();
@@ -48,9 +51,17 @@ export function TurnView({
     const a = turn.attachments;
     return (
       <View style={{ alignSelf: 'flex-end', maxWidth: '88%', gap: spacing.xs, alignItems: 'flex-end' }}>
+        {turn.origin === 'steering' ? <T variant="small">{t('mobile.chat.steering')}</T> : null}
         <View style={{ backgroundColor: p.accentSoft, borderRadius: radius.lg, padding: spacing.md }}>
           <T selectable>{turn.content}</T>
         </View>
+        {onRetry ? (
+          <Pressable testID="retry" onPress={onRetry} accessibilityRole="button" accessibilityHint={t('mobile.chat.retryHint')} hitSlop={8}>
+            <T variant="small" style={{ color: p.accent, fontWeight: '600' }}>
+              {t('mobile.chat.retry')}
+            </T>
+          </Pressable>
+        ) : null}
         {a && (a.attached.length > 0 || a.skipped.length > 0 || a.notes.length > 0) ? (
           <View style={{ gap: 2, alignItems: 'flex-end' }} accessibilityLabel={t('mobile.attach.label')}>
             {a.attached.length > 0 ? (
