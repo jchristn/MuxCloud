@@ -16,7 +16,7 @@
 #   MUXCLOUD_MAILGUN_API_KEY          Mailgun key when the provider is Mailgun
 #   MUXCLOUD_EXPO_ACCESS_TOKEN        optional, for mobile push notifications
 #   MUXCLOUD_PORT                     host port (default 8800)
-#   MUXCLOUD_SERVER_IMAGE             server image (default jchristn77/muxcloud-server:v3.0.0)
+#   MUXCLOUD_SERVER_IMAGE             server image (default jchristn77/muxcloud-server:v3.1.0)
 # Profiles "mysql" and "sqlserver" start those engines instead; point MUXCLOUD_DB_TYPE and MUXCLOUD_DB_SERVER at them.
 #
 # Profile "observability" adds Prometheus, Tempo, Loki, and Grafana (docker compose --profile observability up -d).
@@ -109,7 +109,7 @@ services:
 
   # Built and pushed for linux/amd64 and linux/arm64/v8 by build-server.sh / build-server.bat at the repo root.
   muxcloud-server:
-    image: ${MUXCLOUD_SERVER_IMAGE:-jchristn77/muxcloud-server:v3.0.0}
+    image: ${MUXCLOUD_SERVER_IMAGE:-jchristn77/muxcloud-server:v3.1.0}
     restart: unless-stopped
     # Every database this file can start is a healthy dependency; the ones whose profile is off are skipped
     # (required: false, Docker Compose 2.20 or later).
