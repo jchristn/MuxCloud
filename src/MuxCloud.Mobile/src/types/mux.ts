@@ -5,6 +5,8 @@
  * handshake guarantees it.
  */
 
+import type { ApprovalDecision } from '@mux/sdk/rest';
+
 /** Mux's `ErrorResponse`: every REST failure, a WebSocket `error` frame, and the chat stream's terminal `error` event. */
 export interface MuxErrorResponse {
   /** PascalCase code shared with Mux Cloud: `BadRequest`, `NotFound`, `UpstreamError`, and so on. */
@@ -77,6 +79,10 @@ export interface MuxChatMessage {
   stats?: MuxChatStats | null;
   toolCalls?: MuxToolCall[] | null;
   toolCallId?: string | null;
+  /** mux 3.1: on a user message mux added inside a turn, where it came from (`verify`, `stop_hook`, `steering`). */
+  origin?: string | null;
+  /** mux 3.1: true on a message sent into a running turn (the same fact as origin `steering`). */
+  steering?: boolean | null;
 }
 
 export interface MuxSessionDetail {
@@ -144,8 +150,11 @@ export interface MuxTurnCompleted {
   stats?: MuxChatStats;
 }
 
-/** Decision values mux accepts: approve once, always for this tool, or deny. */
-export type MuxApprovalDecision = 'y' | 'always' | 'n';
+/**
+ * Decision values mux accepts: approve once, always for this session, or deny; from mux 3.1 also `always-tool` and
+ * `always-pattern[:<glob>]`, which approve and save an allow rule on the machine.
+ */
+export type MuxApprovalDecision = ApprovalDecision;
 
 /** `POST /runs/{runId}/approvals/{toolCallId}` and `/questions/{questionId}/answer` reply. */
 export interface MuxRunPromptReply {
@@ -327,6 +336,10 @@ export interface MuxPricingModel {
 /** `GET /pricing/models` item. */
 export interface MuxModelPricing extends MuxPricingModel {
   modelId: string;
+  /** mux 3.1: `default`, `file`, `override`, or `provider`. */
+  origin?: string | null;
+  /** mux 3.1: the provider's name for the model, for a provider price. */
+  upstream?: string | null;
 }
 
 export interface MuxUsageFilters {
@@ -385,6 +398,9 @@ export interface MuxWsFrame {
   /** `approval_requested`: the arguments as JSON text. */
   arguments?: string;
   toolAutoApproveSeconds?: number;
+  /** `approval_requested` (mux 3.1): the pattern an always-allow-pattern answer saves, and the ask rule that asked. */
+  suggestedPattern?: string | null;
+  matchedRule?: string | null;
   decision?: string;
   elapsedMs?: number;
   /** `tool_call_completed`: the full result; `content` is the parsed JSON object, or the raw text. */
@@ -400,6 +416,12 @@ export interface MuxWsFrame {
   totalCount?: number;
   tasks?: { id: string; title: string; status: string }[];
   estimatedTokens?: number;
+  /** `steering_undelivered` (mux 3.1): steering messages the run ended without reading. */
+  messages?: { text?: string }[];
+  /** `session_rewound` (mux 3.1): what the rewind left and cut. */
+  messageCount?: number;
+  removedCount?: number;
+  filesRestored?: boolean;
 }
 
 /** `GET /runs/{id}`: one run's counters, current tool, last error, and task plan (kept ~5 minutes after it ends). */

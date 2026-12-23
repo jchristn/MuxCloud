@@ -405,4 +405,11 @@ export const msParity: ParityCatalog = {
   common: {
     unsupported: 'mux pada mesin ini belum menyokong ciri ini. Kemas kini mux pada mesin untuk menggunakannya.',
   },
+  verify: {
+    started: 'Pengesahan: menjalankan {{command}} (percubaan {{attempt}})',
+    passed: 'Pengesahan lulus: {{command}} ({{durationMs}} ms)',
+    handedBack: 'Pengesahan gagal (kod keluar {{exitCode}}); output dihantar semula kepada model untuk dibaiki.',
+    limitReached: 'Pengesahan gagal (kod keluar {{exitCode}}); percubaan untuk larian ini telah habis.',
+    reported: 'Pengesahan gagal (kod keluar {{exitCode}}); penghantaran semula dimatikan, jadi model tidak diminta membaikinya.',
+  },
 };

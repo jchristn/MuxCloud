@@ -405,4 +405,11 @@ export const zhParity: ParityCatalog = {
   common: {
     unsupported: '此机器上的 mux 尚不支持此功能。请在机器上更新 mux 后使用。',
   },
+  verify: {
+    started: '验证：正在运行 {{command}}（第 {{attempt}} 次）',
+    passed: '验证通过：{{command}}（{{durationMs}} 毫秒）',
+    handedBack: '验证失败（退出代码 {{exitCode}}），输出已交回模型修复。',
+    limitReached: '验证失败（退出代码 {{exitCode}}），本次运行的尝试次数已用完。',
+    reported: '验证失败（退出代码 {{exitCode}}），交回已关闭，因此没有要求模型修复。',
+  },
 };

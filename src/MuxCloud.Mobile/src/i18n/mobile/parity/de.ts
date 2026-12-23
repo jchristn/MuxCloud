@@ -405,4 +405,11 @@ export const deParity: ParityCatalog = {
   common: {
     unsupported: 'Das mux auf diesem Rechner unterstützt das noch nicht. Aktualisiere mux auf dem Rechner, um es zu nutzen.',
   },
+  verify: {
+    started: 'Prüfung: {{command}} läuft (Versuch {{attempt}})',
+    passed: 'Prüfung bestanden: {{command}} ({{durationMs}} ms)',
+    handedBack: 'Prüfung fehlgeschlagen (Exit-Code {{exitCode}}); die Ausgabe ging zur Korrektur an das Modell.',
+    limitReached: 'Prüfung fehlgeschlagen (Exit-Code {{exitCode}}); die Versuche für diesen Lauf sind aufgebraucht.',
+    reported: 'Prüfung fehlgeschlagen (Exit-Code {{exitCode}}); die Rückgabe ist aus, das Modell wurde nicht um eine Korrektur gebeten.',
+  },
 };

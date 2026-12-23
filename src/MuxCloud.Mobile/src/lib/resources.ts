@@ -153,4 +153,4 @@ export function collectionFor(segment: string): CollectionResource | undefined {
 }
 
 /** Bespoke management screens (not generic collections), in menu order. */
-export const SCREENS = ['settings', 'catalog', 'skills', 'search', 'keybindings', 'memory', 'worktrees', 'processes', 'usage', 'pricing', 'palettes'] as const;
+export const SCREENS = ['settings', 'rules', 'routing', 'catalog', 'skills', 'search', 'keybindings', 'memory', 'worktrees', 'processes', 'usage', 'pricing', 'palettes'] as const;

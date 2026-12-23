@@ -1,6 +1,8 @@
 import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { frParity } from './parity/fr';
+import { frV31 } from './v31/fr';
+import { frRouting } from './routing/fr';
 
 const base: BaseCatalog = {
   common: { back: 'Retour', confirm: 'Confirmer', all: 'Tout', name: 'Nom', filter: 'Filtrer', details: 'Détails', less: 'Moins' },
@@ -47,4 +49,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: 'Déconnecter {{device}} ?', revokeSessionBody: 'Cet appareil devra se reconnecter.', turnOffTitle: 'Désactiver la connexion en deux étapes ?', loadMore: 'Charger plus' },
 };
 
-export const fr: MobileCatalog = mergeCatalog(base, frParity);
+export const fr: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, frParity), frV31), frRouting);

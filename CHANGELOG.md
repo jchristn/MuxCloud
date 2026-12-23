@@ -6,8 +6,12 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
 
 ## [Unreleased]
 
-Mux Cloud 3.0.0, in step with mux 3.0.0. A breaking release: 2.x clients and machines are refused with an upgrade
-message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md](docs/MIGRATING_TO_3.0.md).
+## [3.1.0] - 2026-12-23
+
+Mux Cloud 3.1.0, in step with mux 3.1.0. It is the first tagged release since 2.0.0, so it also carries the 3.0.0
+changes below (3.0.0 was merged but never tagged). Against 2.x it is a breaking release: 2.x clients and machines are
+refused with an upgrade message rather than served. Upgrading is described in
+[docs/MIGRATING_TO_3.0.md](docs/MIGRATING_TO_3.0.md).
 
 ### Breaking
 
@@ -52,6 +56,23 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
   and healthchecks with healthy dependencies in every compose profile.
 - Docs: a full `REST_API.md` entry for every operation, a Postman collection covering every operation, a test that
   keeps OpenAPI, `REST_API.md`, and Postman in step, and the 2.x to 3.0 migration guide.
+- Mobile, for machines on mux 3.1 (older machines keep the 3.0 behavior or show "update mux"):
+  - Approval cards name the approval rule that asked and offer "Always allow {tool}" and "Always allow {pattern}"
+    (only when the machine's mux takes those answers), and a new Approval rules screen lists, edits, and reorders
+    the user's rules and shows the project's rules read only.
+  - Pricing shows the price source, last refresh, stale and fallback state, and the last error, with a source picker
+    and Refresh; each price shows where it comes from, and only `pricing.json` prices can be deleted.
+  - Retry (a button on the last prompt, and `/retry [prompt]`) rewinds the conversation, says whether files were
+    restored, and runs the prompt again; a rewind on another surface reloads the conversation.
+  - Import MCP servers from other tools on the machine, with per-server checkboxes, an opt-in for secrets, "do not
+    offer again" per source, and localized skip reasons.
+  - Send now steers the app's own running turn; the message shows when mux reads it, and a message the turn ended
+    without reading goes out as the next prompt.
+  - Verify command notices in the transcript.
+  - Model routing: a Model routing screen (and `/routing`) lists, adds, renames, and deletes routing profiles, edits
+    and reorders their rules, chooses the active profile or Off, and shows today's spend and the spend caps. In the
+    chat, route notices, the turn's spend against the caps, unpriced model warnings, and a clear stop line when a run
+    reaches a spend cap.
 
 ### Changed
 
@@ -63,6 +84,9 @@ message rather than served. Upgrading is described in [docs/MIGRATING_TO_3.0.md]
   behavior change.
 - The dashboard's Machines and Conversations tables shrink their name and host columns instead of scrolling sideways
   with wider platform fonts, and Linux CI compares screenshots against Linux baselines.
+- The vendored `@mux/sdk` is refreshed from mux 3.1 (approval rules, price sources, retry, MCP import, steering,
+  the update check, and model routing with spend caps). Mobile approvals use the SDK's typed `approve()`, which now
+  takes `always-tool` and `always-pattern[:<glob>]`.
 
 ### Fixed
 

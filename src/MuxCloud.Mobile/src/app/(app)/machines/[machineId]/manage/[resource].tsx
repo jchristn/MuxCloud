@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
-import { Redirect, Stack, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, Stack, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { ApiError, relayError } from '@dashboard/api';
 import { CollectionEditor, type Item, type RowAction } from '@/components/CollectionEditor';
@@ -216,7 +216,19 @@ export default function ResourceScreen() {
               }
             : undefined
         }
-        extraButtons={isMcp && (data.data ?? []).length > 0 ? <Button kind="secondary" title={t('mobile.mcp.testAll')} onPress={() => testAll(data.data ?? [])} /> : null}
+        extraButtons={
+          isMcp ? (
+            <>
+              {(data.data ?? []).length > 0 ? <Button kind="secondary" title={t('mobile.mcp.testAll')} onPress={() => testAll(data.data ?? [])} /> : null}
+              <Button
+                testID="mcp-import"
+                kind="secondary"
+                title={t('mobile.mcpImport.open')}
+                onPress={() => router.push({ pathname: '/machines/[machineId]/manage/mcp-import' as never, params: { machineId } })}
+              />
+            </>
+          ) : null
+        }
       />
       <Sheet visible={validation !== null} title={t('mobile.endpoint.validateTitle', { name: validation?.name ?? '' })} onClose={() => setValidation(null)}>
         {validation && !validation.result && !validation.error ? <Loading label={t('mobile.endpoint.validating')} /> : null}

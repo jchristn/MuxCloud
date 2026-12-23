@@ -405,4 +405,11 @@ export const arParity: ParityCatalog = {
   common: {
     unsupported: 'لا يدعم mux على هذا الجهاز هذه الميزة بعد. حدّث mux على الجهاز لاستخدامها.',
   },
+  verify: {
+    started: 'التحقق: جارٍ تشغيل {{command}} (المحاولة {{attempt}})',
+    passed: 'نجح التحقق: {{command}} ({{durationMs}} مللي ثانية)',
+    handedBack: 'فشل التحقق (رمز الخروج {{exitCode}})، وأُعيدت المخرجات إلى النموذج لإصلاحها.',
+    limitReached: 'فشل التحقق (رمز الخروج {{exitCode}})، واستُنفدت محاولات هذا التشغيل.',
+    reported: 'فشل التحقق (رمز الخروج {{exitCode}})، والإعادة متوقفة، لذا لم يُطلب من النموذج الإصلاح.',
+  },
 };

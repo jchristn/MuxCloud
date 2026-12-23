@@ -12,6 +12,7 @@ import { useMachineContext } from '@/state/conversation/useMachineContext';
 import { useMachineEvents } from '@/state/conversation/useMachineEvents';
 import { useSessionDetail } from '@/state/conversation/useSessionDetail';
 import { useSlashCommands } from '@/state/conversation/useSlashCommands';
+import { useSteerRetry } from '@/state/conversation/useSteerRetry';
 import { usePrefs } from '@/state/PrefsContext';
 import { useAuth } from '@/state/AuthContext';
 import { useMachineApi } from '@/state/useMachineApi';
@@ -70,7 +71,8 @@ export function ConversationView(props: ConversationViewProps) {
   const refreshCheckpoint = useMachineContext(api, machineId, online, s);
   useMachineEvents(auth, api, machineId, online, s, refs, loadDetail, t);
   const turn = useChatTurn(s, refs, { auth, api, machineId, workingDirectory, onSessionCreated, refreshCheckpoint, t });
-  const commands = useSlashCommands(s, { api, machineId, turn, loadDetail, onOpenScreen, onNewConversation, t });
+  const steering = useSteerRetry(s, refs, turn, { api, online, t });
+  const commands = useSlashCommands(s, { api, machineId, turn, retry: steering.retry, loadDetail, onOpenScreen, onNewConversation, t });
 
   const { sessionId, turns, endpoint, endpoints, questions, plan } = s;
   const contextWindow = endpoints.find((e) => e.name === endpoint)?.contextWindow ?? 0;
@@ -124,7 +126,14 @@ export function ConversationView(props: ConversationViewProps) {
         {s.loading ? <Loading /> : null}
         {!s.loading && turns.length === 0 ? <EmptyConversation machineName={machineName} workingDirectory={workingDirectory} /> : null}
         {turns.map((x) => (
-          <TurnView key={x.key} turn={x} expandThinking={prefs.expandThinking} onInfo={s.setInfoTurn} onCommand={(command) => s.setInput(command)} />
+          <TurnView
+            key={x.key}
+            turn={x}
+            expandThinking={prefs.expandThinking}
+            onInfo={s.setInfoTurn}
+            onCommand={(command) => s.setInput(command)}
+            onRetry={x.key === steering.retryKey ? () => void steering.retry() : undefined}
+          />
         ))}
         {s.tasks ? <TaskPlanCard tasks={s.tasks.tasks} completed={s.tasks.completed} total={s.tasks.total} /> : null}
         {s.approvals.map((a) => (
@@ -154,6 +163,7 @@ export function ConversationView(props: ConversationViewProps) {
         onHistory={() => s.setHistoryOpen(true)}
         onSend={() => void commands.send()}
         onStop={turn.stop}
+        onSteer={steering.canSteer ? () => void steering.steer(s.input) : undefined}
       />
       <EndpointSheet
         visible={s.pickEndpoint}

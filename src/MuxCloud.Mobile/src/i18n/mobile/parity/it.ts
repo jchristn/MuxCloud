@@ -405,4 +405,11 @@ export const itParity: ParityCatalog = {
   common: {
     unsupported: 'Il mux di questa macchina non lo supporta ancora. Aggiorna mux sulla macchina per usarlo.',
   },
+  verify: {
+    started: 'Verifica: esecuzione di {{command}} (tentativo {{attempt}})',
+    passed: 'Verifica superata: {{command}} ({{durationMs}} ms)',
+    handedBack: 'Verifica fallita (codice di uscita {{exitCode}}); l’output è tornato al modello per la correzione.',
+    limitReached: 'Verifica fallita (codice di uscita {{exitCode}}); i tentativi di questa esecuzione sono esauriti.',
+    reported: 'Verifica fallita (codice di uscita {{exitCode}}); il rinvio è disattivato, al modello non è stato chiesto di correggere.',
+  },
 };

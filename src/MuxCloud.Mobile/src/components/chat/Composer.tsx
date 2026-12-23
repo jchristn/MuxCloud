@@ -30,6 +30,8 @@ export interface ComposerProps {
   onHistory: () => void;
   onSend: () => void;
   onStop: () => void;
+  /** Send the typed text into the running turn (mux 3.1 steering); undefined hides Send now (mirrored runs). */
+  onSteer?: () => void;
 }
 
 /** A pill switch in the composer's option row (plan mode, auto-approve). */
@@ -183,6 +185,9 @@ export function Composer(props: ComposerProps) {
           >
             <Ionicons name="chevron-down" size={22} color={p.muted} />
           </Pressable>
+        ) : null}
+        {props.running && props.onSteer && props.input.trim() ? (
+          <Button testID="steer" title={t('mobile.chat.steerNow')} accessibilityHint={t('mobile.chat.steerHint')} onPress={props.onSteer} disabled={!props.online} />
         ) : null}
         {props.running ? (
           <Button testID="stop" title={t('mobile.chat.stop')} kind="danger" onPress={props.onStop} />

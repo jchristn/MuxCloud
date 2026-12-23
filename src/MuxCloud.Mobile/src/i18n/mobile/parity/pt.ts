@@ -405,4 +405,11 @@ export const ptParity: ParityCatalog = {
   common: {
     unsupported: 'O mux desta máquina ainda não oferece suporte a isto. Atualize o mux na máquina para usar.',
   },
+  verify: {
+    started: 'Verificação: executando {{command}} (tentativa {{attempt}})',
+    passed: 'Verificação aprovada: {{command}} ({{durationMs}} ms)',
+    handedBack: 'A verificação falhou (código de saída {{exitCode}}); a saída voltou para o modelo corrigir.',
+    limitReached: 'A verificação falhou (código de saída {{exitCode}}); as tentativas desta execução acabaram.',
+    reported: 'A verificação falhou (código de saída {{exitCode}}); a devolução está desativada, então o modelo não foi solicitado a corrigir.',
+  },
 };

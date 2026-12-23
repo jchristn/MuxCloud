@@ -33,6 +33,11 @@ export interface Turn {
   attachments?: MuxAttachments;
   /** The text mux saved, when it differs from what is shown (a prompt with its mentioned files appended). */
   sentContent?: string;
+  /**
+   * On a user turn mux added inside a run (mux 3.1): `verify`, `stop_hook`, or `steering`. Such a turn belongs to the
+   * turn before it; only a user turn without an origin starts a turn (what Retry reruns).
+   */
+  origin?: string;
 }
 
 /** A pending tool approval, from an `approval_requested` frame (the chat stream event and the socket frame are the same). */
@@ -44,6 +49,16 @@ export interface PendingApproval {
   autoApproveSeconds: number;
   receivedAt: number;
   sessionId?: string;
+  /** mux 3.1: the allow-rule pattern "Always allow <pattern>" saves, when there is one. */
+  suggestedPattern?: string;
+  /** mux 3.1: the approval rule that asked, as mux names it. */
+  matchedRule?: string;
+  /**
+   * True when the machine's mux takes rule-saving answers (`always-tool`, `always-pattern`). mux 3.1 always writes the
+   * `suggestedPattern` and `matchedRule` keys (null when empty); an older mux writes neither and treats those answers
+   * as a denial, so the card must not offer them.
+   */
+  rulesSupported?: boolean;
 }
 
 /**
@@ -80,9 +95,21 @@ export function turnsFromDetail(detail: MuxSessionDetail | null): Turn[] {
       model: m.model ?? undefined,
       stats: m.stats ?? undefined,
       displayOnly: m.displayOnly,
+      origin: role === 'user' ? m.origin || (m.steering ? 'steering' : undefined) : undefined,
     });
   });
   return turns;
+}
+
+/**
+ * The key of the user turn Retry reruns: the last user turn the person typed (no origin), or null when there is none.
+ */
+export function retryTurnKey(turns: Turn[]): string | null {
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const x = turns[i];
+    if (x.role === 'user' && !x.origin && !x.pending && !x.card) return x.key;
+  }
+  return null;
 }
 
 /**
@@ -184,6 +211,9 @@ export function approvalFromFrame(frame: MuxWsFrame, now: number): PendingApprov
     autoApproveSeconds: Math.max(0, frame.toolAutoApproveSeconds ?? 0),
     receivedAt: now,
     sessionId: frame.sessionId,
+    suggestedPattern: frame.suggestedPattern || undefined,
+    matchedRule: frame.matchedRule || undefined,
+    rulesSupported: 'suggestedPattern' in frame || 'matchedRule' in frame,
   };
 }
 
@@ -194,10 +224,16 @@ export function secondsRemaining(approval: PendingApproval, now: number): number
 }
 
 /** Messages to send with the next turn, the way the local dashboard builds them (no pending or local-only turns). */
-export function historyForRequest(turns: Turn[]): { role: string; content: string; displayOnly?: boolean }[] {
+export function historyForRequest(turns: Turn[]): { role: string; content: string; displayOnly?: boolean; origin?: string }[] {
   return turns
     .filter((t) => !t.pending && !t.error && (t.role === 'user' || t.role === 'assistant' || (t.role === 'system' && t.displayOnly)))
-    .map((t) => (t.displayOnly ? { role: t.role, content: t.content, displayOnly: true } : { role: t.role, content: t.sentContent ?? t.content }));
+    .map((t) =>
+      t.displayOnly
+        ? { role: t.role, content: t.content, displayOnly: true }
+        : t.origin
+          ? { role: t.role, content: t.sentContent ?? t.content, origin: t.origin }
+          : { role: t.role, content: t.sentContent ?? t.content },
+    );
 }
 
 /**
@@ -233,6 +269,7 @@ export const SLASH_SCREENS: Record<string, string> = {
   skills: 'skills',
   subagents: 'subagents',
   pricing: 'pricing',
+  routing: 'routing',
   plugins: 'hooks',
   hooks: 'hooks',
   commands: 'commands',

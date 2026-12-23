@@ -405,4 +405,11 @@ export const jaParity: ParityCatalog = {
   common: {
     unsupported: 'このマシンの mux はまだこの機能に対応していません。使うにはマシンの mux を更新してください。',
   },
+  verify: {
+    started: '検証: {{command}} を実行中（{{attempt}} 回目）',
+    passed: '検証に合格: {{command}}（{{durationMs}} ms）',
+    handedBack: '検証に失敗しました（終了コード {{exitCode}}）。出力を修正のためモデルに戻しました。',
+    limitReached: '検証に失敗しました（終了コード {{exitCode}}）。この実行の試行回数を使い切りました。',
+    reported: '検証に失敗しました（終了コード {{exitCode}}）。差し戻しがオフのため、モデルに修正を依頼していません。',
+  },
 };

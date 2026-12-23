@@ -1,6 +1,8 @@
 import type { BaseCatalog, MobileCatalog } from './en';
 import { mergeCatalog } from './merge';
 import { jaParity } from './parity/ja';
+import { jaV31 } from './v31/ja';
+import { jaRouting } from './routing/ja';
 
 const base: BaseCatalog = {
   common: { back: '戻る', confirm: '確認', all: 'すべて', name: '名前', filter: '絞り込み', details: '詳細', less: '閉じる' },
@@ -47,4 +49,4 @@ const base: BaseCatalog = {
   secure: { revokeSessionTitle: '{{device}} からサインアウトしますか？', revokeSessionBody: 'そのデバイスでは再度サインインが必要になります。', turnOffTitle: '2 段階サインインをオフにしますか？', loadMore: 'さらに読み込む' },
 };
 
-export const ja: MobileCatalog = mergeCatalog(base, jaParity);
+export const ja: MobileCatalog = mergeCatalog(mergeCatalog(mergeCatalog(base, jaParity), jaV31), jaRouting);
