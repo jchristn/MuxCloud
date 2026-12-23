@@ -405,4 +405,11 @@ export const hiParity: ParityCatalog = {
   common: {
     unsupported: 'इस मशीन का mux अभी इसे सपोर्ट नहीं करता। इसे इस्तेमाल करने के लिए मशीन पर mux अपडेट करें।',
   },
+  verify: {
+    started: 'सत्यापन: {{command}} चल रहा है (प्रयास {{attempt}})',
+    passed: 'सत्यापन सफल: {{command}} ({{durationMs}} ms)',
+    handedBack: 'सत्यापन विफल (एग्ज़िट कोड {{exitCode}}); आउटपुट सुधार के लिए मॉडल को वापस भेजा गया।',
+    limitReached: 'सत्यापन विफल (एग्ज़िट कोड {{exitCode}}); इस रन के प्रयास खत्म हो गए।',
+    reported: 'सत्यापन विफल (एग्ज़िट कोड {{exitCode}}); वापस भेजना बंद है, इसलिए मॉडल से सुधार करने को नहीं कहा गया।',
+  },
 };

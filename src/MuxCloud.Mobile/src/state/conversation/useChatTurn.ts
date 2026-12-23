@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { ApiError, relayError } from '@dashboard/api';
 import type { AuthController } from '@/auth/AuthController';
 import { addQuestion } from '@/lib/questions';
+import { verifyNotice } from '@/lib/verifyNotice';
 import { applyChatEvent, historyForRequest, type PendingApproval, type Turn } from '@/lib/transcript';
 import { startChatStream, type ChatStreamEvent } from '@/relay/chatStream';
 import type { MachineApi } from '@/relay/machineApi';
@@ -136,6 +137,14 @@ export function useChatTurn(s: ConversationState, refs: ConversationRefs, ctx: C
           return at < 0 ? [...list, notice] : [...list.slice(0, at), notice, ...list.slice(at)];
         });
         return;
+      }
+      if (event.type === 'run_frame') {
+        const verify = verifyNotice(event.frame);
+        if (verify) {
+          const notice = noteTurn(t(verify.key, verify.values));
+          setTurns((list) => [...list, notice]);
+          return;
+        }
       }
       if (event.type === 'turn_completed' && event.reply.id && !sessionId) {
         s.setSessionId(event.reply.id);

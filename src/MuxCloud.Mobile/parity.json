@@ -20,6 +20,7 @@
     {"id": "chat.autoApprove", "view": "chat", "feature": "Auto-approve tools for the conversation (offered only when the machine allows remote tool approval)", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["getChatCapabilities"]},
     {"id": "chat.slashCommands", "view": "chat", "feature": "Chat commands with autocomplete (/?, /new, /stats, /cwd, /memory, /undo, /effort, /endpoint, screen shortcuts and aliases)", "status": "implemented", "screen": "components/ConversationView.tsx"},
     {"id": "chat.skills", "view": "chat", "feature": "/<skill> expansion", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["expandSkill"]},
+    {"id": "chat.verify", "view": "chat", "feature": "Verify command notices (started, passed, handed back, limit reached, reported)", "status": "implemented", "screen": "state/conversation/useChatTurn.ts", "api": ["WS verify_started", "WS verify_completed"]},
     {"id": "chat.mirror", "view": "chat", "feature": "Live mirror of runs started on other surfaces", "status": "implemented", "screen": "components/ConversationView.tsx", "api": ["WS subscribe sessionId"]},
     {"id": "chat.stats", "view": "chat", "feature": "Per-turn details and a conversation stats sheet (tokens per turn, TTFT and latency percentiles, Copy JSON)", "status": "implemented", "screen": "components/TurnView.tsx", "api": ["getRun", "getUsageSummary"]},
     {"id": "chat.newChat", "view": "chat", "feature": "New conversation", "status": "implemented", "screen": "app/(app)/machines/[machineId]/new.tsx"},

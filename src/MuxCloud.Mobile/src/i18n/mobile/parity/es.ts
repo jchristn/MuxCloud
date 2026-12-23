@@ -405,4 +405,11 @@ export const esParity: ParityCatalog = {
   common: {
     unsupported: 'El mux de esta máquina todavía no admite esto. Actualiza mux en la máquina para usarlo.',
   },
+  verify: {
+    started: 'Verificación: ejecutando {{command}} (intento {{attempt}})',
+    passed: 'Verificación correcta: {{command}} ({{durationMs}} ms)',
+    handedBack: 'La verificación falló (código de salida {{exitCode}}); la salida volvió al modelo para que lo corrija.',
+    limitReached: 'La verificación falló (código de salida {{exitCode}}); se agotaron los intentos de esta ejecución.',
+    reported: 'La verificación falló (código de salida {{exitCode}}); la devolución está desactivada, así que no se pidió al modelo que lo corrija.',
+  },
 };

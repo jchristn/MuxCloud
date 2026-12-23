@@ -408,4 +408,11 @@ export const enParity = {
   common: {
     unsupported: 'This machine\'s mux doesn\'t support this yet. Update mux on the machine to use it.',
   },
+  verify: {
+    started: 'Verify: running {{command}} (attempt {{attempt}})',
+    passed: 'Verify passed: {{command}} ({{durationMs}} ms)',
+    handedBack: 'Verify failed (exit code {{exitCode}}); the output went back to the model to fix.',
+    limitReached: 'Verify failed (exit code {{exitCode}}); the attempt limit for this run is used up.',
+    reported: 'Verify failed (exit code {{exitCode}}); hand-back is off, so the model was not asked to fix it.',
+  },
 };
