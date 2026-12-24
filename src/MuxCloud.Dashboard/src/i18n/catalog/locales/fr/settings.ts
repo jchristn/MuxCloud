@@ -124,7 +124,7 @@ export const settings: Translated<SettingsArea> = {
       signup_blockedEmailDomains: 'Domaines e-mail bloqués',
       signup_allowedEmailDomains: 'Domaines e-mail autorisés',
       notifications_recipients: 'Adresses e-mail des opérateurs',
-      notifications_signupAlertsPerHour: 'Alertes d\'inscription par heure',
+      notifications_signupAlertsPerHour: "Alertes d'inscription par heure",
       notifications_dailyDigest: 'Envoyer un résumé quotidien',
       notifications_digestHourUtc: 'Heure du résumé (UTC)',
       tunnel_heartbeatSeconds: 'Intervalle de pulsation (secondes)',
