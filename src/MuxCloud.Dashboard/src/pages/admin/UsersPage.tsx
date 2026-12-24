@@ -158,6 +158,12 @@ function EditUserModal({
           <dl className="kv">
             <dt>{t('common.email')}</dt>
             <dd>{user.email}</dd>
+            {user.signupIp ? (
+              <>
+                <dt>{t('admin.colSignupIp')}</dt>
+                <dd>{user.signupIp}</dd>
+              </>
+            ) : null}
           </dl>
           <div className="form-grid">
             <div className="field">
@@ -280,6 +286,13 @@ export function UsersPage() {
       sortKey: 'createdUtc',
       className: 'nowrap',
       render: (u) => formatDateTime(locale, u.createdUtc),
+    },
+    {
+      id: 'signupIp',
+      header: t('admin.colSignupIp'),
+      defaultHidden: true,
+      className: 'nowrap',
+      render: (u) => u.signupIp ?? '',
     },
   ];
 

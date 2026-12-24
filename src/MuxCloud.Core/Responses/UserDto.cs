@@ -82,6 +82,12 @@ namespace MuxCloud.Core.Responses
         [JsonPropertyName("locale")]
         public string Locale { get; set; } = "en";
 
+        /// <summary>
+        /// IP address the user signed up from, or null when unknown.
+        /// </summary>
+        [JsonPropertyName("signupIp")]
+        public string? SignupIp { get; set; } = null;
+
         #endregion
     }
 }

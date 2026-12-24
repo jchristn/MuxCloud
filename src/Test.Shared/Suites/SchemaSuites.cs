@@ -92,7 +92,9 @@ namespace Test.Shared.Suites
                         TestAssert.True(owner != null && owner.Role == "owner" && owner.Active && owner.Id == "tmb_legacy", "each user owns their personal tenant");
                         TestAssert.True((await db.Tenants.ReadAsync("ten_legacy", token).ConfigureAwait(false))!.IsPersonal, "a user's tenant becomes personal");
                         TestAssert.Equal("usr_legacy", machine!.EnrolledByUserId, "machines record who enrolled them");
-                        TestAssert.True(!(await db.Users.ReadAsync("usr_legacy", token).ConfigureAwait(false))!.MfaEnabled, "users start without MFA");
+                        User? user = await db.Users.ReadAsync("usr_legacy", token).ConfigureAwait(false);
+                        TestAssert.True(!user!.MfaEnabled, "users start without MFA");
+                        TestAssert.Equal("203.0.113.7", user.SignupIp, "signup address backfilled from the audit log");
                     }
 
                     TestDatabase.ReleasePools();
@@ -229,6 +231,12 @@ namespace Test.Shared.Suites
             {
                 ["id"] = "aud_legacy", ["tenant_id"] = "ten_legacy", ["user_id"] = "usr_legacy", ["event_type"] = "legacy", ["result"] = "success", ["reason"] = String.Empty,
                 ["resource_type"] = String.Empty, ["resource_id"] = String.Empty, ["source_ip"] = String.Empty, ["user_agent"] = String.Empty, ["request_id"] = String.Empty,
+                ["message"] = String.Empty, ["created_utc"] = _Created
+            }, token).ConfigureAwait(false);
+            await InsertAsync(db, "audit_records", new Dictionary<string, object?>
+            {
+                ["id"] = "aud_signup", ["tenant_id"] = "ten_legacy", ["user_id"] = "usr_legacy", ["event_type"] = "auth.signup", ["result"] = "success", ["reason"] = String.Empty,
+                ["resource_type"] = "user", ["resource_id"] = "usr_legacy", ["source_ip"] = "203.0.113.7", ["user_agent"] = String.Empty, ["request_id"] = String.Empty,
                 ["message"] = String.Empty, ["created_utc"] = _Created
             }, token).ConfigureAwait(false);
         }

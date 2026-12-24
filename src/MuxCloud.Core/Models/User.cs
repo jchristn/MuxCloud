@@ -130,6 +130,11 @@ namespace MuxCloud.Core.Models
             set { _Locale = SupportedLocales.Normalize(value); }
         }
 
+        /// <summary>
+        /// IP address the user signed up from, at most 64 characters. Empty for users that did not sign up themselves.
+        /// </summary>
+        public string SignupIp { get; set; } = String.Empty;
+
         #endregion
 
         #region Private-Members

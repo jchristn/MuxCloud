@@ -2189,11 +2189,12 @@ The admin routes and `GET /v3.0/api/account` return this shape:
   "accountId": "acct_...",
   "lastLoginUtc": "2026-11-18T09:00:00.0000000Z",
   "createdUtc": "2026-11-17T18:00:00.0000000Z",
-  "locale": "en"
+  "locale": "en",
+  "signupIp": "203.0.113.9"
 }
 ```
 
-`active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in. `locale` is the language of the user's email (see signup).
+`active: false` means the user cannot sign in and their machines cannot connect. `lastLoginUtc` is omitted until the first sign in. `locale` is the language of the user's email (see signup). `signupIp` is the IP address the user signed up from, omitted when unknown (users created by the server, and users who signed up before 3.1.1 whose audit record is gone).
 
 ### Entitlement override
 

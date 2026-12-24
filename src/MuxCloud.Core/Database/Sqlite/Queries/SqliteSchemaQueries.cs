@@ -259,7 +259,9 @@ namespace MuxCloud.Core.Database.Sqlite.Queries
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3())),
                 new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(SqliteMigration4Queries.Statements())),
                 new SchemaMigration(5, "User locale", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'en'" })),
-                new SchemaMigration(6, "Index invitations by sender", new List<string> { "CREATE INDEX IF NOT EXISTS ix_invitations_sender ON invitations (invited_by_user_id, created_utc)" })
+                new SchemaMigration(6, "Index invitations by sender", new List<string> { "CREATE INDEX IF NOT EXISTS ix_invitations_sender ON invitations (invited_by_user_id, created_utc)" }),
+                // Existing users get the address their signup was audited with.
+                new SchemaMigration(7, "User signup address", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN signup_ip TEXT NOT NULL DEFAULT ''", "UPDATE users SET signup_ip = COALESCE((SELECT MAX(a.source_ip) FROM audit_records a WHERE a.event_type = 'auth.signup' AND a.resource_id = users.id), '') WHERE signup_ip = ''" }))
             };
         }
 
