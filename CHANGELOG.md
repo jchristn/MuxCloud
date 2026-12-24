@@ -6,6 +6,29 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-24
+
+Protection against automated signups that use up the email quota.
+
+### Added
+
+- Accounts not verified within 60 minutes of signing up are deleted, and the verification link stops working at the
+  same moment (`Signup.UnverifiedLifetimeMinutes`; links used to last 48 hours). Accounts that ever signed in,
+  administrators, and protected users are never deleted this way. **Upgrading deletes existing accounts that were never
+  verified and never used** when `Auth.RequireEmailVerification` is on.
+- One signup per hour from one IP address (one /64 for IPv6) and for one email address (`Signup.MaxPerAddressPerHour`).
+- Signup refuses disposable email providers and domains that cannot receive email (`Signup.ScreenEmailDomains`,
+  `BlockedEmailDomains`, `AllowedEmailDomains`). A failed DNS lookup never refuses a signup.
+- Limits on the verification and reset email a signed-out visitor can cause (`Email.AnonymousPerRecipientPerHour`,
+  `Email.AnonymousPerHour`).
+- Operator notifications: an email for each signup and a daily digest of signups, verifications, expired accounts, and
+  email sent (`Notifications`). Off until `Notifications.Recipients` is set.
+
+### Fixed
+
+- Behind a load balancer, the client IP is the last `X-Forwarded-For` entry. The first one, used before, is supplied by
+  the client, so per-IP limits could be avoided by forging it.
+
 ### Changed
 
 - The release workflow no longer publishes the server image. It still builds and smoke-tests it on both architectures;

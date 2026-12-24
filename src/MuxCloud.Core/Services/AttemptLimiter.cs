@@ -89,14 +89,7 @@ namespace MuxCloud.Core.Services
             AttemptState state = _States.GetOrAdd(key, (string k) => new AttemptState());
             lock (state)
             {
-                DateTime now = DateTime.UtcNow;
-                state.Attempts.RemoveAll((DateTime t) => now - t > Window);
-                state.Attempts.Add(now);
-                if (state.Attempts.Count >= MaxAttempts)
-                {
-                    state.LockedUntilUtc = now + Lockout;
-                    state.Attempts.Clear();
-                }
+                Record(state, DateTime.UtcNow);
             }
         }
 
@@ -109,9 +102,44 @@ namespace MuxCloud.Core.Services
         /// <returns>True when allowed.</returns>
         public bool TryConsume(string key, out int retryAfterSeconds)
         {
-            if (IsLocked(key, out retryAfterSeconds)) return false;
-            RecordFailure(key);
-            return true;
+            Prune();
+            retryAfterSeconds = 0;
+            AttemptState state = _States.GetOrAdd(key, (string k) => new AttemptState());
+            lock (state)
+            {
+                DateTime now = DateTime.UtcNow;
+                if (state.LockedUntilUtc.HasValue && state.LockedUntilUtc.Value > now)
+                {
+                    retryAfterSeconds = (int)Math.Ceiling((state.LockedUntilUtc.Value - now).TotalSeconds);
+                    return false;
+                }
+
+                Record(state, now);
+                return true;
+            }
+        }
+
+        /// <summary>
+        /// Give back one attempt consumed by <see cref="TryConsume"/>. Attempts consumed before it stay counted.
+        /// </summary>
+        /// <param name="key">Key.</param>
+        public void Refund(string key)
+        {
+            if (!_States.TryGetValue(key, out AttemptState? state)) return;
+            lock (state)
+            {
+                if (state.LockedUntilUtc.HasValue)
+                {
+                    // Reaching the limit cleared the attempts that led to it.
+                    state.LockedUntilUtc = null;
+                    state.Attempts.Clear();
+                    for (int i = 0; i < MaxAttempts - 1; i++) state.Attempts.Add(DateTime.UtcNow);
+                }
+                else if (state.Attempts.Count > 0)
+                {
+                    state.Attempts.RemoveAt(state.Attempts.Count - 1);
+                }
+            }
         }
 
         /// <summary>
@@ -126,6 +154,16 @@ namespace MuxCloud.Core.Services
         #endregion
 
         #region Private-Methods
+
+        // Call with the state locked.
+        private void Record(AttemptState state, DateTime now)
+        {
+            state.Attempts.RemoveAll((DateTime t) => now - t > Window);
+            state.Attempts.Add(now);
+            if (state.Attempts.Count < MaxAttempts) return;
+            state.LockedUntilUtc = now + Lockout;
+            state.Attempts.Clear();
+        }
 
         private void Prune()
         {

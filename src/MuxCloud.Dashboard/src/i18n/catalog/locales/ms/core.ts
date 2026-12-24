@@ -178,6 +178,8 @@ export const core: Translated<CoreArea> = {
       Required: 'Medan ini wajib diisi.',
       Invalid: 'Nilai ini tidak sah.',
       InvalidEmail: 'Masukkan alamat e-mel seperti nama@example.com.',
+      DisposableEmail: 'Penyedia e-mel ini tidak diterima. Gunakan alamat e-mel tetap.',
+      UndeliverableEmail: 'Domain ini tidak boleh menerima e-mel. Semak alamat itu.',
       InvalidTimestamp: 'Masukkan tarikh dan masa yang sah.',
       InvalidJson: 'Permintaan ini bukan JSON yang sah.',
       InvalidType: 'Jenis nilai ini salah.',

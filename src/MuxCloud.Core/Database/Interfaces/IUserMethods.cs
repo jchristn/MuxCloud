@@ -71,6 +71,15 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<PagedResult<User>> EnumerateAsync(string? emailContains, ListQuery query, CancellationToken token = default);
 
         /// <summary>
+        /// List users who never verified their email and never signed in, created at or before a time, oldest first.
+        /// Administrators and protected users are left out.
+        /// </summary>
+        /// <param name="createdUtc">Latest creation time, UTC.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Users.</returns>
+        Task<List<User>> ListNeverVerifiedAsync(DateTime createdUtc, CancellationToken token = default);
+
+        /// <summary>
         /// Count users.
         /// </summary>
         /// <param name="token">Cancellation token.</param>

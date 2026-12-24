@@ -24,7 +24,7 @@ namespace MuxCloud.Email.Localization
             { "verify_email.heading", "Sahkan alamat e-mel anda" },
             { "verify_email.intro", "Terima kasih kerana mendaftar untuk Mux Cloud. Sahkan alamat ini dan anda boleh menyambungkan mesin anda serta menggunakan mux dari pelayar atau telefon anda." },
             { "verify_email.button", "Sahkan e-mel" },
-            { "verify_email.expiry", "Pautan ini hanya boleh digunakan sekali dan tamat tempoh dalam 48 jam. Jika anda tidak mencipta akaun, abaikan e-mel ini." },
+            { "verify_email.expiry", "Pautan ini hanya boleh digunakan sekali. Akaun yang tidak disahkan dalam masa {minutes} minit selepas mendaftar akan dipadamkan. Jika anda tidak mencipta akaun, abaikan e-mel ini." },
             { "welcome.subject", "Selamat datang ke Mux Cloud" },
             { "welcome.preheader", "Sambungkan mesin dan teruskan perbualan anda di mana-mana sahaja." },
             { "welcome.heading", "Anda sudah sedia" },

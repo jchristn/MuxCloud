@@ -167,7 +167,7 @@ Anonymous.
 
 ### `POST /v3.0/api/auth/signup`
 
-Anonymous. Creates a user with a personal tenant and account. The user is inactive until the email is verified. A verification email is sent.
+Anonymous. Creates a user with a personal tenant and account, and sends a verification email. The user cannot sign in until the email is verified, and is deleted if that does not happen in time (`Signup.UnverifiedLifetimeMinutes`, 60 minutes by default). One account can be created per hour from one IP address (one /64 for IPv6) and for one email address (`Signup.MaxPerAddressPerHour`).
 
 Request:
 
@@ -199,11 +199,11 @@ Responses:
 { "userId": "usr_01JD...", "email": "ada@example.com", "status": "pending_verification" }
 ```
 
-`400 BadRequest`, `409 EmailInUse`, `429 TooManyAttempts`.
+`400 BadRequest`, with `detailCode` `DisposableEmail` for a throwaway email provider or `UndeliverableEmail` for a domain that cannot receive email; `409 EmailInUse`; `429 TooManyAttempts`.
 
 ### `POST /v3.0/api/auth/verify`
 
-Anonymous. Confirms an email address with the token from the verification email. Tokens are single use and expire after 48 hours.
+Anonymous. Confirms an email address with the token from the verification email. Tokens are single use and stop working when the unverified account is due to be deleted, 60 minutes after signup by default.
 
 ```json
 { "token": "evf_..." }
@@ -224,7 +224,7 @@ Anonymous. Sends a new verification email if the address belongs to an unverifie
 { "email": "ada@example.com" }
 ```
 
-`202 { "accepted": true }`. `429 TooManyAttempts`.
+`202 { "accepted": true }`. `429 TooManyAttempts`, also after 3 verification and reset emails for one address in an hour, whether or not it has an account.
 
 ### `POST /v3.0/api/auth/login`
 
@@ -330,7 +330,7 @@ Anonymous. Emails a reset link (valid for 1 hour) if the address belongs to a us
 { "email": "ada@example.com" }
 ```
 
-`202 { "accepted": true }`.
+`202 { "accepted": true }`. `429 TooManyAttempts`, also after 3 verification and reset emails for one address in an hour, whether or not it has an account.
 
 ### `POST /v3.0/api/auth/password/reset`
 

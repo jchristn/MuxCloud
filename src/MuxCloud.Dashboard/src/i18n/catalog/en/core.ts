@@ -180,6 +180,8 @@ export const core = {
       Required: 'This field is required.',
       Invalid: 'This value is not valid.',
       InvalidEmail: 'Enter an email address like name@example.com.',
+      DisposableEmail: 'This email provider is not accepted. Use a permanent email address.',
+      UndeliverableEmail: 'This email domain cannot receive email. Check the address.',
       InvalidTimestamp: 'Enter a valid date and time.',
       InvalidJson: 'The request is not valid JSON.',
       InvalidType: 'This value has the wrong type.',

@@ -192,6 +192,8 @@ export const core: Translated<CoreArea> = {
       Required: 'هذا الحقل مطلوب.',
       Invalid: 'هذه القيمة غير صالحة.',
       InvalidEmail: 'أدخل عنوان بريد إلكتروني مثل name@example.com.',
+      DisposableEmail: 'مزوّد البريد هذا غير مقبول. استخدم عنوانًا دائمًا.',
+      UndeliverableEmail: 'لا يمكن لهذا النطاق استقبال البريد. تحقق من العنوان.',
       InvalidTimestamp: 'أدخل تاريخًا ووقتًا صالحين.',
       InvalidJson: 'الطلب ليس JSON صالحًا.',
       InvalidType: 'نوع هذه القيمة غير صحيح.',

@@ -150,10 +150,23 @@ namespace MuxCloud.Core.Settings
                 Text("email.fromAddress", Live, s => s.Email.FromAddress, (s, v) => s.Email.FromAddress = v, "Sender address.", SettingsTextFormatEnum.Email, null),
                 Text("email.supportAddress", Restart, s => s.Email.SupportAddress, (s, v) => s.Email.SupportAddress = v, "Support address shown in every footer.", SettingsTextFormatEnum.Email, null),
                 Text("email.logoUrl", Restart, s => s.Email.LogoUrl, (s, v) => s.Email.LogoUrl = v, "Absolute logo URL used in messages.", SettingsTextFormatEnum.Url, null),
+                Number("email.anonymousPerRecipientPerHour", Restart, 1, 1000, s => s.Email.AnonymousPerRecipientPerHour, (s, v) => s.Email.AnonymousPerRecipientPerHour = (int)v, "Verification and password reset emails one address may be sent per hour by signed-out requests.", null),
+                Number("email.anonymousPerHour", Restart, 1, 100000, s => s.Email.AnonymousPerHour, (s, v) => s.Email.AnonymousPerHour = (int)v, "Verification emails, and separately password reset emails, sent per hour for signed-out requests across the service.", null),
                 Text("email.file.directory", Restart, s => s.Email.File.Directory, (s, v) => s.Email.File.Directory = v, "Folder that receives rendered messages (File provider).", SettingsTextFormatEnum.NotBlank, null),
                 Text("email.mailgun.domain", Live, s => s.Email.Mailgun.Domain, (s, v) => s.Email.Mailgun.Domain = v, "Mailgun sending domain.", SettingsTextFormatEnum.Hostname, "MUXCLOUD_MAILGUN_DOMAIN"),
                 Secret("email.mailgun.apiKey", Live, s => s.Email.Mailgun.ApiKey, (s, v) => s.Email.Mailgun.ApiKey = v, "Mailgun API key.", SettingsTextFormatEnum.Any, "MUXCLOUD_MAILGUN_API_KEY"),
                 Text("email.mailgun.baseUrl", Live, s => s.Email.Mailgun.BaseUrl, (s, v) => s.Email.Mailgun.BaseUrl = v, "Mailgun API base URL (https://api.eu.mailgun.net/v3/ for the EU region).", SettingsTextFormatEnum.Url, null),
+
+                Number("signup.maxPerAddressPerHour", Restart, 1, 100000, s => s.Signup.MaxPerAddressPerHour, (s, v) => s.Signup.MaxPerAddressPerHour = (int)v, "Accounts created per hour from one IP address, and for one email address.", null),
+                Number("signup.unverifiedLifetimeMinutes", Live, 5, 43200, s => s.Signup.UnverifiedLifetimeMinutes, (s, v) => s.Signup.UnverifiedLifetimeMinutes = (int)v, "Minutes an account may stay unverified before it is deleted.", null),
+                Flag("signup.screenEmailDomains", Live, s => s.Signup.ScreenEmailDomains, (s, v) => s.Signup.ScreenEmailDomains = v, "Refuse disposable email providers and domains that cannot receive email.", null),
+                Domains("signup.blockedEmailDomains", s => s.Signup.BlockedEmailDomains, (s, v) => s.Signup.BlockedEmailDomains = v, "Extra email domains refused at signup, with their subdomains."),
+                Domains("signup.allowedEmailDomains", s => s.Signup.AllowedEmailDomains, (s, v) => s.Signup.AllowedEmailDomains = v, "Email domains always accepted at signup, with their subdomains."),
+
+                new SettingsField("notifications.recipients", SettingsFieldTypeEnum.StringList, Live, s => new List<string>(s.Notifications.Recipients), (s, v) => s.Notifications.Recipients = new List<string>((List<string>)v!), "Addresses that receive signup alerts and the daily digest. Empty turns both off.", format: SettingsTextFormatEnum.Email),
+                Number("notifications.signupAlertsPerHour", Live, 0, 1000, s => s.Notifications.SignupAlertsPerHour, (s, v) => s.Notifications.SignupAlertsPerHour = (int)v, "Signup alerts per hour; further signups are reported in one summary. 0 turns alerts off.", null),
+                Flag("notifications.dailyDigest", Live, s => s.Notifications.DailyDigest, (s, v) => s.Notifications.DailyDigest = v, "Send a daily digest of signups, verifications, expired signups, and email sent.", null),
+                Number("notifications.digestHourUtc", Live, 0, 23, s => s.Notifications.DigestHourUtc, (s, v) => s.Notifications.DigestHourUtc = (int)v, "Hour of the day, UTC, at which the digest is sent.", null),
 
                 Number("tunnel.heartbeatSeconds", Live, 5, 300, s => s.Tunnel.HeartbeatSeconds, (s, v) => s.Tunnel.HeartbeatSeconds = (int)v, "Heartbeat interval sent to machines, in seconds. Applies to new tunnels.", null),
                 Number("tunnel.missedHeartbeats", Live, 1, 20, s => s.Tunnel.MissedHeartbeats, (s, v) => s.Tunnel.MissedHeartbeats = (int)v, "Unanswered pings before a tunnel is considered dead.", null),
@@ -195,6 +208,11 @@ namespace MuxCloud.Core.Settings
         private static SettingsField Text(string path, SettingsApplyModeEnum mode, Func<MuxCloudSettings, string> get, Action<MuxCloudSettings, string> set, string description, SettingsTextFormatEnum format, string? env)
         {
             return new SettingsField(path, SettingsFieldTypeEnum.String, mode, s => get(s), (s, v) => set(s, ((string?)v ?? String.Empty).Trim()), description, format: format, environmentVariable: env);
+        }
+
+        private static SettingsField Domains(string path, Func<MuxCloudSettings, List<string>> get, Action<MuxCloudSettings, List<string>> set, string description)
+        {
+            return new SettingsField(path, SettingsFieldTypeEnum.StringList, Live, s => new List<string>(get(s)), (s, v) => set(s, new List<string>((List<string>)v!)), description, format: SettingsTextFormatEnum.Hostname);
         }
 
         private static SettingsField Secret(string path, SettingsApplyModeEnum mode, Func<MuxCloudSettings, string> get, Action<MuxCloudSettings, string> set, string description, SettingsTextFormatEnum format, string? env)

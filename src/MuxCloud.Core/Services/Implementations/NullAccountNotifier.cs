@@ -1,5 +1,6 @@
 namespace MuxCloud.Core.Services.Implementations
 {
+    using System;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Models;
@@ -62,6 +63,24 @@ namespace MuxCloud.Core.Services.Implementations
 
         /// <inheritdoc />
         public Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default)
+        {
+            return Task.FromResult(false);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupAlertAsync(string to, User user, string sourceIp, CancellationToken token = default)
+        {
+            return Task.FromResult(false);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupSummaryAsync(string to, int count, DateTime sinceUtc, CancellationToken token = default)
+        {
+            return Task.FromResult(false);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupDigestAsync(string to, SignupDigest digest, CancellationToken token = default)
         {
             return Task.FromResult(false);
         }

@@ -33,6 +33,7 @@ namespace Test.Shared
                     CredentialSuites.Credential(),
                     MfaSuites.Mfa(),
                     AccountSuites.Accounts(),
+                    SignupAbuseSuites.SignupAbuse(),
                     EmailSuites.Email(),
                     LocalizationSuites.Localization(),
                     TelemetrySuites.Telemetry(),

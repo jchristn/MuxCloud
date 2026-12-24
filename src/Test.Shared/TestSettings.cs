@@ -40,6 +40,10 @@ namespace Test.Shared
             settings.Auth.PasswordIterations = 1000;
             settings.Auth.AnonymousRequestsPerHour = 1000;
             settings.Auth.IpAuthRequestsPerWindow = 1000;
+            settings.Signup.MaxPerAddressPerHour = 1000;
+            settings.Signup.ScreenEmailDomains = false;
+            settings.Email.AnonymousPerRecipientPerHour = 1000;
+            settings.Email.AnonymousPerHour = 1000;
             settings.Admin.Email = AdminEmail;
             settings.Admin.Password = AdminPassword;
             settings.Email.Provider = EmailProviderEnum.File;

@@ -37,6 +37,12 @@ namespace MuxCloud.Email
         /// </summary>
         public Action<string>? Log { get; set; } = null;
 
+        /// <summary>
+        /// Called after each attempt with the recipient, the template key, and the result (success, failure, or skipped), or
+        /// null. Exceptions it throws are logged.
+        /// </summary>
+        public Func<string, string, string, Task>? Recorder { get; set; } = null;
+
         #endregion
 
         #region Private-Members
@@ -125,6 +131,7 @@ namespace MuxCloud.Email
                 {
                     bool sent = await DeliverAsync(to, template, token).ConfigureAwait(false);
                     IntegrationMetrics.Email(template.Key, Provider.Name, sent ? "sent" : "skipped", Stopwatch.GetElapsedTime(started).TotalSeconds);
+                    await RecordAsync(to, template.Key, sent ? "success" : "skipped").ConfigureAwait(false);
                     return sent;
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested)
@@ -136,6 +143,7 @@ namespace MuxCloud.Email
                     IntegrationMetrics.Email(template.Key, Provider.Name, "failed", Stopwatch.GetElapsedTime(started).TotalSeconds);
                     MuxCloudTelemetry.Fail(span, e.GetType().Name);
                     Log?.Invoke("email " + template.Key + " via " + Provider.Name + " failed: " + e.Message);
+                    await RecordAsync(to, template.Key, "failure").ConfigureAwait(false);
                     return false;
                 }
             }
@@ -145,7 +153,7 @@ namespace MuxCloud.Email
         public Task SendVerificationAsync(User user, string link, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(user);
-            return SendAsync(user.Email, new VerifyEmailEmail { Locale = user.Locale, FirstName = user.FirstName, Link = link }, token);
+            return SendAsync(user.Email, new VerifyEmailEmail { Locale = user.Locale, FirstName = user.FirstName, Link = link, LifetimeMinutes = _Settings.Signup.UnverifiedLifetimeMinutes }, token);
         }
 
         /// <inheritdoc />
@@ -215,9 +223,42 @@ namespace MuxCloud.Email
             return SendAsync(to, new AdminTestEmail { Locale = locale, NodeId = _Settings.Server.NodeId, Provider = Provider.Name }, token);
         }
 
+        /// <inheritdoc />
+        public Task<bool> SendSignupAlertAsync(string to, User user, string sourceIp, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            return SendAsync(to, new SignupAlertEmail { Email = user.Email, Name = user.FirstName + " " + user.LastName, SourceIp = sourceIp ?? String.Empty, CreatedUtc = user.CreatedUtc, PendingVerification = user.EmailVerifiedUtc == null }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupSummaryAsync(string to, int count, DateTime sinceUtc, CancellationToken token = default)
+        {
+            return SendAsync(to, new SignupSummaryEmail { Count = count, SinceUtc = sinceUtc }, token);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupDigestAsync(string to, SignupDigest digest, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(digest);
+            return SendAsync(to, new SignupDigestEmail { Digest = digest }, token);
+        }
+
         #endregion
 
         #region Private-Methods
+
+        private async Task RecordAsync(string to, string key, string result)
+        {
+            if (Recorder == null) return;
+            try
+            {
+                await Recorder(to.Trim(), key, result).ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                Log?.Invoke("recording email " + key + " failed: " + e.Message);
+            }
+        }
 
         private async Task<bool> DeliverAsync(string to, EmailTemplate template, CancellationToken token)
         {

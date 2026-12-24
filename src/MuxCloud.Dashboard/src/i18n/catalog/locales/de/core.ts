@@ -181,6 +181,8 @@ export const core: Translated<CoreArea> = {
       Required: 'Dieses Feld ist erforderlich.',
       Invalid: 'Dieser Wert ist ungültig.',
       InvalidEmail: 'Gib eine E-Mail-Adresse wie name@example.com ein.',
+      DisposableEmail: 'Dieser E-Mail-Anbieter wird nicht akzeptiert. Verwende eine dauerhafte Adresse.',
+      UndeliverableEmail: 'Diese Domain kann keine E-Mails empfangen. Prüfe die Adresse.',
       InvalidTimestamp: 'Gib ein gültiges Datum mit Uhrzeit ein.',
       InvalidJson: 'Die Anfrage ist kein gültiges JSON.',
       InvalidType: 'Dieser Wert hat den falschen Typ.',

@@ -8,9 +8,10 @@ namespace MuxCloud.Core.Services
     using MuxCloud.Core.Exceptions;
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Security;
+    using MuxCloud.Core.Settings;
 
     /// <summary>
-    /// Single-use tokens: email verification (valid 48 hours), password reset (valid 1 hour), and the sign-in steps for
+    /// Single-use tokens: email verification (valid 1 hour unless settings say otherwise), password reset (valid 1 hour), and the sign-in steps for
     /// tenant selection and MFA (valid 5 minutes each). Only the SHA-256 hash of a token is stored.
     /// Thread safety: safe to call concurrently.
     /// </summary>
@@ -19,7 +20,7 @@ namespace MuxCloud.Core.Services
         #region Private-Members
 
         private readonly DatabaseDriverBase _Db;
-        private static readonly TimeSpan _VerificationLifetime = TimeSpan.FromHours(48);
+        private readonly SignupSettings _Signup;
         private static readonly TimeSpan _ResetLifetime = TimeSpan.FromHours(1);
         private static readonly TimeSpan _SignInStepLifetime = TimeSpan.FromMinutes(5);
 
@@ -31,11 +32,13 @@ namespace MuxCloud.Core.Services
         /// Instantiate.
         /// </summary>
         /// <param name="db">Database.</param>
+        /// <param name="signup">Signup settings, whose unverified lifetime is the lifetime of verification tokens, or null for the defaults.</param>
         /// <exception cref="ArgumentNullException">db is null.</exception>
-        public OneTimeTokenService(DatabaseDriverBase db)
+        public OneTimeTokenService(DatabaseDriverBase db, SignupSettings? signup = null)
         {
             ArgumentNullException.ThrowIfNull(db);
             _Db = db;
+            _Signup = signup ?? new SignupSettings();
         }
 
         #endregion
@@ -85,9 +88,9 @@ namespace MuxCloud.Core.Services
         /// </summary>
         /// <param name="purpose">Purpose.</param>
         /// <returns>Lifetime.</returns>
-        public static TimeSpan Lifetime(OneTimeTokenPurposeEnum purpose)
+        public TimeSpan Lifetime(OneTimeTokenPurposeEnum purpose)
         {
-            if (purpose == OneTimeTokenPurposeEnum.EmailVerification) return _VerificationLifetime;
+            if (purpose == OneTimeTokenPurposeEnum.EmailVerification) return TimeSpan.FromMinutes(_Signup.UnverifiedLifetimeMinutes);
             if (purpose == OneTimeTokenPurposeEnum.PasswordReset) return _ResetLifetime;
             return _SignInStepLifetime;
         }

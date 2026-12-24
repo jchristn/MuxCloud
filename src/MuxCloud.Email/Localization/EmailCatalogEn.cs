@@ -24,7 +24,7 @@ namespace MuxCloud.Email.Localization
             { "verify_email.heading", "Confirm your email address" },
             { "verify_email.intro", "Thanks for signing up for Mux Cloud. Confirm this address and you can connect your machines and use mux from your browser or phone." },
             { "verify_email.button", "Confirm email" },
-            { "verify_email.expiry", "The link works once and expires in 48 hours. If you did not create an account, ignore this email." },
+            { "verify_email.expiry", "The link works once. Accounts not confirmed within {minutes} minutes of signing up are deleted. If you did not create an account, ignore this email." },
             { "welcome.subject", "Welcome to Mux Cloud" },
             { "welcome.preheader", "Connect a machine and pick up your conversations anywhere." },
             { "welcome.heading", "You are all set" },

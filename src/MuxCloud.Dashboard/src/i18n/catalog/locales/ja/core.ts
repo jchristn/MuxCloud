@@ -177,6 +177,8 @@ export const core: Translated<CoreArea> = {
       Required: 'この項目は必須です。',
       Invalid: 'この値は正しくありません。',
       InvalidEmail: 'name@example.com のような形式でメールアドレスを入力してください。',
+      DisposableEmail: 'このメールプロバイダーは利用できません。恒久的なアドレスを使用してください。',
+      UndeliverableEmail: 'このドメインはメールを受信できません。アドレスを確認してください。',
       InvalidTimestamp: '正しい日時を入力してください。',
       InvalidJson: 'リクエストが正しい JSON ではありません。',
       InvalidType: 'この値の型が正しくありません。',

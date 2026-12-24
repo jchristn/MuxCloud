@@ -2,6 +2,7 @@ namespace MuxCloud.Email.Templates
 {
     using System;
     using System.Collections.Generic;
+    using System.Globalization;
     using MuxCloud.Email.Blocks;
 
     /// <summary>
@@ -21,6 +22,11 @@ namespace MuxCloud.Email.Templates
         /// </summary>
         public string Link { get; set; } = String.Empty;
 
+        /// <summary>
+        /// Minutes after signup at which an unverified account is deleted. Default 60.
+        /// </summary>
+        public int LifetimeMinutes { get; set; } = 60;
+
         #endregion
 
         #region Public-Methods
@@ -38,7 +44,7 @@ namespace MuxCloud.Email.Templates
             d.Blocks.Add(new EmailParagraphBlock(Greeting(FirstName)));
             d.Blocks.Add(new EmailParagraphBlock(Text("verify_email.intro")));
             d.Blocks.Add(Button("verify_email.button", Link));
-            d.Blocks.Add(new EmailParagraphBlock(Text("verify_email.expiry")));
+            d.Blocks.Add(new EmailParagraphBlock(Text("verify_email.expiry", "minutes", LifetimeMinutes.ToString(CultureInfo.InvariantCulture))));
             return d;
         }
 
