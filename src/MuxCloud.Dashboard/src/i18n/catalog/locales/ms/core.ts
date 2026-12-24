@@ -163,6 +163,7 @@ export const core: Translated<CoreArea> = {
     Conflict: 'Ini bercanggah dengan sesuatu yang sudah wujud.',
     EmailInUse: 'Sudah ada akaun yang menggunakan alamat e-mel itu.',
     BodyTooLarge: 'Permintaan terlalu besar untuk digeganti.',
+    InvitationLimitReached: 'Anda telah menghantar semua jemputan yang dibenarkan dalam 7 hari. Cuba lagi kemudian.',
     TooManyAttempts: 'Terlalu banyak percubaan. Cuba lagi dalam {{seconds}} saat.',
     NotImplemented: 'Ini belum tersedia.',
     MachineOffline: 'Mesin di luar talian.',

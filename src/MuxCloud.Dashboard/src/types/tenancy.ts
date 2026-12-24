@@ -26,6 +26,8 @@ export interface Invitation {
   role: RoleName | string;
   status: InvitationStatus | string;
   invitedByUserId?: string;
+  /** Sender, for the inviting team only; null once that user is gone. */
+  invitedByEmail?: string | null;
   expiresUtc: string;
   acceptedUtc?: string | null;
   createdUtc: string;

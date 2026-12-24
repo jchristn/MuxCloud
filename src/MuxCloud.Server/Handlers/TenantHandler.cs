@@ -201,7 +201,8 @@ namespace MuxCloud.Server.Handlers
         {
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             PagedResult<Invitation> page = await _Server.Invitations.ListAsync(principal, ListQueryParser.Parse(ctx, ListSorts.Invitations), ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 200, page.Map((Invitation i) => TenancyDtoMapper.ToDto(i, principal.Access.TenantName))).ConfigureAwait(false);
+            Dictionary<string, string> senders = await _Server.Invitations.SenderEmailsAsync(page.Items, ctx.Token).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 200, page.Map((Invitation i) => TenancyDtoMapper.ToDto(i, principal.Access.TenantName, senders.GetValueOrDefault(i.InvitedByUserId)))).ConfigureAwait(false);
         }
 
         /// <summary>
@@ -215,7 +216,7 @@ namespace MuxCloud.Server.Handlers
             AuthenticatedPrincipal principal = Api.RequireUser(rc);
             InvitationCreateRequest request = Api.ReadJson<InvitationCreateRequest>(ctx, rc);
             Invitation invitation = await _Server.Invitations.CreateAsync(principal, request.Email, request.Role, rc.SourceIp, ctx.Token).ConfigureAwait(false);
-            await Api.SendJsonAsync(ctx, rc, 201, TenancyDtoMapper.ToDto(invitation, principal.Access.TenantName)).ConfigureAwait(false);
+            await Api.SendJsonAsync(ctx, rc, 201, TenancyDtoMapper.ToDto(invitation, principal.Access.TenantName, principal.User.Email)).ConfigureAwait(false);
         }
 
         /// <summary>

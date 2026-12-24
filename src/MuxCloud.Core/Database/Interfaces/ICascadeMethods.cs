@@ -35,8 +35,8 @@ namespace MuxCloud.Core.Database.Interfaces
 
         /// <summary>
         /// Delete a tenant with its machines (and connection history), sessions, one-time tokens, push devices,
-        /// subscriptions, memberships, invitations, and credentials. Users whose personal tenant it is go too, with their
-        /// rows in every tenant.
+        /// subscriptions, memberships, and credentials. Users whose personal tenant it is go too, with their
+        /// rows in every tenant. Invitations lose the invited address and are revoked, but who sent them and when is kept.
         /// </summary>
         /// <param name="tenantId">Tenant identifier.</param>
         /// <param name="token">Cancellation token.</param>

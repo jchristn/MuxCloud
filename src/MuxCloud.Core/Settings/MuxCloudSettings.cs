@@ -89,6 +89,15 @@ namespace MuxCloud.Core.Settings
         }
 
         /// <summary>
+        /// Tenant invitation limits.
+        /// </summary>
+        public InvitationSettings Invitations
+        {
+            get { return _Invitations; }
+            set { _Invitations = value ?? new InvitationSettings(); }
+        }
+
+        /// <summary>
         /// Email notifications to the operators.
         /// </summary>
         public NotificationSettings Notifications
@@ -160,6 +169,7 @@ namespace MuxCloud.Core.Settings
         private AdminSettings _Admin = new AdminSettings();
         private EmailSettings _Email = new EmailSettings();
         private SignupSettings _Signup = new SignupSettings();
+        private InvitationSettings _Invitations = new InvitationSettings();
         private NotificationSettings _Notifications = new NotificationSettings();
         private TunnelSettings _Tunnel = new TunnelSettings();
         private RequestHistorySettings _RequestHistory = new RequestHistorySettings();

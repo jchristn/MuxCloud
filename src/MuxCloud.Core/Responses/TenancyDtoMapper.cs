@@ -71,9 +71,10 @@ namespace MuxCloud.Core.Responses
         /// </summary>
         /// <param name="invitation">Invitation.</param>
         /// <param name="tenantName">Tenant name.</param>
+        /// <param name="invitedByEmail">Sender's email, or null to leave it out.</param>
         /// <returns>DTO.</returns>
         /// <exception cref="ArgumentNullException">invitation is null.</exception>
-        public static InvitationDto ToDto(Invitation invitation, string tenantName)
+        public static InvitationDto ToDto(Invitation invitation, string tenantName, string? invitedByEmail = null)
         {
             ArgumentNullException.ThrowIfNull(invitation);
             return new InvitationDto
@@ -85,6 +86,7 @@ namespace MuxCloud.Core.Responses
                 Role = invitation.Role,
                 Status = invitation.Status != "pending" || invitation.ExpiresUtc > DateTime.UtcNow ? invitation.Status : "expired",
                 InvitedByUserId = invitation.InvitedByUserId,
+                InvitedByEmail = invitedByEmail,
                 ExpiresUtc = invitation.ExpiresUtc,
                 AcceptedUtc = invitation.AcceptedUtc,
                 CreatedUtc = invitation.CreatedUtc

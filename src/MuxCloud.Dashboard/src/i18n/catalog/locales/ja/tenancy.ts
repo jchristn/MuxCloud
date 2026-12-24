@@ -39,6 +39,7 @@ export const tenancy: Translated<TenancyArea> = {
     inviteSubtitle: 'リンク付きのメールが届きます。招待は 7 日間有効です。',
     sendInvite: '招待を送信',
     invited: '{{email}} に招待を送信しました。',
+    invitedBy: '招待した人',
     invitationsTitle: '招待',
     noInvitations: '招待はありません',
     noInvitationsBody: 'このチームで一緒に作業する人を招待しましょう。',

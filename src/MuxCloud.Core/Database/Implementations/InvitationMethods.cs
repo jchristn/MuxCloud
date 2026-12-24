@@ -90,6 +90,19 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
+        public Task<List<DateTime>> ReadSentTimesAsync(string userId, DateTime sinceUtc, CancellationToken token = default)
+        {
+            SqlParameters p = new SqlParameters().Add("user_id", userId).Add("since", sinceUtc);
+            return _Db.QueryAsync("SELECT created_utc FROM invitations WHERE invited_by_user_id = @user_id AND created_utc > @since ORDER BY created_utc", p, reader => Converters.Utc(reader, "created_utc"), token);
+        }
+
+        /// <inheritdoc />
+        public Task<int> DeleteOrphansBeforeAsync(DateTime beforeUtc, CancellationToken token = default)
+        {
+            return _Db.ExecuteAsync("DELETE FROM invitations WHERE email_normalized = @e AND created_utc < @t", new SqlParameters().Add("e", String.Empty).Add("t", beforeUtc), token);
+        }
+
+        /// <inheritdoc />
         public Task<PagedResult<Invitation>> EnumeratePendingForEmailAsync(string emailNormalized, DateTime nowUtc, ListQuery query, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(query);

@@ -259,7 +259,8 @@ namespace MuxCloud.Core.Database.Mysql.Queries
                 })),
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3())),
                 new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(MysqlMigration4Queries.Statements())),
-                new SchemaMigration(5, "User locale", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN locale VARCHAR(16) NOT NULL DEFAULT 'en'" }))
+                new SchemaMigration(5, "User locale", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN locale VARCHAR(16) NOT NULL DEFAULT 'en'" })),
+                new SchemaMigration(6, "Index invitations by sender", Guarded(new List<string> { "CREATE INDEX ix_invitations_sender ON invitations (invited_by_user_id, created_utc)" }))
             };
         }
 

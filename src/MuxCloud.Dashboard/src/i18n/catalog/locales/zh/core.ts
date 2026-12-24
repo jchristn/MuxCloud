@@ -162,6 +162,7 @@ export const core: Translated<CoreArea> = {
     Conflict: '这与已有内容冲突。',
     EmailInUse: '已有账户使用该邮箱地址。',
     BodyTooLarge: '请求过大，无法转发。',
+    InvitationLimitReached: '您已发送 7 天内允许的全部邀请。请稍后重试。',
     TooManyAttempts: '尝试次数过多。请在 {{seconds}} 秒后重试。',
     NotImplemented: '此功能尚未提供。',
     MachineOffline: '机器已离线。',

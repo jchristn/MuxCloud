@@ -163,6 +163,8 @@ namespace MuxCloud.Core.Settings
                 Domains("signup.blockedEmailDomains", s => s.Signup.BlockedEmailDomains, (s, v) => s.Signup.BlockedEmailDomains = v, "Extra email domains refused at signup, with their subdomains."),
                 Domains("signup.allowedEmailDomains", s => s.Signup.AllowedEmailDomains, (s, v) => s.Signup.AllowedEmailDomains = v, "Email domains always accepted at signup, with their subdomains."),
 
+                Number("invitations.maxPerUserPerWeek", Live, 0, 100000, s => s.Invitations.MaxPerUserPerWeek, (s, v) => s.Invitations.MaxPerUserPerWeek = (int)v, "Team invitations one user may send in any 7 days, across all teams. 0 stops invitations.", null),
+
                 new SettingsField("notifications.recipients", SettingsFieldTypeEnum.StringList, Live, s => new List<string>(s.Notifications.Recipients), (s, v) => s.Notifications.Recipients = new List<string>((List<string>)v!), "Addresses that receive signup alerts and the daily digest. Empty turns both off.", format: SettingsTextFormatEnum.Email),
                 Number("notifications.signupAlertsPerHour", Live, 0, 1000, s => s.Notifications.SignupAlertsPerHour, (s, v) => s.Notifications.SignupAlertsPerHour = (int)v, "Signup alerts per hour; further signups are reported in one summary. 0 turns alerts off.", null),
                 Flag("notifications.dailyDigest", Live, s => s.Notifications.DailyDigest, (s, v) => s.Notifications.DailyDigest = v, "Send a daily digest of signups, verifications, expired signups, and email sent.", null),

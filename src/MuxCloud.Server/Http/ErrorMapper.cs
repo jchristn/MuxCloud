@@ -43,6 +43,7 @@ namespace MuxCloud.Server.Http
                 case ClientUpgradeRequiredException:
                     return 426;
                 case RateLimitedException:
+                case InvitationLimitException:
                     return 429;
                 case FeatureNotConfiguredException:
                     return 501;

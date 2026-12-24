@@ -165,6 +165,7 @@ export const core: Translated<CoreArea> = {
     Conflict: 'यह पहले से मौजूद किसी चीज़ से टकराता है।',
     EmailInUse: 'उस ईमेल पते से पहले से एक खाता मौजूद है।',
     BodyTooLarge: 'अनुरोध रिले करने के लिए बहुत बड़ा है।',
+    InvitationLimitReached: 'आप 7 दिनों में भेजे जा सकने वाले सभी आमंत्रण भेज चुके हैं। बाद में फिर कोशिश करें।',
     TooManyAttempts: 'बहुत ज़्यादा प्रयास। {{seconds}} सेकंड बाद फिर कोशिश करें।',
     NotImplemented: 'यह अभी उपलब्ध नहीं है।',
     MachineOffline: 'मशीन ऑफ़लाइन है।',

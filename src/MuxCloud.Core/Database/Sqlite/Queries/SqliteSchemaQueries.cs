@@ -258,7 +258,8 @@ namespace MuxCloud.Core.Database.Sqlite.Queries
                 }),
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Guarded(Migration3())),
                 new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", Guarded(SqliteMigration4Queries.Statements())),
-                new SchemaMigration(5, "User locale", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'en'" }))
+                new SchemaMigration(5, "User locale", Guarded(new List<string> { "ALTER TABLE users ADD COLUMN locale TEXT NOT NULL DEFAULT 'en'" })),
+                new SchemaMigration(6, "Index invitations by sender", new List<string> { "CREATE INDEX IF NOT EXISTS ix_invitations_sender ON invitations (invited_by_user_id, created_utc)" })
             };
         }
 

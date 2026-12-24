@@ -149,6 +149,7 @@ export const invitations = [
     role: 'member',
     status: 'pending',
     invitedByUserId: user.id,
+    invitedByEmail: user.email,
     expiresUtc: iso(5 * 86400_000),
     acceptedUtc: null,
     createdUtc: iso(-2 * 86400_000),

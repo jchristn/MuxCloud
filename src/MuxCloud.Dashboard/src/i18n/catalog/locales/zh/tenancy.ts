@@ -38,6 +38,7 @@ export const tenancy: Translated<TenancyArea> = {
     inviteSubtitle: '对方会收到一封带链接的邮件。邀请在 7 天内有效。',
     sendInvite: '发送邀请',
     invited: '已向 {{email}} 发送邀请。',
+    invitedBy: '邀请人',
     invitationsTitle: '邀请',
     noInvitations: '没有邀请',
     noInvitationsBody: '邀请他人在此团队中与你协作。',

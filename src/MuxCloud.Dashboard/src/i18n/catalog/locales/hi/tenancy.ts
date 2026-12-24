@@ -38,6 +38,7 @@ export const tenancy: Translated<TenancyArea> = {
     inviteSubtitle: 'उन्हें एक लिंक वाला ईमेल मिलेगा। आमंत्रण 7 दिन तक मान्य रहता है।',
     sendInvite: 'आमंत्रण भेजें',
     invited: '{{email}} को आमंत्रण भेजा गया।',
+    invitedBy: 'आमंत्रित करने वाला',
     invitationsTitle: 'आमंत्रण',
     noInvitations: 'कोई आमंत्रण नहीं',
     noInvitationsBody: 'इस टीम में अपने साथ काम करने के लिए किसी को आमंत्रित करें।',

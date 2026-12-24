@@ -53,6 +53,13 @@ namespace MuxCloud.Core.Responses
         public string InvitedByUserId { get; set; } = String.Empty;
 
         /// <summary>
+        /// Email of who invited. Filled only for the inviting tenant (null in the invited user's inbox), and null when that
+        /// user no longer exists.
+        /// </summary>
+        [JsonPropertyName("invitedByEmail")]
+        public string? InvitedByEmail { get; set; } = null;
+
+        /// <summary>
         /// When a pending invitation expires.
         /// </summary>
         [JsonPropertyName("expiresUtc")]

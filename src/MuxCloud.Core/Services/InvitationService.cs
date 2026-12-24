@@ -1,6 +1,8 @@
 namespace MuxCloud.Core.Services
 {
     using System;
+    using System.Collections.Generic;
+    using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Authorization;
@@ -26,10 +28,23 @@ namespace MuxCloud.Core.Services
         /// </summary>
         public const int ExpiryDays = 7;
 
+        /// <summary>
+        /// Days over which a user's invitations are counted against <see cref="InvitationSettings.MaxPerUserPerWeek"/>.
+        /// </summary>
+        public const int LimitDays = 7;
+
+        /// <summary>
+        /// Days the record of who sent an invitation outlives its tenant.
+        /// </summary>
+        public const int OrphanDays = 30;
+
         #endregion
 
         #region Private-Members
 
+        // Counting and inserting must not interleave for one sender, or parallel requests pass the limit together. Senders
+        // share a fixed set of locks by hash. The locks are per server node.
+        private readonly SemaphoreSlim[] _SenderLocks = Enumerable.Range(0, 64).Select(_ => new SemaphoreSlim(1, 1)).ToArray();
         private readonly DatabaseDriverBase _Db;
         private readonly MuxCloudSettings _Settings;
         private readonly IAccountNotifier _Notifier;
@@ -68,7 +83,9 @@ namespace MuxCloud.Core.Services
         #region Public-Methods
 
         /// <summary>
-        /// Invite an email address to the caller's tenant.
+        /// Invite an email address to the caller's tenant. Each user may send
+        /// <see cref="InvitationSettings.MaxPerUserPerWeek"/> invitations in <see cref="LimitDays"/> days, across every
+        /// tenant; revoked, declined, and expired ones count.
         /// </summary>
         /// <param name="principal">Caller (invitations.manage).</param>
         /// <param name="email">Address.</param>
@@ -77,7 +94,7 @@ namespace MuxCloud.Core.Services
         /// <param name="token">Cancellation token.</param>
         /// <returns>Invitation.</returns>
         /// <exception cref="ArgumentNullException">principal is null.</exception>
-        /// <exception cref="MuxCloudException">400 for a bad email or role, 409 for a personal tenant, an existing member, or a pending invitation.</exception>
+        /// <exception cref="MuxCloudException">400 for a bad email or role, 409 for a personal tenant, an existing member, or a pending invitation, 429 when the caller has reached the limit.</exception>
         public async Task<Invitation> CreateAsync(AuthenticatedPrincipal principal, string? email, string? role, string? sourceIp, CancellationToken token = default)
         {
             ArgumentNullException.ThrowIfNull(principal);
@@ -90,18 +107,30 @@ namespace MuxCloud.Core.Services
             string normalized = AccountInput.NormalizeEmail(address);
             User? existing = await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false);
             if (existing != null && await _Db.Memberships.ReadAsync(tenant.Id, existing.Id, token).ConfigureAwait(false) != null) throw new ConflictException(address + " is already a member.");
-            DateTime now = DateTime.UtcNow;
-            if (await _Db.Invitations.ReadPendingAsync(tenant.Id, normalized, now, token).ConfigureAwait(false) != null) throw new ConflictException(address + " already has a pending invitation. Revoke it to send a new one.");
-            Invitation invitation = new Invitation
+            Invitation invitation;
+            SemaphoreSlim sender = _SenderLocks[(uint)principal.User.Id.GetHashCode(StringComparison.Ordinal) % (uint)_SenderLocks.Length];
+            await sender.WaitAsync(token).ConfigureAwait(false);
+            try
             {
-                TenantId = tenant.Id,
-                Email = address,
-                EmailNormalized = normalized,
-                Role = chosen,
-                InvitedByUserId = principal.User.Id,
-                ExpiresUtc = now.AddDays(ExpiryDays)
-            };
-            await _Db.Invitations.CreateAsync(invitation, token).ConfigureAwait(false);
+                DateTime now = DateTime.UtcNow;
+                if (await _Db.Invitations.ReadPendingAsync(tenant.Id, normalized, now, token).ConfigureAwait(false) != null) throw new ConflictException(address + " already has a pending invitation. Revoke it to send a new one.");
+                await RequireBudgetAsync(principal, tenant.Id, now, sourceIp, token).ConfigureAwait(false);
+                invitation = new Invitation
+                {
+                    TenantId = tenant.Id,
+                    Email = address,
+                    EmailNormalized = normalized,
+                    Role = chosen,
+                    InvitedByUserId = principal.User.Id,
+                    ExpiresUtc = now.AddDays(ExpiryDays)
+                };
+                await _Db.Invitations.CreateAsync(invitation, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                sender.Release();
+            }
+
             await _Audit.WriteAsync("invitation.create", "success", tenant.Id, principal.User.Id, "invitation", invitation.Id, sourceIp, chosen, token).ConfigureAwait(false);
             string inviter = (principal.User.FirstName + " " + principal.User.LastName).Trim();
             await _Notifier.SendInvitationAsync(invitation, tenant.Name, inviter.Length > 0 ? inviter : principal.User.Email, _Settings.Server.PublicUrl + "/invitations", existing != null ? existing.Locale : principal.User.Locale, token).ConfigureAwait(false);
@@ -120,6 +149,26 @@ namespace MuxCloud.Core.Services
         {
             ArgumentNullException.ThrowIfNull(principal);
             return _Db.Invitations.EnumerateForTenantAsync(principal.TenantId, query, token);
+        }
+
+        /// <summary>
+        /// The email addresses of the users who sent invitations.
+        /// </summary>
+        /// <param name="invitations">Invitations.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Address by user id; users since deleted are absent.</returns>
+        /// <exception cref="ArgumentNullException">invitations is null.</exception>
+        public async Task<Dictionary<string, string>> SenderEmailsAsync(IEnumerable<Invitation> invitations, CancellationToken token = default)
+        {
+            ArgumentNullException.ThrowIfNull(invitations);
+            Dictionary<string, string> emails = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string userId in invitations.Select(i => i.InvitedByUserId).Distinct(StringComparer.Ordinal))
+            {
+                User? user = await _Db.Users.ReadAsync(userId, token).ConfigureAwait(false);
+                if (user != null) emails[userId] = user.Email;
+            }
+
+            return emails;
         }
 
         /// <summary>
@@ -207,6 +256,18 @@ namespace MuxCloud.Core.Services
         #endregion
 
         #region Private-Methods
+
+        private async Task RequireBudgetAsync(AuthenticatedPrincipal principal, string tenantId, DateTime now, string? sourceIp, CancellationToken token)
+        {
+            int limit = _Settings.Invitations.MaxPerUserPerWeek;
+            TimeSpan window = TimeSpan.FromDays(LimitDays);
+            List<DateTime> sent = await _Db.Invitations.ReadSentTimesAsync(principal.User.Id, now - window, token).ConfigureAwait(false);
+            if (sent.Count < limit) return;
+            await _Audit.WriteAsync("invitation.create", "denied", tenantId, principal.User.Id, "invitation", null, sourceIp, "limit of " + limit + " in " + LimitDays + " days", token).ConfigureAwait(false);
+            // The next one is allowed when enough of the oldest have left the window.
+            TimeSpan wait = limit == 0 ? window : sent[sent.Count - limit] + window - now;
+            throw new InvitationLimitException(limit, (int)Math.Ceiling(wait.TotalSeconds));
+        }
 
         private async Task<Invitation> OpenForAsync(User user, string? id, CancellationToken token)
         {

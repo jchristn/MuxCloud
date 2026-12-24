@@ -232,6 +232,54 @@ namespace Test.Shared.Suites
                         }
                     }
                 }),
+                Cases.Async(suite, "InvitationLimit", "A user may send a set number of invitations in 7 days across tenants; revoking, deleting the team, and parallel requests do not get around it", async (CancellationToken token) =>
+                {
+                    await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
+                    {
+                        f.Server.Settings.Invitations.MaxPerUserPerWeek = 3;
+                        await f.CreateVerifiedUserAsync(_Bob, _Password, token).ConfigureAwait(false);
+                        TenantDto first;
+                        TenantDto second;
+                        using (HttpClient h = f.BearerClient((await f.MobileLoginAsync(_Bob, _Password, token).ConfigureAwait(false)).AccessToken))
+                        {
+                            first = await TenancyFlows.CreateTeamAsync(h, "First", token).ConfigureAwait(false);
+                            second = await TenancyFlows.CreateTeamAsync(h, "Second", token).ConfigureAwait(false);
+                        }
+
+                        string bobId = (await f.Server.Database.Users.ReadByEmailAsync(_Bob, token).ConfigureAwait(false))!.Id;
+                        using (HttpClient b = f.BearerClient((await f.MobileLoginAsync(_Bob, _Password, token, first.TenantId).ConfigureAwait(false)).AccessToken))
+                        {
+                            InvitationDto sent = await TenancyFlows.InviteAsync(b, first.TenantId, _Carol, "member", token).ConfigureAwait(false);
+                            TestAssert.True(sent.InvitedByUserId == bobId && sent.InvitedByEmail == _Bob, "the response names the sender");
+                            PagedResult<InvitationDto> listed = await ServerFixture.ReadAsync<PagedResult<InvitationDto>>(await b.GetAsync("/v3.0/api/tenants/" + first.TenantId + "/invitations", token).ConfigureAwait(false), token).ConfigureAwait(false);
+                            TestAssert.Equal(_Bob, listed.Items.Single().InvitedByEmail, "the list names the sender");
+                            TestAssert.Equal(HttpStatusCode.NoContent, (await b.DeleteAsync("/v3.0/api/tenants/" + first.TenantId + "/invitations/" + sent.Id, token).ConfigureAwait(false)).StatusCode, "revoked");
+                            await TenancyFlows.InviteAsync(b, first.TenantId, _Dave, "member", token).ConfigureAwait(false);
+                            TestAssert.Equal(HttpStatusCode.NoContent, (await b.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/v3.0/api/tenants/" + first.TenantId) { Content = ServerFixture.Json(new PasswordConfirmRequest { Password = _Password }) }, token).ConfigureAwait(false)).StatusCode, "team deleted");
+                        }
+
+                        List<Invitation> kept = (await f.Server.Database.Invitations.EnumerateForTenantAsync(first.TenantId, new ListQuery(), token).ConfigureAwait(false)).Items;
+                        TestAssert.True(kept.Count == 2 && kept.All(i => i.InvitedByUserId == bobId && i.Email.Length == 0 && i.EmailNormalized.Length == 0 && i.Status == "revoked" && !i.Active), "the sender is kept, the invited address is not");
+                        using (HttpClient b = f.BearerClient((await f.MobileLoginAsync(_Bob, _Password, token, second.TenantId).ConfigureAwait(false)).AccessToken))
+                        {
+                            HttpResponseMessage[] parallel = await Task.WhenAll(Enumerable.Range(0, 6).Select(i => b.PostAsync("/v3.0/api/tenants/" + second.TenantId + "/invitations", ServerFixture.Json(new InvitationCreateRequest { Email = "p" + i + "@example.com" }), token))).ConfigureAwait(false);
+                            TestAssert.Equal(1, parallel.Count(r => r.StatusCode == HttpStatusCode.Created), "one left in the budget");
+                            HttpResponseMessage refused = parallel.First(r => r.StatusCode != HttpStatusCode.Created);
+                            TestAssert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode, "over the limit");
+                            TestAssert.True((await refused.Content.ReadAsStringAsync(token).ConfigureAwait(false)).Contains("InvitationLimitReached", StringComparison.Ordinal), "error code");
+                            TestAssert.True(refused.Headers.RetryAfter!.Delta!.Value.TotalDays > 6.9, "retry when the oldest leaves the window");
+                            foreach (Invitation i in kept)
+                            {
+                                i.CreatedUtc = DateTime.UtcNow.AddDays(-8);
+                                await f.Server.Database.Invitations.UpdateAsync(i, false, token).ConfigureAwait(false);
+                            }
+
+                            await TenancyFlows.InviteAsync(b, second.TenantId, _Carol, "member", token).ConfigureAwait(false);
+                            TestAssert.Equal(0, await f.Server.Database.Invitations.DeleteOrphansBeforeAsync(DateTime.UtcNow.AddDays(-30), token).ConfigureAwait(false), "recent records stay");
+                            TestAssert.Equal(2, await f.Server.Database.Invitations.DeleteOrphansBeforeAsync(DateTime.UtcNow.AddDays(-7), token).ConfigureAwait(false), "old records of the deleted team go, live invitations stay");
+                        }
+                    }
+                }),
                 Cases.Async(suite, "DeleteCascade", "Deleting a team tenant needs the owner's password and removes its machines, members, invitations, credentials, and sessions", async (CancellationToken token) =>
                 {
                     await using (ServerFixture f = await ServerFixture.StartAsync(token).ConfigureAwait(false))
@@ -261,7 +309,7 @@ namespace Test.Shared.Suites
                             TestAssert.True(await f.Server.Database.Machines.ReadAsync(machine.MachineId, token).ConfigureAwait(false) == null, "machine gone");
                             TestAssert.Equal(0, (await f.Server.Database.Memberships.ListForTenantAsync(team.TenantId, token).ConfigureAwait(false)).Count, "memberships gone");
                             TestAssert.Equal(0L, (await f.Server.Database.Credentials.EnumerateAsync(team.TenantId, null, true, new ListQuery(), token).ConfigureAwait(false)).TotalCount, "credentials gone");
-                            TestAssert.Equal(0L, (await f.Server.Database.Invitations.EnumerateForTenantAsync(team.TenantId, new ListQuery(), token).ConfigureAwait(false)).TotalCount, "invitations gone");
+                            TestAssert.True((await f.Server.Database.Invitations.EnumerateForTenantAsync(team.TenantId, new ListQuery(), token).ConfigureAwait(false)).Items.All(i => i.Email.Length == 0 && i.Status != "pending"), "invitations closed and invited addresses erased");
                             TestAssert.True(await f.Server.Database.Users.ReadByEmailAsync(_Carol, token).ConfigureAwait(false) != null, "member users stay");
                             TestAssert.Equal(LoginStatus.Authenticated, (await f.MobileLoginAsync(_Bob, _Password, token).ConfigureAwait(false)).Status, "owner keeps the personal tenant");
                         }
