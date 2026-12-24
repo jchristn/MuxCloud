@@ -1,5 +1,6 @@
 namespace MuxCloud.Core.Services.Interfaces
 {
+    using System;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Models;
@@ -92,5 +93,34 @@ namespace MuxCloud.Core.Services.Interfaces
         /// <param name="token">Cancellation token.</param>
         /// <returns>True when the message was accepted for delivery.</returns>
         Task<bool> SendTestAsync(string to, string locale, CancellationToken token = default);
+
+        /// <summary>
+        /// Tell an operator that an account was created.
+        /// </summary>
+        /// <param name="to">Operator address.</param>
+        /// <param name="user">New user.</param>
+        /// <param name="sourceIp">IP the signup came from.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when the provider accepted the message.</returns>
+        Task<bool> SendSignupAlertAsync(string to, User user, string sourceIp, CancellationToken token = default);
+
+        /// <summary>
+        /// Tell an operator how many signups came in after the hourly alert limit was reached.
+        /// </summary>
+        /// <param name="to">Operator address.</param>
+        /// <param name="count">Signups without an alert of their own.</param>
+        /// <param name="sinceUtc">Start of the period, UTC.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when the provider accepted the message.</returns>
+        Task<bool> SendSignupSummaryAsync(string to, int count, DateTime sinceUtc, CancellationToken token = default);
+
+        /// <summary>
+        /// Send an operator the daily digest.
+        /// </summary>
+        /// <param name="to">Operator address.</param>
+        /// <param name="digest">Digest.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>True when the provider accepted the message.</returns>
+        Task<bool> SendSignupDigestAsync(string to, SignupDigest digest, CancellationToken token = default);
     }
 }

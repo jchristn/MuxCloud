@@ -1,5 +1,6 @@
 namespace Test.Shared
 {
+    using System;
     using System.Collections.Concurrent;
     using System.Threading;
     using System.Threading.Tasks;
@@ -27,6 +28,16 @@ namespace Test.Shared
         /// Last reset link.
         /// </summary>
         public string LastResetLink { get; private set; } = string.Empty;
+
+        /// <summary>
+        /// Last digest sent, or null.
+        /// </summary>
+        public SignupDigest? LastDigest { get; private set; } = null;
+
+        /// <summary>
+        /// Whether digests are accepted. Default true.
+        /// </summary>
+        public bool DigestAccepted { get; set; } = true;
 
         #endregion
 
@@ -95,6 +106,28 @@ namespace Test.Shared
         {
             Sent.Enqueue("test|" + to + "|");
             return Task.FromResult(true);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupAlertAsync(string to, User user, string sourceIp, CancellationToken token = default)
+        {
+            Sent.Enqueue("signup-alert|" + to + "|" + user.Email);
+            return Task.FromResult(true);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupSummaryAsync(string to, int count, DateTime sinceUtc, CancellationToken token = default)
+        {
+            Sent.Enqueue("signup-summary|" + to + "|" + count);
+            return Task.FromResult(true);
+        }
+
+        /// <inheritdoc />
+        public Task<bool> SendSignupDigestAsync(string to, SignupDigest digest, CancellationToken token = default)
+        {
+            LastDigest = digest;
+            Sent.Enqueue("signup-digest|" + to + "|");
+            return Task.FromResult(DigestAccepted);
         }
 
         /// <summary>

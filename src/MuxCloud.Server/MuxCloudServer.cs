@@ -308,11 +308,14 @@ namespace MuxCloud.Server
             _Denials = new DenialAuditor(_Audit, Settings.Auth.DenialAuditsPerIpPerMinute);
             _AuthLimiter = new AuthRateLimiter(Settings.Auth.IpAuthRequestsPerWindow, TimeSpan.FromSeconds(Settings.Auth.IpAuthWindowSeconds));
             _Entitlements = new EntitlementService(_Database);
-            OneTimeTokenService oneTimeTokens = new OneTimeTokenService(_Database);
+            OneTimeTokenService oneTimeTokens = new OneTimeTokenService(_Database, Settings.Signup);
             AttemptLimiter anonymousLimiter = new AttemptLimiter(Settings.Auth.AnonymousRequestsPerHour, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
+            AnonymousEmailGuard guard = new AnonymousEmailGuard(Settings) { Log = (string line) => LogError(line) };
+            AdminNotificationService admins = new AdminNotificationService(_Database, Settings, Email, _Audit);
+            Email.Recorder = (string to, string key, string result) => _Audit.WriteAsync(SignupEvents.EmailSent, result, null, null, "email", key, null, to);
             _Sessions = new SessionService(_Database, Settings, protector, _Audit);
-            _Passwords = new PasswordService(_Database, Settings, Email, _Audit, _Sessions, oneTimeTokens, anonymousLimiter);
-            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter);
+            _Passwords = new PasswordService(_Database, Settings, Email, _Audit, _Sessions, oneTimeTokens, anonymousLimiter, guard, admins);
+            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(Settings, new DnsMailDomainResolver()), admins);
             _Accounts = new AccountService(_Database, Email, _Audit);
             _Machines = new MachineService(_Database, Settings, protector, _Sessions, _Entitlements, Email, _Audit);
             _Tenants = new TenantService(_Database, _Sessions, _Machines, _Audit);
@@ -329,7 +332,7 @@ namespace MuxCloud.Server
 
             _Webserver = BuildWebserver();
             _Webserver.Start(_Stopping.Token);
-            MaintenanceLoop maintenance = new MaintenanceLoop(_Database, _RequestHistory, (string line) => Log(line), (string line) => LogError(line));
+            MaintenanceLoop maintenance = new MaintenanceLoop(_Database, _RequestHistory, _Signups, admins, (string line) => Log(line), (string line) => LogError(line));
             _Maintenance = Task.Run(() => maintenance.RunAsync(_Stopping.Token), CancellationToken.None);
             Log("listening on " + BaseUrl + " (public " + Settings.Server.PublicUrl + ")" + (Dashboard.Available ? ", dashboard from " + Dashboard.Root : ", no dashboard at " + Dashboard.Root));
         }

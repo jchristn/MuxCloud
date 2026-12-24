@@ -187,6 +187,8 @@ export const core: Translated<CoreArea> = {
       Required: 'Это поле обязательно.',
       Invalid: 'Недопустимое значение.',
       InvalidEmail: 'Введите адрес эл. почты вида name@example.com.',
+      DisposableEmail: 'Этот почтовый сервис не принимается. Укажите постоянный адрес.',
+      UndeliverableEmail: 'Этот домен не принимает почту. Проверьте адрес.',
       InvalidTimestamp: 'Введите корректные дату и время.',
       InvalidJson: 'Запрос не является корректным JSON.',
       InvalidType: 'У значения неверный тип.',

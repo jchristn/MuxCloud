@@ -129,7 +129,7 @@ Settings live in `muxcloud.json` (path from `--config`, then `MUXCLOUD_SETTINGS_
 | --- | --- | --- |
 | `Server.PublicUrl` | `http://127.0.0.1:8800` (production: `https://app.usemux.ai`) | `MUXCLOUD_PUBLIC_URL` |
 | `Server.DashboardDirectory` | `./dashboard` | `MUXCLOUD_DASHBOARD_DIR` |
-| `Server.TrustForwardedHeaders` | `false` (enable behind a trusted reverse proxy or load balancer) | `MUXCLOUD_TRUST_FORWARDED_HEADERS` |
+| `Server.TrustForwardedHeaders` | `false` (enable behind one trusted reverse proxy or load balancer; the client IP is the last `X-Forwarded-For` entry) | `MUXCLOUD_TRUST_FORWARDED_HEADERS` |
 | `Server.AdditionalOrigins` | none (add a dashboard dev server here) | |
 | `Rest.Hostname`, `Rest.Port` | `127.0.0.1`, `8800` | `MUXCLOUD_REST_HOST`, `MUXCLOUD_REST_PORT` |
 | `Database.Type` | `Sqlite` (`Sqlite`, `Postgresql`, `Mysql`, `SqlServer`) | `MUXCLOUD_DB_TYPE` |
@@ -138,6 +138,13 @@ Settings live in `muxcloud.json` (path from `--config`, then `MUXCLOUD_SETTINGS_
 | `Admin.Email`, `Admin.Password` | `admin@muxcloud.local`, generated | `MUXCLOUD_ADMIN_EMAIL`, `MUXCLOUD_ADMIN_PASSWORD` |
 | `Email.Provider` | `File` | `MUXCLOUD_EMAIL_PROVIDER` |
 | `Email.Mailgun.ApiKey` | | `MUXCLOUD_MAILGUN_API_KEY` |
+| `Email.AnonymousPerRecipientPerHour`, `Email.AnonymousPerHour` | `3`, `30` | |
+| `Signup.MaxPerAddressPerHour` | `1` (per source IP, and per email address) | |
+| `Signup.UnverifiedLifetimeMinutes` | `60` (an account not verified by then is deleted) | |
+| `Signup.ScreenEmailDomains` | `true` (refuse disposable domains and domains that cannot receive email) | |
+| `Signup.BlockedEmailDomains`, `Signup.AllowedEmailDomains` | none (your own additions and exceptions) | |
+| `Notifications.Recipients` | none (addresses that get signup alerts and the daily digest) | |
+| `Notifications.SignupAlertsPerHour`, `DailyDigest`, `DigestHourUtc` | `10`, `true`, `17` | |
 | `Push.Enabled` | `true` | `MUXCLOUD_PUSH_ENABLED` |
 | `Push.ExpoAccessToken` | | `MUXCLOUD_EXPO_ACCESS_TOKEN` |
 | `Tunnel.*` | heartbeat 20 s, 3 missed pings, 32 streams, 8 MiB bodies, 30 s first byte | |

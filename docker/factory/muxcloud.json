@@ -52,6 +52,8 @@
     "FromAddress": "no-reply@usemux.ai",
     "SupportAddress": "hello@latticetech.ai",
     "LogoUrl": "https://app.usemux.ai/logo-green-wordmark.png",
+    "AnonymousPerRecipientPerHour": 3,
+    "AnonymousPerHour": 30,
     "File": {
       "Directory": "/app/email-outbox"
     },
@@ -60,6 +62,19 @@
       "ApiKey": "",
       "BaseUrl": "https://api.mailgun.net/v3/"
     }
+  },
+  "Signup": {
+    "MaxPerAddressPerHour": 1,
+    "UnverifiedLifetimeMinutes": 60,
+    "ScreenEmailDomains": true,
+    "BlockedEmailDomains": [],
+    "AllowedEmailDomains": []
+  },
+  "Notifications": {
+    "Recipients": [],
+    "SignupAlertsPerHour": 10,
+    "DailyDigest": true,
+    "DigestHourUtc": 17
   },
   "Tunnel": {
     "HeartbeatSeconds": 20,

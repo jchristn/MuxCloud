@@ -1,6 +1,6 @@
 # Mux Cloud Email
 
-Mux Cloud sends a small set of account and security messages: signup verification, welcome, password reset and change notices, a security notice when a new machine connects, machine revocation, account deletion, and an administrator test message. It never sends marketing email, and no message carries conversation content.
+Mux Cloud sends a small set of account and security messages: signup verification, welcome, password reset and change notices, a security notice when a new machine connects, machine revocation, account deletion, and an administrator test message. It also tells the operators about signups. It never sends marketing email, and no message carries conversation content.
 
 ## Goals
 
@@ -10,7 +10,7 @@ Mux Cloud sends a small set of account and security messages: signup verificatio
 
 ## Non-goals
 
-- Marketing, newsletters, digests, or per-user email preferences. These may come later.
+- Marketing, newsletters, digests for users, or per-user email preferences. These may come later.
 - Inbound email handling.
 - Per-tenant branding.
 
@@ -38,12 +38,27 @@ Settings live under `Email` in `muxcloud.json`.
 | `FromAddress` | `no-reply@usemux.ai` | Must be on `usemux.ai` so DMARC aligns with the `mg.usemux.ai` signature |
 | `SupportAddress` | `hello@latticetech.ai` | Shown in every footer and in security notices |
 | `LogoUrl` | `https://app.usemux.ai/logo-green-wordmark.png` | Must be an absolute URL so mail clients can load it |
+| `AnonymousPerRecipientPerHour` | `3` | Verification and reset emails a signed-out visitor can cause to one address each hour, together |
+| `AnonymousPerHour` | `30` | The same for the whole service, counted separately for verification and for reset, so signups cannot use up password resets |
 | `File.Directory` | `./email-outbox` | Development and tests |
 | `Mailgun.Domain` | `mg.usemux.ai` | Override with `MUXCLOUD_MAILGUN_DOMAIN` |
 | `Mailgun.ApiKey` | empty | Secret. Set it with `MUXCLOUD_MAILGUN_API_KEY`, never in the file. |
 | `Mailgun.BaseUrl` | `https://api.mailgun.net/v3/` | Use `https://api.eu.mailgun.net/v3/` for the EU region |
 
 Links in messages are built from `Server.PublicUrl` (`https://app.usemux.ai` in production).
+
+## Operator notifications
+
+The addresses in `Notifications.Recipients` get an email for each signup and a daily digest. The list is empty by default, which turns both off.
+
+| Setting | Default | Notes |
+| --- | --- | --- |
+| `Notifications.Recipients` | none | Email addresses |
+| `Notifications.SignupAlertsPerHour` | `10` | Signups past the limit are counted and reported in one summary when the hour is over. `0` turns alerts off. |
+| `Notifications.DailyDigest` | `true` | Sent on quiet days too, so a missing digest means something is wrong |
+| `Notifications.DigestHourUtc` | `17` | The digest covers the 24 hours before this hour |
+
+The digest lists who signed up, who verified, whose account was deleted because it was not verified in time, and every email with its result. "Accepted" means the provider took the message; it does not prove delivery. A digest that fails is retried after 15 minutes. The events behind it are audit records that belong to no tenant (`signup.registered`, `signup.verified`, `signup.expired`, `signup.refused`, `email.send`, `digest.send`) and are kept for 30 days. The limits on alerts and on anonymous email are held in memory, so a restart resets them.
 
 ## Providers
 
@@ -68,13 +83,16 @@ The HTML carries `color-scheme` meta tags and a `prefers-color-scheme: dark` sty
 
 | Key | Sent when | Content |
 | --- | --- | --- |
-| `verify_email` | Signup, and verification resend | Confirm button. The link works once and expires in 48 hours. |
+| `verify_email` | Signup, and verification resend | Confirm button. The link works once, and only until the account is deleted for not being verified (`Signup.UnverifiedLifetimeMinutes`, 60 by default). |
 | `welcome` | First successful verification (or signup when verification is off) | How to connect a machine from each mux surface |
 | `password_reset` | Forgot password | Reset button. The link works once and expires in 1 hour. Resetting signs out everywhere. |
 | `password_changed` | Password reset or change | Time of change and a warning to act if it was not you |
 | `machine_enrolled` | A new machine is enrolled (not re-enrollment of an existing fingerprint) | Machine, host, system, source IP, time, and a review link |
 | `machine_revoked` | A machine is revoked | Which machine, and how to reconnect it |
 | `account_deleted` | Account deletion | Confirmation that machines were disconnected and that conversations were never stored |
+| `signup_alert` | A signup, to each operator | Address, name, source IP, time, status. English only. |
+| `signup_summary` | The hour is over and signups were past the alert limit | How many. English only. |
+| `signup_digest` | Daily, to each operator | Counts and lists for the last 24 hours. English only. |
 | `admin_test` | `POST /v3.0/api/admin/email/test` | Node and provider |
 
 ## Adding a template

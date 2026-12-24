@@ -461,7 +461,7 @@ namespace MuxCloud.Core.Services
             return access;
         }
 
-        private static LoginResult StepResult(User user, string status, string stepToken, OneTimeTokenPurposeEnum purpose, List<UserTenant> tenants)
+        private LoginResult StepResult(User user, string status, string stepToken, OneTimeTokenPurposeEnum purpose, List<UserTenant> tenants)
         {
             return new LoginResult
             {
@@ -469,7 +469,7 @@ namespace MuxCloud.Core.Services
                 User = user,
                 Tenants = tenants,
                 StepToken = stepToken,
-                StepTokenExpiresUtc = DateTime.UtcNow + OneTimeTokenService.Lifetime(purpose)
+                StepTokenExpiresUtc = DateTime.UtcNow + _StepTokens.Lifetime(purpose)
             };
         }
 

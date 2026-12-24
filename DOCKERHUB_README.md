@@ -31,7 +31,7 @@ services:
       timeout: 5s
       retries: 2
   muxcloud-server:
-    image: jchristn77/muxcloud-server:v3.1.0
+    image: jchristn77/muxcloud-server:v3.1.1
     depends_on:
       postgres:
         condition: service_healthy

@@ -177,6 +177,8 @@ export const core: Translated<CoreArea> = {
       Required: '此字段为必填项。',
       Invalid: '此值无效。',
       InvalidEmail: '请输入类似 name@example.com 的邮箱地址。',
+      DisposableEmail: '不接受此邮箱服务商。请使用长期邮箱地址。',
+      UndeliverableEmail: '此域名无法接收邮件。请检查地址。',
       InvalidTimestamp: '请输入有效的日期和时间。',
       InvalidJson: '请求不是有效的 JSON。',
       InvalidType: '此值的类型不正确。',

@@ -40,7 +40,7 @@ namespace MuxCloud.Core.Settings
         }
 
         /// <summary>
-        /// Whether to take the client IP and scheme from X-Forwarded-For and X-Forwarded-Proto. Enable only behind a trusted reverse proxy. Default false.
+        /// Whether to take the client IP and scheme from X-Forwarded-For and X-Forwarded-Proto. Enable only behind one trusted reverse proxy, whose entry is the last. Default false.
         /// </summary>
         public bool TrustForwardedHeaders { get; set; } = false;
 

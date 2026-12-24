@@ -88,6 +88,13 @@ namespace MuxCloud.Core.Database.Implementations
         }
 
         /// <inheritdoc />
+        public Task<List<User>> ListNeverVerifiedAsync(DateTime createdUtc, CancellationToken token = default)
+        {
+            SqlParameters p = new SqlParameters().Add("created", createdUtc).Add("no", false);
+            return _Db.QueryAsync("SELECT " + UserRow.Columns + " FROM users WHERE email_verified_utc IS NULL AND last_login_utc IS NULL AND is_admin = @no AND is_protected = @no AND created_utc <= @created ORDER BY created_utc", p, UserRow.Map, token);
+        }
+
+        /// <inheritdoc />
         public Task<long> CountAsync(CancellationToken token = default)
         {
             return _Db.ScalarAsync("SELECT COUNT(*) FROM users", null, token);

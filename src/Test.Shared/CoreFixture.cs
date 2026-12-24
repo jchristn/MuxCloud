@@ -42,6 +42,16 @@ namespace Test.Shared
         public SignupService Signups { get; }
 
         /// <summary>
+        /// Operator notifications.
+        /// </summary>
+        public AdminNotificationService Admins { get; }
+
+        /// <summary>
+        /// Mail domain lookup used by signup.
+        /// </summary>
+        public FakeMailDomainResolver Resolver { get; } = new FakeMailDomainResolver();
+
+        /// <summary>
         /// Session service.
         /// </summary>
         public SessionService Sessions { get; }
@@ -72,11 +82,13 @@ namespace Test.Shared
             TokenProtector protector = new TokenProtector(settings.Auth.SigningKey);
             AuditService audit = new AuditService(db);
             Entitlements = new EntitlementService(db) { CacheLifetime = TimeSpan.Zero };
-            OneTimeTokenService oneTimeTokens = new OneTimeTokenService(db);
+            OneTimeTokenService oneTimeTokens = new OneTimeTokenService(db, settings.Signup);
+            AnonymousEmailGuard guard = new AnonymousEmailGuard(settings);
+            Admins = new AdminNotificationService(db, settings, Notifier, audit);
             AttemptLimiter anonymousLimiter = new AttemptLimiter(settings.Auth.AnonymousRequestsPerHour, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
             Sessions = new SessionService(db, settings, protector, audit);
-            Passwords = new PasswordService(db, settings, Notifier, audit, Sessions, oneTimeTokens, anonymousLimiter);
-            Signups = new SignupService(db, settings, Notifier, audit, Passwords, oneTimeTokens, anonymousLimiter);
+            Passwords = new PasswordService(db, settings, Notifier, audit, Sessions, oneTimeTokens, anonymousLimiter, guard, Admins);
+            Signups = new SignupService(db, settings, Notifier, audit, Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(settings, Resolver), Admins);
             Accounts = new AccountService(db, Notifier, audit);
             Machines = new MachineService(db, settings, protector, Sessions, Entitlements, Notifier, audit);
         }
@@ -85,10 +97,12 @@ namespace Test.Shared
         /// Create a fixture on a new database.
         /// </summary>
         /// <param name="token">Cancellation token.</param>
+        /// <param name="configure">Changes the settings first, or null.</param>
         /// <returns>Fixture.</returns>
-        public static async Task<CoreFixture> CreateAsync(CancellationToken token)
+        public static async Task<CoreFixture> CreateAsync(CancellationToken token, Action<MuxCloudSettings>? configure = null)
         {
             MuxCloudSettings settings = TestSettings.Create(await TestDatabase.CreateAsync(token).ConfigureAwait(false));
+            configure?.Invoke(settings);
             DatabaseDriverBase db = await DatabaseDriverFactory.CreateAndInitializeAsync(settings.Database, token).ConfigureAwait(false);
             await DatabaseSeeder.SeedAsync(db, settings, null, token).ConfigureAwait(false);
             return new CoreFixture(settings, db);

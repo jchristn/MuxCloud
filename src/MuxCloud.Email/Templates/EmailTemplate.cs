@@ -96,6 +96,17 @@ namespace MuxCloud.Email.Templates
         }
 
         /// <summary>
+        /// User-entered text as one line: control characters become spaces, so it is safe in a subject.
+        /// </summary>
+        /// <param name="value">Text, or null.</param>
+        /// <returns>Text without control characters.</returns>
+        protected static string SingleLine(string? value)
+        {
+            if (String.IsNullOrEmpty(value)) return String.Empty;
+            return new string(Array.ConvertAll(value.ToCharArray(), c => Char.IsControl(c) ? ' ' : c)).Trim();
+        }
+
+        /// <summary>
         /// A UTC time as yyyy-MM-dd HH:mm UTC, the same in every locale.
         /// </summary>
         /// <param name="utc">Time, UTC.</param>

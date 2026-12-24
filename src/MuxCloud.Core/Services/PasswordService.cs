@@ -30,6 +30,8 @@ namespace MuxCloud.Core.Services
         private readonly SessionService _Sessions;
         private readonly OneTimeTokenService _OneTimeTokens;
         private readonly AttemptLimiter _AnonymousLimiter;
+        private readonly AnonymousEmailGuard _Guard;
+        private readonly AdminNotificationService _Admins;
 
         #endregion
 
@@ -45,8 +47,10 @@ namespace MuxCloud.Core.Services
         /// <param name="sessions">Session service, whose login failure count a reset clears.</param>
         /// <param name="oneTimeTokens">One-time token service.</param>
         /// <param name="anonymousLimiter">Per-IP limiter for unauthenticated requests, shared with <see cref="SignupService"/>.</param>
+        /// <param name="guard">Anonymous email limits, shared with <see cref="SignupService"/>.</param>
+        /// <param name="admins">Operator notifications.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public PasswordService(DatabaseDriverBase db, MuxCloudSettings settings, IAccountNotifier notifier, AuditService audit, SessionService sessions, OneTimeTokenService oneTimeTokens, AttemptLimiter anonymousLimiter)
+        public PasswordService(DatabaseDriverBase db, MuxCloudSettings settings, IAccountNotifier notifier, AuditService audit, SessionService sessions, OneTimeTokenService oneTimeTokens, AttemptLimiter anonymousLimiter, AnonymousEmailGuard guard, AdminNotificationService admins)
         {
             ArgumentNullException.ThrowIfNull(db);
             ArgumentNullException.ThrowIfNull(settings);
@@ -55,6 +59,8 @@ namespace MuxCloud.Core.Services
             ArgumentNullException.ThrowIfNull(sessions);
             ArgumentNullException.ThrowIfNull(oneTimeTokens);
             ArgumentNullException.ThrowIfNull(anonymousLimiter);
+            ArgumentNullException.ThrowIfNull(guard);
+            ArgumentNullException.ThrowIfNull(admins);
             _Db = db;
             _Settings = settings;
             _Notifier = notifier;
@@ -62,6 +68,8 @@ namespace MuxCloud.Core.Services
             _Sessions = sessions;
             _OneTimeTokens = oneTimeTokens;
             _AnonymousLimiter = anonymousLimiter;
+            _Guard = guard;
+            _Admins = admins;
             _Hasher = new PasswordHasher { Iterations = settings.Auth.PasswordIterations };
         }
 
@@ -109,8 +117,10 @@ namespace MuxCloud.Core.Services
         public async Task ForgotPasswordAsync(string? email, string sourceIp, CancellationToken token = default)
         {
             if (!_AnonymousLimiter.TryConsume("ip:" + (sourceIp ?? String.Empty), out int retry)) throw new RateLimitedException(retry);
+            _Guard.RequireRecipient(email);
             User? user = await _Db.Users.ReadByEmailAsync(AccountInput.NormalizeEmail(email), token).ConfigureAwait(false);
             if (user == null || !user.Active) return;
+            if (!_Guard.TryReserveSend(OneTimeTokenPurposeEnum.PasswordReset, out _)) return;
             await SendResetLinkAsync(user, token).ConfigureAwait(false);
             await _Audit.WriteAsync("auth.password.forgot", "success", user.TenantId, user.Id, "user", user.Id, sourceIp, null, token).ConfigureAwait(false);
         }
@@ -128,11 +138,13 @@ namespace MuxCloud.Core.Services
             ValidatePassword(password);
             OneTimeToken record = await _OneTimeTokens.ConsumeAsync(value, OneTimeTokenPurposeEnum.PasswordReset, token).ConfigureAwait(false);
             User user = await _Db.Users.ReadAsync(record.UserId, token).ConfigureAwait(false) ?? throw new InvalidTokenException("The reset link is invalid or has expired.");
+            SignupService.RequireWithinDeadline(user, _Settings);
             await SetPasswordAsync(user, password!, null, true, token).ConfigureAwait(false);
             if (user.EmailVerifiedUtc == null)
             {
                 user.EmailVerifiedUtc = DateTime.UtcNow;
                 await _Db.Users.UpdateAsync(user, token).ConfigureAwait(false);
+                await _Admins.VerifiedAsync(user, token).ConfigureAwait(false);
             }
 
             _Sessions.ResetLoginFailures(user);

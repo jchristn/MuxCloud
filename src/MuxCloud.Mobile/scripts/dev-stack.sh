@@ -51,7 +51,8 @@ settings() {
   "Logging": { "ConsoleLogging": true, "FileLogging": true, "LogDirectory": "$STACK_DIR/logs", "LogFilename": "muxcloud.log", "MinimumSeverity": 1, "SyslogServers": [] },
   "Auth": { "RequireEmailVerification": true, "AnonymousRequestsPerHour": 1000 },
   "Admin": { "Email": "admin@muxcloud.local", "Password": "dev-admin-password" },
-  "Email": { "Provider": "File", "FromName": "Mux Cloud", "FromAddress": "hello@latticetech.ai", "SupportAddress": "hello@latticetech.ai", "File": { "Directory": "$STACK_DIR/email" } }
+  "Signup": { "MaxPerAddressPerHour": 1000, "ScreenEmailDomains": false },
+  "Email": { "AnonymousPerRecipientPerHour": 1000, "AnonymousPerHour": 1000, "Provider": "File", "FromName": "Mux Cloud", "FromAddress": "hello@latticetech.ai", "SupportAddress": "hello@latticetech.ai", "File": { "Directory": "$STACK_DIR/email" } }
 }
 JSON
 }

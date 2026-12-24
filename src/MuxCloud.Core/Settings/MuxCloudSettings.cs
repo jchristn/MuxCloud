@@ -80,6 +80,24 @@ namespace MuxCloud.Core.Settings
         }
 
         /// <summary>
+        /// Signup limits.
+        /// </summary>
+        public SignupSettings Signup
+        {
+            get { return _Signup; }
+            set { _Signup = value ?? new SignupSettings(); }
+        }
+
+        /// <summary>
+        /// Email notifications to the operators.
+        /// </summary>
+        public NotificationSettings Notifications
+        {
+            get { return _Notifications; }
+            set { _Notifications = value ?? new NotificationSettings(); }
+        }
+
+        /// <summary>
         /// Tunnel and relay.
         /// </summary>
         public TunnelSettings Tunnel
@@ -141,6 +159,8 @@ namespace MuxCloud.Core.Settings
         private AuthSettings _Auth = new AuthSettings();
         private AdminSettings _Admin = new AdminSettings();
         private EmailSettings _Email = new EmailSettings();
+        private SignupSettings _Signup = new SignupSettings();
+        private NotificationSettings _Notifications = new NotificationSettings();
         private TunnelSettings _Tunnel = new TunnelSettings();
         private RequestHistorySettings _RequestHistory = new RequestHistorySettings();
         private TelemetrySettings _Telemetry = new TelemetrySettings();

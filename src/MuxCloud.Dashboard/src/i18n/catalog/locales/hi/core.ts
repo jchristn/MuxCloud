@@ -180,6 +180,8 @@ export const core: Translated<CoreArea> = {
       Required: 'यह फ़ील्ड आवश्यक है।',
       Invalid: 'यह मान मान्य नहीं है।',
       InvalidEmail: 'name@example.com जैसा ईमेल पता डालें।',
+      DisposableEmail: 'यह ईमेल प्रदाता स्वीकार नहीं है। स्थायी ईमेल पता इस्तेमाल करें।',
+      UndeliverableEmail: 'यह डोमेन ईमेल प्राप्त नहीं कर सकता। पता जाँचें।',
       InvalidTimestamp: 'मान्य तारीख और समय डालें।',
       InvalidJson: 'अनुरोध मान्य JSON नहीं है।',
       InvalidType: 'इस मान का प्रकार गलत है।',

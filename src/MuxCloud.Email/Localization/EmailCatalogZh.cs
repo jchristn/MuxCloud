@@ -24,7 +24,7 @@ namespace MuxCloud.Email.Localization
             { "verify_email.heading", "确认你的邮箱地址" },
             { "verify_email.intro", "感谢注册 Mux Cloud。确认此地址后，你就可以连接你的机器，并在浏览器或手机上使用 mux。" },
             { "verify_email.button", "确认邮箱" },
-            { "verify_email.expiry", "此链接仅可使用一次，48 小时后失效。如果你没有创建账户，请忽略此邮件。" },
+            { "verify_email.expiry", "此链接仅可使用一次。注册后 {minutes} 分钟内未确认的账户将被删除。如果你没有创建账户，请忽略此邮件。" },
             { "welcome.subject", "欢迎使用 Mux Cloud" },
             { "welcome.preheader", "连接一台机器，随时随地继续你的对话。" },
             { "welcome.heading", "一切就绪" },

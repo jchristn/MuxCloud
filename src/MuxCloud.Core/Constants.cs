@@ -18,7 +18,7 @@ namespace MuxCloud.Core
         /// <summary>
         /// Product version.
         /// </summary>
-        public const string Version = "3.1.0";
+        public const string Version = "3.1.1";
 
         /// <summary>
         /// Account identifier prefix.

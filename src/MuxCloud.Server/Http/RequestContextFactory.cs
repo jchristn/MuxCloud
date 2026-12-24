@@ -169,7 +169,8 @@ namespace MuxCloud.Server.Http
         }
 
         /// <summary>
-        /// The requester IP, honoring X-Forwarded-For only when configured to.
+        /// The requester IP, honoring X-Forwarded-For only when configured to. The last entry is the one the trusted proxy
+        /// added; earlier entries come from the client and can be forged.
         /// </summary>
         /// <param name="ctx">HTTP context.</param>
         /// <param name="server">Server.</param>
@@ -179,7 +180,7 @@ namespace MuxCloud.Server.Http
             if (server.Settings.Server.TrustForwardedHeaders)
             {
                 string? forwarded = ctx.Request.RetrieveHeaderValue("X-Forwarded-For");
-                if (!String.IsNullOrWhiteSpace(forwarded)) return forwarded.Split(',')[0].Trim();
+                if (!String.IsNullOrWhiteSpace(forwarded)) return forwarded.Substring(forwarded.LastIndexOf(',') + 1).Trim();
             }
 
             return ctx.Request.Source?.IpAddress ?? String.Empty;
