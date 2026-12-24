@@ -177,6 +177,7 @@ export const core: Translated<CoreArea> = {
     Conflict: 'يتعارض هذا مع شيء موجود بالفعل.',
     EmailInUse: 'هناك حساب يستخدم هذا البريد الإلكتروني بالفعل.',
     BodyTooLarge: 'الطلب أكبر من أن يُرحَّل.',
+    InvitationLimitReached: 'لقد أرسلت كل الدعوات المسموح بها خلال 7 أيام. حاول مرة أخرى لاحقًا.',
     TooManyAttempts: 'محاولات كثيرة جدًا. حاول مرة أخرى بعد {{seconds}} ثانية.',
     NotImplemented: 'هذه الميزة غير متاحة بعد.',
     MachineOffline: 'الجهاز غير متصل.',

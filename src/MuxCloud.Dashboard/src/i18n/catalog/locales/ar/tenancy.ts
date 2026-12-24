@@ -38,6 +38,7 @@ export const tenancy: Translated<TenancyArea> = {
     inviteSubtitle: 'سيصله بريد إلكتروني يحتوي على رابط. تبقى الدعوة صالحة 7 أيام.',
     sendInvite: 'إرسال الدعوة',
     invited: 'تم إرسال الدعوة إلى {{email}}.',
+    invitedBy: 'دعاه',
     invitationsTitle: 'الدعوات',
     noInvitations: 'لا توجد دعوات',
     noInvitationsBody: 'ادعُ شخصًا للعمل معك في هذا الفريق.',

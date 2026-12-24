@@ -10,8 +10,8 @@ namespace MuxCloud.Server.Services
 
     /// <summary>
     /// Housekeeping, starting immediately. Every minute: deletes accounts not verified in time and sends the operators'
-    /// notifications that are due. Every hour: prunes request history and old signup events, and deletes one-time tokens that
-    /// expired more than a day ago. A failed pass is logged and the loop continues.
+    /// notifications that are due. Every hour: prunes request history, old signup events, and old invitation records of
+    /// deleted tenants, and deletes one-time tokens that expired more than a day ago. A failed pass is logged and the loop continues.
     /// Thread safety: run one loop per instance.
     /// </summary>
     public class MaintenanceLoop
@@ -82,6 +82,7 @@ namespace MuxCloud.Server.Services
                         long pruned = await RunTaskAsync("request_history_prune", async () => await _RequestHistory.PruneAsync(token).ConfigureAwait(false)).ConfigureAwait(false);
                         if (pruned > 0) _Log("pruned " + pruned + " request history entries");
                         await RunTaskAsync("one_time_token_prune", async () => await _Db.OneTimeTokens.DeleteExpiredAsync(DateTime.UtcNow.AddDays(-1), token).ConfigureAwait(false)).ConfigureAwait(false);
+                        await RunTaskAsync("invitation_prune", async () => await _Db.Invitations.DeleteOrphansBeforeAsync(DateTime.UtcNow.AddDays(-InvitationService.OrphanDays), token).ConfigureAwait(false)).ConfigureAwait(false);
                         await RunTaskAsync("signup_event_prune", async () => await _Admins.PruneAsync(DateTime.UtcNow, token).ConfigureAwait(false)).ConfigureAwait(false);
                     }
                     while (await timer.WaitForNextTickAsync(token).ConfigureAwait(false));

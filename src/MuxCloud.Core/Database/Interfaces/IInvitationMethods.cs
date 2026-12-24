@@ -66,6 +66,25 @@ namespace MuxCloud.Core.Database.Interfaces
         Task<PagedResult<Invitation>> EnumerateForTenantAsync(string tenantId, ListQuery query, CancellationToken token = default);
 
         /// <summary>
+        /// When a user sent each of their invitations since a time, in any tenant and status, including tenants since
+        /// deleted.
+        /// </summary>
+        /// <param name="userId">Sender.</param>
+        /// <param name="sinceUtc">Only invitations sent after this time.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Send times, UTC, oldest first.</returns>
+        Task<List<DateTime>> ReadSentTimesAsync(string userId, DateTime sinceUtc, CancellationToken token = default);
+
+        /// <summary>
+        /// Delete the records left by deleted tenants (see <see cref="ICascadeMethods.DeleteTenantAsync"/>) that were sent
+        /// before a time.
+        /// </summary>
+        /// <param name="beforeUtc">Delete records older than this.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Records deleted.</returns>
+        Task<int> DeleteOrphansBeforeAsync(DateTime beforeUtc, CancellationToken token = default);
+
+        /// <summary>
         /// A page of the pending, unexpired invitations addressed to an email. Sort fields: <see cref="ListSorts.Invitations"/>.
         /// </summary>
         /// <param name="emailNormalized">Normalized address.</param>

@@ -32,7 +32,7 @@ This is the reference for every REST route Mux Cloud serves. The WebSocket surfa
 | 409 | `Conflict`, `EmailInUse`, `LastOwner` (the change would leave a tenant without an owner), or `TenantSelectionRequired` (machine enrollment by a user with several tenants and no `tenantId`) |
 | 413 | `BodyTooLarge` (relay) |
 | 426 | `ClientUpgradeRequired`: the client is older than the server accepts, or the request used a 2.x `/v1.0` path |
-| 429 | `TooManyAttempts`, with a `Retry-After` header in seconds |
+| 429 | `TooManyAttempts` or `InvitationLimitReached`, with a `Retry-After` header in seconds |
 | 501 | `NotImplemented` (billing checkout and portal while no billing provider is configured) |
 | 503 | `MachineOffline` or `TooManyStreams` (relay) |
 | 504 | `Timeout` (relay) |
@@ -1105,7 +1105,7 @@ curl -X PUT "http://127.0.0.1:8800/v3.0/api/tenants/ten_..." \
 
 ### `DELETE /v3.0/api/tenants/{id}`
 
-Delete a team tenant and its billing account, with its machines (their tunnels close), memberships, invitations, credentials, devices, sessions, audit records, and request history. Members keep their users and their other tenants.
+Delete a team tenant and its billing account, with its machines (their tunnels close), memberships, invitations, credentials, devices, sessions, audit records, and request history. Members keep their users and their other tenants. The invited addresses are erased; who sent each invitation and when is kept for 30 days, so that deleting a tenant does not reset the sender's invitation limit.
 
 Access: permission `tenant.delete` in the session's tenant; sessions only (no API key credentials).
 
@@ -1425,6 +1425,8 @@ curl "http://127.0.0.1:8800/v3.0/api/tenants/ten_.../invitations" -H "Authorizat
 
 Invite someone by email. An email with a link to the dashboard's invitations page is sent; it carries no token, and the invitation is accepted by a user signed in with that email.
 
+A user may send 10 invitations in any 7 days, across all of their tenants (`Invitations.MaxPerUserPerWeek`). Revoked, declined, and expired invitations count, and so do those of tenants since deleted.
+
 Access: permission `invitations.manage` in the session's tenant.
 
 | Parameter | In | Description |
@@ -1453,6 +1455,7 @@ Response `201 Created`, the invitation:
   "role": "member",
   "status": "pending",
   "invitedByUserId": "usr_...",
+  "invitedByEmail": "ada@example.com",
   "expiresUtc": "2026-11-25T09:00:00.0000000Z",
   "acceptedUtc": null,
   "createdUtc": "2026-11-18T09:00:00.0000000Z"
@@ -1466,6 +1469,7 @@ Response `201 Created`, the invitation:
 | 403 | `Forbidden` | The caller lacks `invitations.manage` (`requiredPermission`) |
 | 404 | `NotFound` | `id` is not the session's tenant |
 | 409 | `Conflict` | A personal tenant, an existing member, or a pending invitation to the same email |
+| 429 | `InvitationLimitReached` | The caller has sent as many invitations as allowed in 7 days; `Retry-After` says when the next one is possible |
 
 Example:
 
@@ -1605,7 +1609,7 @@ curl -X POST "http://127.0.0.1:8800/v3.0/api/invitations/inv_.../decline" -H "Au
 
 #### Invitation object
 
-`{ "id": "inv_...", "tenantId": "ten_...", "tenantName": "Studio", "email": "grace@example.com", "role": "member", "status": "pending", "invitedByUserId": "usr_...", "expiresUtc": "...", "acceptedUtc": null, "createdUtc": "..." }`. `status` is `pending`, `accepted`, `declined`, `revoked`, or `expired`. An invitation expires after 7 days and can be used once, only by a user signed in with the invited email; anything else is `404`.
+`{ "id": "inv_...", "tenantId": "ten_...", "tenantName": "Studio", "email": "grace@example.com", "role": "member", "status": "pending", "invitedByUserId": "usr_...", "invitedByEmail": "ada@example.com", "expiresUtc": "...", "acceptedUtc": null, "createdUtc": "..." }`. `invitedByEmail` is null in the invited user's inbox and when the sender no longer exists. `status` is `pending`, `accepted`, `declined`, `revoked`, or `expired`. An invitation expires after 7 days and can be used once, only by a user signed in with the invited email; anything else is `404`.
 
 ---
 

@@ -101,6 +101,11 @@ namespace MuxCloud.Core.Exceptions
         public const string TooManyAttempts = "TooManyAttempts";
 
         /// <summary>
+        /// The user has sent as many invitations as they may in 7 days; retry after the Retry-After interval (429).
+        /// </summary>
+        public const string InvitationLimitReached = "InvitationLimitReached";
+
+        /// <summary>
         /// An unexpected server error (500).
         /// </summary>
         public const string InternalServerError = "InternalServerError";

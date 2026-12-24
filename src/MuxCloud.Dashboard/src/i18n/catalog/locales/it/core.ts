@@ -168,6 +168,7 @@ export const core: Translated<CoreArea> = {
     Conflict: 'È in conflitto con qualcosa che esiste già.',
     EmailInUse: 'Un account usa già questo indirizzo email.',
     BodyTooLarge: 'La richiesta è troppo grande per essere inoltrata.',
+    InvitationLimitReached: 'Hai inviato tutti gli inviti consentiti in 7 giorni. Riprova più tardi.',
     TooManyAttempts: 'Troppi tentativi. Riprova tra {{seconds}} secondi.',
     NotImplemented: 'Non è ancora disponibile.',
     MachineOffline: 'La macchina è offline.',

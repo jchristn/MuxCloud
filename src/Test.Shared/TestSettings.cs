@@ -42,6 +42,7 @@ namespace Test.Shared
             settings.Auth.IpAuthRequestsPerWindow = 1000;
             settings.Signup.MaxPerAddressPerHour = 1000;
             settings.Signup.ScreenEmailDomains = false;
+            settings.Invitations.MaxPerUserPerWeek = 1000;
             settings.Email.AnonymousPerRecipientPerHour = 1000;
             settings.Email.AnonymousPerHour = 1000;
             settings.Admin.Email = AdminEmail;

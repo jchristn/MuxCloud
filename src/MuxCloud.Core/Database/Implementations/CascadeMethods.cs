@@ -112,11 +112,16 @@ namespace MuxCloud.Core.Database.Implementations
                 new SqlStatement("DELETE FROM machines WHERE user_id IN " + homed, p)
             };
             foreach (string table in _UserTables) statements.Add(new SqlStatement("DELETE FROM " + table + " WHERE user_id IN " + homed, p));
-            foreach (string table in new[] { "machine_connections", "machines", "auth_sessions", "one_time_tokens", "devices", "users", "subscriptions", "tenant_memberships", "invitations", "credentials" })
+            foreach (string table in new[] { "machine_connections", "machines", "auth_sessions", "one_time_tokens", "devices", "users", "subscriptions", "tenant_memberships", "credentials" })
             {
                 statements.Add(new SqlStatement("DELETE FROM " + table + " WHERE tenant_id = @tenant_id", p));
             }
 
+            // Who sent each invitation and when stays, without the invited address, so that deleting a tenant neither resets
+            // the sender's weekly limit nor hides who sent it. Maintenance deletes these records later.
+            statements.Add(new SqlStatement(
+                "UPDATE invitations SET email = @none, email_normalized = @none, active = @inactive, status = CASE WHEN status = @pending THEN @revoked ELSE status END WHERE tenant_id = @tenant_id",
+                new SqlParameters().Add("tenant_id", tenantId).Add("none", String.Empty).Add("inactive", false).Add("pending", "pending").Add("revoked", "revoked")));
             statements.Add(new SqlStatement("DELETE FROM tenants WHERE id = @tenant_id", p));
             return statements;
         }

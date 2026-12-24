@@ -172,6 +172,7 @@ export const core: Translated<CoreArea> = {
     Conflict: 'Это конфликтует с уже существующими данными.',
     EmailInUse: 'Этот адрес эл. почты уже используется в другом аккаунте.',
     BodyTooLarge: 'Запрос слишком велик для ретрансляции.',
+    InvitationLimitReached: 'Вы отправили все приглашения, разрешённые за 7 дней. Повторите позже.',
     TooManyAttempts: 'Слишком много попыток. Повторите через {{seconds}} с.',
     NotImplemented: 'Это пока недоступно.',
     MachineOffline: 'Машина не в сети.',

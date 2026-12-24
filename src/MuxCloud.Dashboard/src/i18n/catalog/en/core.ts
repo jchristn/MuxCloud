@@ -165,6 +165,7 @@ export const core = {
     Conflict: 'That conflicts with something that already exists.',
     EmailInUse: 'An account already uses that email address.',
     BodyTooLarge: 'The request is too large to relay.',
+    InvitationLimitReached: 'You have sent all the invitations you can in 7 days. Try again later.',
     TooManyAttempts: 'Too many attempts. Try again in {{seconds}} seconds.',
     NotImplemented: 'This is not available yet.',
     MachineOffline: 'The machine is offline.',

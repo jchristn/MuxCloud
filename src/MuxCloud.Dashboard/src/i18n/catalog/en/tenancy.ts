@@ -38,6 +38,7 @@ export const tenancy = {
     inviteSubtitle: 'They get an email with a link. The invitation works for 7 days.',
     sendInvite: 'Send invitation',
     invited: 'Invitation sent to {{email}}.',
+    invitedBy: 'Invited by',
     invitationsTitle: 'Invitations',
     noInvitations: 'No invitations',
     noInvitationsBody: 'Invite someone to work with you in this team.',

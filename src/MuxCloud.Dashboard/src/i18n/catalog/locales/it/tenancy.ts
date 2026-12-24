@@ -39,6 +39,7 @@ export const tenancy: Translated<TenancyArea> = {
     inviteSubtitle: "Riceverà un'email con un link. L'invito è valido per 7 giorni.",
     sendInvite: 'Invia invito',
     invited: 'Invito inviato a {{email}}.',
+    invitedBy: 'Invitato da',
     invitationsTitle: 'Inviti',
     noInvitations: 'Nessun invito',
     noInvitationsBody: 'Invita qualcuno a lavorare con te in questo team.',

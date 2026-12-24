@@ -162,6 +162,7 @@ export const core: Translated<CoreArea> = {
     Conflict: '既存のものと競合しています。',
     EmailInUse: 'このメールアドレスはすでに別のアカウントで使われています。',
     BodyTooLarge: 'リクエストが大きすぎて中継できません。',
+    InvitationLimitReached: '7 日間に送信できる招待の上限に達しました。後でもう一度お試しください。',
     TooManyAttempts: '試行回数が多すぎます。{{seconds}} 秒後にもう一度お試しください。',
     NotImplemented: 'この機能はまだ利用できません。',
     MachineOffline: 'マシンはオフラインです。',

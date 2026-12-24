@@ -21,6 +21,10 @@ Protection against automated signups that use up the email quota.
   `BlockedEmailDomains`, `AllowedEmailDomains`). A failed DNS lookup never refuses a signup.
 - Limits on the verification and reset email a signed-out visitor can cause (`Email.AnonymousPerRecipientPerHour`,
   `Email.AnonymousPerHour`).
+- A user may send 10 team invitations in any 7 days, across all teams (`Invitations.MaxPerUserPerWeek`; `429
+  InvitationLimitReached`). Deleting a team does not reset the count: it erases the invited addresses and keeps who sent
+  each invitation and when for 30 days.
+- The team's invitation list shows who sent each invitation (`invitedByEmail`).
 - Operator notifications: an email for each signup and a daily digest of signups, verifications, expired accounts, and
   email sent (`Notifications`). Off until `Notifications.Recipients` is set.
 

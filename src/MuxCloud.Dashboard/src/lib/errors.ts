@@ -30,6 +30,7 @@ export const KNOWN_ERROR_CODES = [
   'RestartUnavailable',
   'BodyTooLarge',
   'TooManyAttempts',
+  'InvitationLimitReached',
   'NotImplemented',
   'MachineOffline',
   'TooManyStreams',

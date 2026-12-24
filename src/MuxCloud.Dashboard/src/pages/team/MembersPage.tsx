@@ -99,6 +99,12 @@ export function MembersPage() {
       render: (i) => <EnumPill group="invitationStatus" value={i.status} />,
     },
     {
+      id: 'invitedBy',
+      header: t('team.invitedBy'),
+      mobile: 'meta',
+      render: (i) => i.invitedByEmail ?? <span className="mono">{i.invitedByUserId}</span>,
+    },
+    {
       id: 'expires',
       header: t('team.expires'),
       sortKey: 'expiresUtc',

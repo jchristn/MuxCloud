@@ -40,6 +40,7 @@ export const tenancy: Translated<TenancyArea> = {
     inviteSubtitle: 'Mereka akan menerima e-mel dengan pautan. Jemputan sah selama 7 hari.',
     sendInvite: 'Hantar jemputan',
     invited: 'Jemputan dihantar kepada {{email}}.',
+    invitedBy: 'Dijemput oleh',
     invitationsTitle: 'Jemputan',
     noInvitations: 'Tiada jemputan',
     noInvitationsBody: 'Jemput seseorang untuk bekerja bersama anda dalam pasukan ini.',
