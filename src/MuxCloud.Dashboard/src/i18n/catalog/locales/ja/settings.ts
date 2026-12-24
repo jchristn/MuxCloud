@@ -121,6 +121,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: '使い捨てや配信不能のメールを拒否',
       signup_blockedEmailDomains: 'ブロックするメールドメイン',
       signup_allowedEmailDomains: '許可するメールドメイン',
+      signup_captchaSiteKey: 'CAPTCHA サイトキー（Cloudflare Turnstile）',
+      signup_captchaSecretKey: 'CAPTCHA シークレットキー（Cloudflare Turnstile）',
       invitations_maxPerUserPerWeek: 'ユーザーごとの 7 日間の招待数',
       notifications_recipients: '運用担当者のメールアドレス',
       notifications_signupAlertsPerHour: '登録アラート数（1 時間）',

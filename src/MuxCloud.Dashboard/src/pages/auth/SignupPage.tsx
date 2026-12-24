@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { authApi } from '../../api';
@@ -7,6 +7,7 @@ import { Banner } from '../../components/Banner';
 import { ErrorBanner } from '../../components/ErrorBanner';
 import { Icon } from '../../components/Icon';
 import { PasswordInput } from '../../components/PasswordInput';
+import { Turnstile } from '../../components/Turnstile';
 import { AuthLayout, Field } from './AuthLayout';
 import { confirmError, emailError, focusFirstInvalid, passwordError } from './validation';
 
@@ -27,6 +28,23 @@ export function SignupPage() {
   const [error, setError] = useState<unknown>(null);
   const [done, setDone] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const [captchaMissing, setCaptchaMissing] = useState(false);
+  // A token works once, so every attempt needs a new widget.
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    authApi
+      .signupOptions(api)
+      .then((options) => active && setSiteKey(options.captchaSiteKey))
+      // The server still answers CaptchaRequired, which asks for a reload.
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const errors: Record<FieldName, string | null> = {
     email: emailError(form.email),
@@ -44,6 +62,10 @@ export function SignupPage() {
       setTimeout(() => focusFirstInvalid(formRef.current), 0);
       return;
     }
+    if (siteKey && !captchaToken) {
+      setCaptchaMissing(true);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -53,10 +75,13 @@ export function SignupPage() {
         firstName: form.firstName.trim() || undefined,
         lastName: form.lastName.trim() || undefined,
         acceptTerms: true,
+        captchaToken: captchaToken ?? undefined,
       });
       setDone(result.email);
     } catch (e) {
       setError(e);
+      setCaptchaToken(null);
+      setAttempt((n) => n + 1);
     } finally {
       setBusy(false);
     }
@@ -201,6 +226,15 @@ export function SignupPage() {
             </span>
           ) : null}
         </div>
+        {siteKey ? (
+          <Turnstile
+            key={attempt}
+            siteKey={siteKey}
+            action="signup"
+            missing={captchaMissing && !captchaToken}
+            onToken={setCaptchaToken}
+          />
+        ) : null}
         <button type="submit" className="btn btn-primary btn-block btn-lg" disabled={busy}>
           {busy ? <span className="spinner spinner-sm on-accent" aria-hidden="true" /> : null}
           {busy ? t('auth.creating') : t('auth.createButton')}

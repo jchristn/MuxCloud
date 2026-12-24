@@ -114,7 +114,8 @@ namespace MuxCloud.Core.Settings
         /// MUXCLOUD_REST_HOST, MUXCLOUD_REST_PORT, MUXCLOUD_DB_TYPE, MUXCLOUD_DB_FILENAME, MUXCLOUD_DB_SERVER, MUXCLOUD_DB_PORT,
         /// MUXCLOUD_DB_DATABASE, MUXCLOUD_DB_USERNAME, MUXCLOUD_DB_PASSWORD, MUXCLOUD_DB_CONNECTION_STRING,
         /// MUXCLOUD_AUTH_SIGNING_KEY, MUXCLOUD_ADMIN_EMAIL, MUXCLOUD_ADMIN_PASSWORD, MUXCLOUD_EMAIL_PROVIDER,
-        /// MUXCLOUD_MAILGUN_API_KEY, MUXCLOUD_MAILGUN_DOMAIN, MUXCLOUD_EXPO_ACCESS_TOKEN, MUXCLOUD_PUSH_ENABLED,
+        /// MUXCLOUD_MAILGUN_API_KEY, MUXCLOUD_MAILGUN_DOMAIN, MUXCLOUD_CAPTCHA_SITE_KEY, MUXCLOUD_CAPTCHA_SECRET_KEY,
+        /// MUXCLOUD_EXPO_ACCESS_TOKEN, MUXCLOUD_PUSH_ENABLED,
         /// MUXCLOUD_TRUST_FORWARDED_HEADERS, MUXCLOUD_OTLP_ENDPOINT, MUXCLOUD_OTLP_TRACES_ONLY, MUXCLOUD_PROMETHEUS_ENABLE,
         /// MUXCLOUD_PROMETHEUS_HOSTNAME, MUXCLOUD_PROMETHEUS_PORT, MUXCLOUD_LOKI_ENDPOINT.
         /// </summary>
@@ -164,6 +165,8 @@ namespace MuxCloud.Core.Settings
 
             if ((v = Get(environment, "MUXCLOUD_MAILGUN_API_KEY")) != null) { settings.Email.Mailgun.ApiKey = v; settings.EnvironmentOverrides.Add("Email.Mailgun.ApiKey"); }
             if ((v = Get(environment, "MUXCLOUD_MAILGUN_DOMAIN")) != null) { settings.Email.Mailgun.Domain = v; settings.EnvironmentOverrides.Add("Email.Mailgun.Domain"); }
+            if ((v = Get(environment, "MUXCLOUD_CAPTCHA_SITE_KEY")) != null) { settings.Signup.CaptchaSiteKey = v; settings.EnvironmentOverrides.Add("Signup.CaptchaSiteKey"); }
+            if ((v = Get(environment, "MUXCLOUD_CAPTCHA_SECRET_KEY")) != null) { settings.Signup.CaptchaSecretKey = v; settings.EnvironmentOverrides.Add("Signup.CaptchaSecretKey"); }
             if ((v = Get(environment, "MUXCLOUD_EXPO_ACCESS_TOKEN")) != null) { settings.Push.ExpoAccessToken = v; settings.EnvironmentOverrides.Add("Push.ExpoAccessToken"); }
             if ((v = Get(environment, "MUXCLOUD_PUSH_ENABLED")) != null)
             {

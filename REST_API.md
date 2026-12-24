@@ -165,6 +165,15 @@ Anonymous.
 
 ## Auth
 
+### `GET /v3.0/api/auth/signup`
+
+Anonymous. What a signup form needs. `captchaSiteKey` is the Cloudflare Turnstile site key, or `null` when signup needs no CAPTCHA.
+
+```json
+200
+{ "captchaSiteKey": "0x4AAAAAAA..." }
+```
+
 ### `POST /v3.0/api/auth/signup`
 
 Anonymous. Creates a user with a personal tenant and account, and sends a verification email. The user cannot sign in until the email is verified, and is deleted if that does not happen in time (`Signup.UnverifiedLifetimeMinutes`, 60 minutes by default). One account can be created per hour from one IP address (one /64 for IPv6) and for one email address (`Signup.MaxPerAddressPerHour`).
@@ -189,6 +198,7 @@ Request:
 | `firstName`, `lastName` | Optional, at most 100 characters each |
 | `acceptTerms` | Must be `true`. The accepted terms version is recorded on the user. |
 | `locale` | Optional. The language for the user's email, a BCP 47 tag. When absent or unsupported, the best supported language in the request's `Accept-Language` header is stored (q weights honored), else `en`. |
+| `captchaToken` | Required when `GET /v3.0/api/auth/signup` gives a `captchaSiteKey`: the token from a Turnstile widget rendered with that key and the action `signup`. A token works once. |
 
 Supported locales, the same 12 as the dashboard: `en`, `es`, `pt`, `fr`, `it`, `de`, `zh`, `ar`, `ru`, `ms`, `hi`, `ja`. A regional tag stores its language (`pt-BR` stores `pt`, `zh-Hans` stores `zh`). Every email Mux Cloud sends (verification, welcome, password reset and change, machine connected and revoked, and account deleted) is written in the recipient's stored locale. The administrator test message uses the requesting administrator's locale, and an invitation is written in the invitee's locale when they already have an account, else in the inviter's.
 
@@ -199,7 +209,7 @@ Responses:
 { "userId": "usr_01JD...", "email": "ada@example.com", "status": "pending_verification" }
 ```
 
-`400 BadRequest`, with `detailCode` `DisposableEmail` for a throwaway email provider or `UndeliverableEmail` for a domain that cannot receive email; `409 EmailInUse`; `429 TooManyAttempts`.
+`400 BadRequest`, with `detailCode` `DisposableEmail` for a throwaway email provider or `UndeliverableEmail` for a domain that cannot receive email, and `CaptchaRequired` or `CaptchaFailed` for a missing or refused `captchaToken`; `409 EmailInUse`; `429 TooManyAttempts`.
 
 ### `POST /v3.0/api/auth/verify`
 
@@ -3712,6 +3722,7 @@ Every operation the server performs has a request type, used in audit records (`
 | Operation | Method and path | Access | Permission | Sessions only |
 | --- | --- | --- | --- | --- |
 | `HealthRead` | `GET /v3.0/api/health` | Anonymous |  |  |
+| `AuthSignupOptions` | `GET /v3.0/api/auth/signup` | Anonymous |  |  |
 | `AuthSignup` | `POST /v3.0/api/auth/signup` | Anonymous |  |  |
 | `AuthVerify` | `POST /v3.0/api/auth/verify` | Anonymous |  |  |
 | `AuthVerifyResend` | `POST /v3.0/api/auth/verify/resend` | Anonymous |  |  |

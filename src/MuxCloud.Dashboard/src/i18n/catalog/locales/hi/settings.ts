@@ -121,6 +121,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: 'अस्थायी या न पहुँचने वाले ईमेल अस्वीकार करें',
       signup_blockedEmailDomains: 'ब्लॉक किए गए ईमेल डोमेन',
       signup_allowedEmailDomains: 'अनुमत ईमेल डोमेन',
+      signup_captchaSiteKey: 'CAPTCHA साइट कुंजी (Cloudflare Turnstile)',
+      signup_captchaSecretKey: 'CAPTCHA गुप्त कुंजी (Cloudflare Turnstile)',
       invitations_maxPerUserPerWeek: 'प्रति उपयोगकर्ता 7 दिनों में आमंत्रण',
       notifications_recipients: 'ऑपरेटर के ईमेल पते',
       notifications_signupAlertsPerHour: 'प्रति घंटा साइन अप अलर्ट',

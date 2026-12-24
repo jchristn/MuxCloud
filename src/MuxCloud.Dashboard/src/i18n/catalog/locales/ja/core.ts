@@ -179,6 +179,8 @@ export const core: Translated<CoreArea> = {
       Invalid: 'この値は正しくありません。',
       InvalidEmail: 'name@example.com のような形式でメールアドレスを入力してください。',
       DisposableEmail: 'このメールプロバイダーは利用できません。恒久的なアドレスを使用してください。',
+      CaptchaRequired: 'セキュリティ確認を完了してください。表示されない場合は、ページを再読み込みしてください。',
+      CaptchaFailed: 'セキュリティ確認に失敗したか、有効期限が切れました。もう一度お試しください。',
       UndeliverableEmail: 'このドメインはメールを受信できません。アドレスを確認してください。',
       InvalidTimestamp: '正しい日時を入力してください。',
       InvalidJson: 'リクエストが正しい JSON ではありません。',

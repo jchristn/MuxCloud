@@ -179,6 +179,8 @@ export const core: Translated<CoreArea> = {
       Invalid: '此值无效。',
       InvalidEmail: '请输入类似 name@example.com 的邮箱地址。',
       DisposableEmail: '不接受此邮箱服务商。请使用长期邮箱地址。',
+      CaptchaRequired: '请完成安全验证。如果没有看到，请重新加载页面。',
+      CaptchaFailed: '安全验证失败或已过期。请重试。',
       UndeliverableEmail: '此域名无法接收邮件。请检查地址。',
       InvalidTimestamp: '请输入有效的日期和时间。',
       InvalidJson: '请求不是有效的 JSON。',

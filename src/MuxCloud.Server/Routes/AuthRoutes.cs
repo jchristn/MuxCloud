@@ -29,6 +29,7 @@ namespace MuxCloud.Server.Routes
         public override void Register(Webserver app)
         {
             AuthHandler h = new AuthHandler(Server);
+            Add(app, RequestTypeEnum.AuthSignupOptions, "Auth", "What the signup form needs", h.SignupOptionsAsync);
             Add(app, RequestTypeEnum.AuthSignup, "Auth", "Sign up", IpRateLimit.Wrap(Server, "signup", h.SignupAsync), true);
             Add(app, RequestTypeEnum.AuthVerify, "Auth", "Verify email", h.VerifyAsync, true);
             Add(app, RequestTypeEnum.AuthVerifyResend, "Auth", "Resend verification email", h.ResendAsync);

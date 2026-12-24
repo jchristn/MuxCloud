@@ -47,6 +47,12 @@ namespace MuxCloud.Core.Requests
         [JsonPropertyName("locale")]
         public string? Locale { get; set; } = null;
 
+        /// <summary>
+        /// Token from the CAPTCHA widget. Required while the server has a CAPTCHA (GET /v3.0/api/auth/signup).
+        /// </summary>
+        [JsonPropertyName("captchaToken")]
+        public string? CaptchaToken { get; set; } = null;
+
         #endregion
     }
 }

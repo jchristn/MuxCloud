@@ -45,6 +45,7 @@ namespace Test.Shared.RouteCoverage
             List<RouteCoverageEntry> entries = new List<RouteCoverageEntry>
             {
                 Public(RequestTypeEnum.HealthRead, 200, _Public),
+                Public(RequestTypeEnum.AuthSignupOptions, 200, _Public),
                 Public(RequestTypeEnum.AuthSignup, 400, _Public),
                 Public(RequestTypeEnum.AuthVerify, 400, _Public),
                 Public(RequestTypeEnum.AuthVerifyResend, 202, _Public),

@@ -194,6 +194,8 @@ export const core: Translated<CoreArea> = {
       Invalid: 'هذه القيمة غير صالحة.',
       InvalidEmail: 'أدخل عنوان بريد إلكتروني مثل name@example.com.',
       DisposableEmail: 'مزوّد البريد هذا غير مقبول. استخدم عنوانًا دائمًا.',
+      CaptchaRequired: 'أكمل التحقق الأمني. إذا لم يظهر، فأعد تحميل الصفحة.',
+      CaptchaFailed: 'فشل التحقق الأمني أو انتهت صلاحيته. حاول مرة أخرى.',
       UndeliverableEmail: 'لا يمكن لهذا النطاق استقبال البريد. تحقق من العنوان.',
       InvalidTimestamp: 'أدخل تاريخًا ووقتًا صالحين.',
       InvalidJson: 'الطلب ليس JSON صالحًا.',

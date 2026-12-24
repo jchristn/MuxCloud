@@ -122,6 +122,8 @@ export const settings = {
       signup_screenEmailDomains: 'Refuse disposable and undeliverable email',
       signup_blockedEmailDomains: 'Blocked email domains',
       signup_allowedEmailDomains: 'Allowed email domains',
+      signup_captchaSiteKey: 'CAPTCHA site key (Cloudflare Turnstile)',
+      signup_captchaSecretKey: 'CAPTCHA secret key (Cloudflare Turnstile)',
       invitations_maxPerUserPerWeek: 'Invitations per user per 7 days',
       notifications_recipients: 'Operator email addresses',
       notifications_signupAlertsPerHour: 'Signup alerts per hour',

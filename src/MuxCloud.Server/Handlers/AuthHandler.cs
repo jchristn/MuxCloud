@@ -11,6 +11,7 @@ namespace MuxCloud.Server.Handlers
     using MuxCloud.Core.Models;
     using MuxCloud.Core.Requests;
     using MuxCloud.Core.Responses;
+    using MuxCloud.Core.Settings;
     using MuxCloud.Server.Http;
     using WatsonWebserver.Core;
 
@@ -52,6 +53,18 @@ namespace MuxCloud.Server.Handlers
             request.Locale = SupportedLocales.TryNormalize(request.Locale) ?? SupportedLocales.FromAcceptLanguage(ctx.Request.RetrieveHeaderValue("Accept-Language")) ?? SupportedLocales.Default;
             User user = await _Server.Signups.SignupAsync(request, rc.SourceIp, ctx.Token).ConfigureAwait(false);
             await Api.SendJsonAsync(ctx, rc, 201, new SignupResponse { UserId = user.Id, Email = user.Email, Status = user.EmailVerifiedUtc == null ? "pending_verification" : "active" }).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// GET /v3.0/api/auth/signup.
+        /// </summary>
+        /// <param name="ctx">HTTP context.</param>
+        /// <param name="rc">Request context.</param>
+        /// <returns>Task.</returns>
+        public Task SignupOptionsAsync(HttpContextBase ctx, RequestContext rc)
+        {
+            SignupSettings signup = _Server.Settings.Signup;
+            return Api.SendJsonAsync(ctx, rc, 200, new SignupOptionsResponse { CaptchaSiteKey = signup.CaptchaEnabled ? signup.CaptchaSiteKey : null });
         }
 
         /// <summary>

@@ -33,6 +33,7 @@ namespace MuxCloud.Core.Authorization
         static OperationScopeMap()
         {
             Add(RequestTypeEnum.HealthRead, "GET", "/v3.0/api/health", OperationAccessEnum.Anonymous, null, false);
+            Add(RequestTypeEnum.AuthSignupOptions, "GET", "/v3.0/api/auth/signup", OperationAccessEnum.Anonymous, null, false);
             Add(RequestTypeEnum.AuthSignup, "POST", "/v3.0/api/auth/signup", OperationAccessEnum.Anonymous, null, false);
             Add(RequestTypeEnum.AuthVerify, "POST", "/v3.0/api/auth/verify", OperationAccessEnum.Anonymous, null, false);
             Add(RequestTypeEnum.AuthVerifyResend, "POST", "/v3.0/api/auth/verify/resend", OperationAccessEnum.Anonymous, null, false);

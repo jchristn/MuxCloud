@@ -260,6 +260,7 @@ namespace MuxCloud.Server
         private CredentialService? _Credentials = null;
         private MachineEventFanout? _Fanout = null;
         private ExpoPushSender? _ExpoSender = null;
+        private readonly TurnstileCaptchaVerifier _Captcha = new TurnstileCaptchaVerifier();
         private Webserver? _Webserver = null;
         private Task? _Maintenance = null;
         private TelemetryCollector? _Telemetry = null;
@@ -282,7 +283,7 @@ namespace MuxCloud.Server
             Origins = new OriginPolicy(settings.Server);
             CredentialAuth = new CredentialAuthenticator(this);
             RuntimeSettings = new RuntimeSettingsService(settings);
-            Dashboard = new DashboardFiles(settings.Server.DashboardDirectory);
+            Dashboard = new DashboardFiles(settings);
             Email = new EmailService(settings) { Log = (string line) => Log(line) };
         }
 
@@ -315,7 +316,7 @@ namespace MuxCloud.Server
             Email.Recorder = (string to, string key, string result) => _Audit.WriteAsync(SignupEvents.EmailSent, result, null, null, "email", key, null, to);
             _Sessions = new SessionService(_Database, Settings, protector, _Audit);
             _Passwords = new PasswordService(_Database, Settings, Email, _Audit, _Sessions, oneTimeTokens, anonymousLimiter, guard, admins);
-            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(Settings, new DnsMailDomainResolver()), admins);
+            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(Settings, new DnsMailDomainResolver()), new SignupCaptcha(Settings, _Captcha) { Log = (string line) => LogError(line) }, admins);
             _Accounts = new AccountService(_Database, Email, _Audit);
             _Machines = new MachineService(_Database, Settings, protector, _Sessions, _Entitlements, Email, _Audit);
             _Tenants = new TenantService(_Database, _Sessions, _Machines, _Audit);
@@ -431,6 +432,7 @@ namespace MuxCloud.Server
                 _Gauges.Clear();
                 _Telemetry?.Dispose();
                 _ExpoSender?.Dispose();
+                _Captcha.Dispose();
                 _Database?.Dispose();
                 _Stopping.Dispose();
             }

@@ -7,6 +7,7 @@ import type {
   MfaRequiredResponse,
   PermissionsResponse,
   ResetResponse,
+  SignupOptionsResponse,
   SignupRequest,
   SignupResponse,
   VerifyResponse,
@@ -16,6 +17,7 @@ const base = '/v3.0/api/auth';
 
 /** Auth routes (REST_API.md "Auth"). */
 export const authApi = {
+  signupOptions: (c: ApiClient) => c.get<SignupOptionsResponse>(base + '/signup', { skipRefresh: true }),
   signup: (c: ApiClient, request: SignupRequest) =>
     c.post<SignupResponse>(base + '/signup', request, { skipRefresh: true }),
   verify: (c: ApiClient, token: string) => c.post<VerifyResponse>(base + '/verify', { token }, { skipRefresh: true }),

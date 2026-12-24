@@ -6,6 +6,13 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
 
 ## [Unreleased]
 
+### Added
+
+- Signup can require a CAPTCHA (Cloudflare Turnstile, free). It is on while `Signup.CaptchaSiteKey` and
+  `Signup.CaptchaSecretKey` are both set, and can be turned on or off in Settings without a restart. The server checks the
+  token before it looks the address up. `GET /v3.0/api/auth/signup` gives the site key. Mobile apps already released cannot
+  show the check: they say to create the account on the web, and signing in is unchanged.
+
 ## [3.1.1] - 2026-12-24
 
 Protection against automated signups that use up the email quota.

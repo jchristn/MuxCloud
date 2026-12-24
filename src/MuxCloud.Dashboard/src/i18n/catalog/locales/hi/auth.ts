@@ -26,6 +26,8 @@ export const auth: Translated<AuthArea> = {
     passwordTooShort: 'कम से कम 10 वर्ण इस्तेमाल करें।',
     acceptTerms: 'मैं <terms>सेवा की शर्तों</terms> और <privacy>गोपनीयता नीति</privacy> से सहमत हूँ।',
     acceptTermsRequired: 'जारी रखने के लिए सेवा की शर्तें और गोपनीयता नीति स्वीकार करें।',
+    captchaUnavailable:
+      'सुरक्षा जाँच लोड नहीं हो सकी। अपने ब्राउज़र या विज्ञापन अवरोधक में challenges.cloudflare.com को अनुमति दें, फिर पेज दोबारा लोड करें।',
     createButton: 'खाता बनाएँ',
     creating: 'बनाया जा रहा है...',
     checkEmailTitle: 'अपना ईमेल देखें',

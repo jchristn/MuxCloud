@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated:** November 20, 2026
+**Last updated:** December 24, 2026
 
 **Version:** 1.0
 
@@ -50,7 +50,7 @@ We use information to provide and secure the Service: to create and protect your
 
 We do not sell your information. We share it only with:
 
-- **Service providers** that process it for us under contract: Amazon Web Services, which hosts the Service and its database in the United States; Mailgun, which sends our emails; and Apple and Google, which deliver push notifications to the mobile app.
+- **Service providers** that process it for us under contract: Amazon Web Services, which hosts the Service and its database in the United States; Mailgun, which sends our emails; Cloudflare, whose Turnstile security check on our sign-up page receives your IP address and information about your browser to tell people from automated programs; and Apple and Google, which deliver push notifications to the mobile app.
 - **Our payment processor, Stripe**, if paid plans launch and you subscribe. Stripe collects your payment details directly; we receive only the billing details we need, such as your plan, billing status, and the last four digits of your card.
 - **Authorities**, when required by law or to protect the rights, safety, or property of our users, the public, or Lattice AI.
 - **A successor**, if Lattice AI is involved in a merger, acquisition, or sale of assets, subject to this policy.

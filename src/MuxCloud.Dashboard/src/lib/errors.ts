@@ -68,6 +68,8 @@ export const KNOWN_DETAIL_CODES = [
   'UnsupportedSort',
   'UnknownSetting',
   'EnvironmentOverridden',
+  'CaptchaRequired',
+  'CaptchaFailed',
 ] as const;
 
 /** The translation key and interpolation values for an error. */

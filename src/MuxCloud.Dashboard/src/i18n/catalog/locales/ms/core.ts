@@ -180,6 +180,8 @@ export const core: Translated<CoreArea> = {
       Invalid: 'Nilai ini tidak sah.',
       InvalidEmail: 'Masukkan alamat e-mel seperti nama@example.com.',
       DisposableEmail: 'Penyedia e-mel ini tidak diterima. Gunakan alamat e-mel tetap.',
+      CaptchaRequired: 'Lengkapkan semakan keselamatan. Jika anda tidak melihatnya, muat semula halaman.',
+      CaptchaFailed: 'Semakan keselamatan gagal atau tamat tempoh. Cuba lagi.',
       UndeliverableEmail: 'Domain ini tidak boleh menerima e-mel. Semak alamat itu.',
       InvalidTimestamp: 'Masukkan tarikh dan masa yang sah.',
       InvalidJson: 'Permintaan ini bukan JSON yang sah.',

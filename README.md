@@ -143,6 +143,8 @@ Settings live in `muxcloud.json` (path from `--config`, then `MUXCLOUD_SETTINGS_
 | `Signup.UnverifiedLifetimeMinutes` | `60` (an account not verified by then is deleted) | |
 | `Signup.ScreenEmailDomains` | `true` (refuse disposable domains and domains that cannot receive email) | |
 | `Signup.BlockedEmailDomains`, `Signup.AllowedEmailDomains` | none (your own additions and exceptions) | |
+| `Signup.CaptchaSiteKey` | none (Cloudflare Turnstile, free; signup needs a CAPTCHA while both keys are set) | `MUXCLOUD_CAPTCHA_SITE_KEY` |
+| `Signup.CaptchaSecretKey` | none | `MUXCLOUD_CAPTCHA_SECRET_KEY` |
 | `Invitations.MaxPerUserPerWeek` | `10` (team invitations one user may send in any 7 days, across all teams) | |
 | `Notifications.Recipients` | none (addresses that get signup alerts and the daily digest) | |
 | `Notifications.SignupAlertsPerHour`, `DailyDigest`, `DigestHourUtc` | `10`, `true`, `17` | |

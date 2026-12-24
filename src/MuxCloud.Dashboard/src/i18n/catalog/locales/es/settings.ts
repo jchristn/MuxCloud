@@ -122,6 +122,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: 'Rechazar correos desechables o que no reciben',
       signup_blockedEmailDomains: 'Dominios de correo bloqueados',
       signup_allowedEmailDomains: 'Dominios de correo permitidos',
+      signup_captchaSiteKey: 'Clave de sitio del CAPTCHA (Cloudflare Turnstile)',
+      signup_captchaSecretKey: 'Clave secreta del CAPTCHA (Cloudflare Turnstile)',
       invitations_maxPerUserPerWeek: 'Invitaciones por usuario cada 7 días',
       notifications_recipients: 'Correos de los operadores',
       notifications_signupAlertsPerHour: 'Alertas de registro por hora',

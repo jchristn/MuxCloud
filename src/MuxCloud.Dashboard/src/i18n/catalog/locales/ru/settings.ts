@@ -123,6 +123,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: 'Отклонять одноразовые и недоступные адреса',
       signup_blockedEmailDomains: 'Заблокированные почтовые домены',
       signup_allowedEmailDomains: 'Разрешённые почтовые домены',
+      signup_captchaSiteKey: 'Ключ сайта CAPTCHA (Cloudflare Turnstile)',
+      signup_captchaSecretKey: 'Секретный ключ CAPTCHA (Cloudflare Turnstile)',
       invitations_maxPerUserPerWeek: 'Приглашений от пользователя за 7 дней',
       notifications_recipients: 'Адреса эл. почты операторов',
       notifications_signupAlertsPerHour: 'Уведомлений о регистрации в час',

@@ -34,6 +34,7 @@ namespace Test.Shared
                     MfaSuites.Mfa(),
                     AccountSuites.Accounts(),
                     SignupAbuseSuites.SignupAbuse(),
+                    SignupCaptchaSuites.SignupCaptcha(),
                     EmailSuites.Email(),
                     LocalizationSuites.Localization(),
                     TelemetrySuites.Telemetry(),

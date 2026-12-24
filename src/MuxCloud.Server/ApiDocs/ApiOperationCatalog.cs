@@ -104,6 +104,7 @@ namespace MuxCloud.Server.ApiDocs
             Dictionary<RequestTypeEnum, ApiOperation> ops = new Dictionary<RequestTypeEnum, ApiOperation>
             {
                 { RequestTypeEnum.HealthRead, Op(null, 200, typeof(HealthResponse)) },
+                { RequestTypeEnum.AuthSignupOptions, Op(null, 200, typeof(SignupOptionsResponse)) },
                 { RequestTypeEnum.AuthSignup, Op(typeof(SignupRequest), 201, typeof(SignupResponse)) },
                 { RequestTypeEnum.AuthVerify, Op(typeof(TokenRequest), 200, typeof(VerifiedResponse)) },
                 { RequestTypeEnum.AuthVerifyResend, Op(typeof(EmailRequest), 202, typeof(AcceptedResponse)) },

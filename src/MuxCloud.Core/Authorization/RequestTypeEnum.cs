@@ -614,6 +614,11 @@ namespace MuxCloud.Core.Authorization
         /// <summary>
         /// machine.status: Tunnel message machine.status.
         /// </summary>
-        TunnelMachineStatus = 121
+        TunnelMachineStatus = 121,
+
+        /// <summary>
+        /// GET /v3.0/api/auth/signup: What the signup form needs, such as the CAPTCHA site key.
+        /// </summary>
+        AuthSignupOptions = 122
     }
 }
