@@ -2,6 +2,7 @@ namespace MuxCloud.Server
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Threading;
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
@@ -316,7 +317,8 @@ namespace MuxCloud.Server
             Email.Recorder = (string to, string key, string result) => _Audit.WriteAsync(SignupEvents.EmailSent, result, null, null, "email", key, null, to);
             _Sessions = new SessionService(_Database, Settings, protector, _Audit);
             _Passwords = new PasswordService(_Database, Settings, Email, _Audit, _Sessions, oneTimeTokens, anonymousLimiter, guard, admins);
-            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(Settings, new DnsMailDomainResolver()), new SignupCaptcha(Settings, _Captcha) { Log = (string line) => LogError(line) }, admins);
+            DisposableDomainList disposableDomains = new DisposableDomainList(Settings.Signup.EmailDomainListRefreshHours > 0 ? Path.Combine("data", "disposable-email-domains.txt") : null);
+            _Signups = new SignupService(_Database, Settings, Email, _Audit, _Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(Settings, new DnsMailDomainResolver(), disposableDomains), new SignupCaptcha(Settings, _Captcha) { Log = (string line) => LogError(line) }, admins);
             _Accounts = new AccountService(_Database, Email, _Audit);
             _Machines = new MachineService(_Database, Settings, protector, _Sessions, _Entitlements, Email, _Audit);
             _Tenants = new TenantService(_Database, _Sessions, _Machines, _Audit);
@@ -333,7 +335,7 @@ namespace MuxCloud.Server
 
             _Webserver = BuildWebserver();
             _Webserver.Start(_Stopping.Token);
-            MaintenanceLoop maintenance = new MaintenanceLoop(_Database, _RequestHistory, _Signups, admins, (string line) => Log(line), (string line) => LogError(line));
+            MaintenanceLoop maintenance = new MaintenanceLoop(_Database, _RequestHistory, _Signups, admins, Settings, disposableDomains, (string line) => Log(line), (string line) => LogError(line));
             _Maintenance = Task.Run(() => maintenance.RunAsync(_Stopping.Token), CancellationToken.None);
             Log("listening on " + BaseUrl + " (public " + Settings.Server.PublicUrl + ")" + (Dashboard.Available ? ", dashboard from " + Dashboard.Root : ", no dashboard at " + Dashboard.Root));
         }

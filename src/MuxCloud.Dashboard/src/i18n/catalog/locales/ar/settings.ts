@@ -119,6 +119,7 @@ export const settings: Translated<SettingsArea> = {
       signup_maxPerAddressPerHour: 'التسجيلات لكل عنوان في الساعة',
       signup_unverifiedLifetimeMinutes: 'حذف الحسابات غير المؤكدة بعد (دقائق)',
       signup_screenEmailDomains: 'رفض البريد المؤقت أو غير القابل للتسليم',
+      signup_emailDomainListRefreshHours: 'تحديث قائمة البريد المؤقت كل (ساعات)',
       signup_blockedEmailDomains: 'نطاقات البريد المحظورة',
       signup_allowedEmailDomains: 'نطاقات البريد المسموح بها',
       signup_captchaSiteKey: 'مفتاح موقع CAPTCHA ‏(Cloudflare Turnstile)',

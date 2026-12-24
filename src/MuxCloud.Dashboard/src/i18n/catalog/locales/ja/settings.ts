@@ -119,6 +119,7 @@ export const settings: Translated<SettingsArea> = {
       signup_maxPerAddressPerHour: 'アドレスごとの登録数（1 時間）',
       signup_unverifiedLifetimeMinutes: '未確認アカウントを削除するまでの時間（分）',
       signup_screenEmailDomains: '使い捨てや配信不能のメールを拒否',
+      signup_emailDomainListRefreshHours: '使い捨てメール一覧の更新間隔（時間）',
       signup_blockedEmailDomains: 'ブロックするメールドメイン',
       signup_allowedEmailDomains: '許可するメールドメイン',
       signup_captchaSiteKey: 'CAPTCHA サイトキー（Cloudflare Turnstile）',

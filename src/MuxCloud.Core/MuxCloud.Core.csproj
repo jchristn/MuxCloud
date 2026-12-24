@@ -19,6 +19,9 @@
   <ItemGroup>
     <!-- Merged from github.com/disposable-email-domains/disposable-email-domains (CC0 1.0) and github.com/disposable/disposable-email-domains (MIT, see the LICENSE file beside it) by scripts/update-disposable-domains.sh. -->
     <EmbeddedResource Include="Resources\disposable-email-domains.txt" LogicalName="MuxCloud.Core.Resources.disposable-email-domains.txt" />
+    <EmbeddedResource Include="Resources\disposable-domains-include.txt" LogicalName="MuxCloud.Core.Resources.disposable-domains-include.txt" />
+    <EmbeddedResource Include="Resources\disposable-domains-exclude.txt" LogicalName="MuxCloud.Core.Resources.disposable-domains-exclude.txt" />
+    <EmbeddedResource Include="Resources\disposable-domains-protected.txt" LogicalName="MuxCloud.Core.Resources.disposable-domains-protected.txt" />
   </ItemGroup>
 
   <ItemGroup>
