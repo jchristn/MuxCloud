@@ -15,7 +15,7 @@ namespace MuxCloud.Core.Services.Interfaces
         /// </summary>
         /// <param name="domain">Lower-case ASCII domain.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Status; <see cref="MailDomainStatusEnum.Unknown"/> when DNS did not answer.</returns>
-        Task<MailDomainStatusEnum> ResolveAsync(string domain, CancellationToken token = default);
+        /// <returns>Status and mail exchangers; the status is <see cref="MailDomainStatusEnum.Unknown"/> when DNS did not answer.</returns>
+        Task<MailDomainLookup> ResolveAsync(string domain, CancellationToken token = default);
     }
 }

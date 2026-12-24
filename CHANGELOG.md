@@ -12,6 +12,9 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
   `Signup.CaptchaSecretKey` are both set, and can be turned on or off in Settings without a restart. The server checks the
   token before it looks the address up. `GET /v3.0/api/auth/signup` gives the site key. Mobile apps already released cannot
   show the check: they say to create the account on the web, and signing in is unchanged.
+- Signup refuses far more temporary email services: the embedded list went from 12,717 to about 111,000 domains, and a domain
+  whose mail server belongs to such a service is refused too, because these services change domains often. Privacy aliases
+  and private mail providers are still accepted. `scripts/update-disposable-domains.sh` refreshes the list.
 - Each user keeps the IP address they signed up from (`signupIp`, shown to administrators under Users). Migration 7 fills it
   in for existing users from the audit log.
 

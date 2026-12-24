@@ -1,6 +1,7 @@
 namespace MuxCloud.Core.Services.Implementations
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
@@ -36,28 +37,33 @@ namespace MuxCloud.Core.Services.Implementations
         #region Public-Methods
 
         /// <inheritdoc />
-        public async Task<MailDomainStatusEnum> ResolveAsync(string domain, CancellationToken token = default)
+        public async Task<MailDomainLookup> ResolveAsync(string domain, CancellationToken token = default)
         {
-            if (String.IsNullOrWhiteSpace(domain)) return MailDomainStatusEnum.Undeliverable;
+            if (String.IsNullOrWhiteSpace(domain)) return new MailDomainLookup { Status = MailDomainStatusEnum.Undeliverable };
             string name = domain.TrimEnd('.') + ".";
             try
             {
                 IDnsQueryResponse mx = await _Client.QueryAsync(name, QueryType.MX, QueryClass.IN, token).ConfigureAwait(false);
-                if (mx.Header.ResponseCode == DnsHeaderResponseCode.NotExistentDomain) return MailDomainStatusEnum.Undeliverable;
-                if (mx.HasError) return MailDomainStatusEnum.Unknown;
-                if (mx.Answers.MxRecords().Any()) return mx.Answers.MxRecords().Any(r => r.Exchange.Value != ".") ? MailDomainStatusEnum.Deliverable : MailDomainStatusEnum.Undeliverable;
+                if (mx.Header.ResponseCode == DnsHeaderResponseCode.NotExistentDomain) return new MailDomainLookup { Status = MailDomainStatusEnum.Undeliverable };
+                if (mx.HasError) return new MailDomainLookup { Status = MailDomainStatusEnum.Unknown };
+                if (mx.Answers.MxRecords().Any())
+                {
+                    List<string> exchanges = mx.Answers.MxRecords().Select(r => r.Exchange.Value.TrimEnd('.').ToLowerInvariant()).Where(e => e.Length > 0).ToList();
+                    return new MailDomainLookup { Status = exchanges.Count > 0 ? MailDomainStatusEnum.Deliverable : MailDomainStatusEnum.Undeliverable, Exchanges = exchanges };
+                }
+
                 foreach (QueryType type in new[] { QueryType.A, QueryType.AAAA })
                 {
                     IDnsQueryResponse address = await _Client.QueryAsync(name, type, QueryClass.IN, token).ConfigureAwait(false);
-                    if (address.HasError) return MailDomainStatusEnum.Unknown;
-                    if (address.Answers.AddressRecords().Any()) return MailDomainStatusEnum.Deliverable;
+                    if (address.HasError) return new MailDomainLookup { Status = MailDomainStatusEnum.Unknown };
+                    if (address.Answers.AddressRecords().Any()) return new MailDomainLookup { Status = MailDomainStatusEnum.Deliverable };
                 }
 
-                return MailDomainStatusEnum.Undeliverable;
+                return new MailDomainLookup { Status = MailDomainStatusEnum.Undeliverable };
             }
             catch (Exception e) when (!token.IsCancellationRequested && (e is DnsResponseException || e is OperationCanceledException || e is System.Net.Sockets.SocketException || e is InvalidOperationException || e is ArgumentException))
             {
-                return MailDomainStatusEnum.Unknown;
+                return new MailDomainLookup { Status = MailDomainStatusEnum.Unknown };
             }
         }
 

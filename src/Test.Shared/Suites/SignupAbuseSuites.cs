@@ -80,16 +80,26 @@ namespace Test.Shared.Suites
                     settings.Signup.AllowedEmailDomains.Add("yopmail.com");
                     FakeMailDomainResolver resolver = new FakeMailDomainResolver();
                     EmailDomainScreen screen = new EmailDomainScreen(settings, resolver);
-                    foreach (string email in new[] { "x@maildrop.cc", "x@GuerrillaMailBlock.com", "x@olipii.com", "x@ooynib.com", "x@sub.maildrop.cc", "x@blocked.test", "x@a.blocked.test" })
+                    foreach (string email in new[] { "x@maildrop.cc", "x@GuerrillaMailBlock.com", "x@olipii.com", "x@ooynib.com", "x@sub.maildrop.cc", "x@blocked.test", "x@a.blocked.test", "x@tempmail.com", "x@inboxes.com", "x@guerrilla-mail.com", "x@tempmail.lol", "x@temp-mail.io", "x@testmail.app", "x@burnermail.io" })
                     {
                         TestAssert.Equal("DisposableEmail", (await Catch(() => screen.RequireAcceptableAsync(email, token)).ConfigureAwait(false))?.DetailCode, email);
                     }
 
-                    foreach (string email in new[] { "x@gmail.com", "x@qq.com", "x@tuta.io", "x@me.com", "x@yandex.ru", "x@yopmail.com", "x@notmaildrop.cc.example.org" })
+                    foreach (string email in new[] { "x@gmail.com", "x@qq.com", "x@tuta.io", "x@me.com", "x@yandex.ru", "x@yopmail.com", "x@notmaildrop.cc.example.org", "x@outlook.com", "x@proton.me", "x@icloud.com", "x@fastmail.com", "x@simplelogin.com", "x@duck.com", "x@lstelcom.com", "x@asana.biz", "x@railway.com", "x@stanford.edu" })
                     {
                         TestAssert.True(await Catch(() => screen.RequireAcceptableAsync(email, token)).ConfigureAwait(false) == null, email + " accepted");
                     }
 
+                    foreach (string server in new[] { "mail.wallywatts.com", "mx.maildrop.cc" })
+                    {
+                        resolver.Exchange = server;
+                        TestAssert.Equal("DisposableEmail", (await Catch(() => screen.RequireAcceptableAsync("x@new-domain.test", token)).ConfigureAwait(false))?.DetailCode, "mail server " + server);
+                    }
+
+                    TestAssert.True(await Catch(() => screen.RequireAcceptableAsync("x@yopmail.com", token)).ConfigureAwait(false) == null, "an allowed domain passes whatever its mail server");
+                    resolver.Exchange = "aspmx.l.google.com";
+                    TestAssert.True(await Catch(() => screen.RequireAcceptableAsync("x@new-domain.test", token)).ConfigureAwait(false) == null, "ordinary mail server");
+                    resolver.Exchange = null;
                     resolver.Status = MailDomainStatusEnum.Undeliverable;
                     TestAssert.Equal("UndeliverableEmail", (await Catch(() => screen.RequireAcceptableAsync("x@example.com", token)).ConfigureAwait(false))?.DetailCode, "undeliverable");
                     resolver.Status = MailDomainStatusEnum.Unknown;
