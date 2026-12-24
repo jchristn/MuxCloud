@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { machine, machines, mockServer } from './mockServer';
 
 test('anonymous visitors are sent to sign in, and signing in lands on machines', async ({ page }) => {
@@ -43,6 +43,44 @@ test('signup requires accepting the terms and then asks to check email', async (
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByText('new.user@example.com')).toBeVisible();
+});
+
+async function fillSignup(page: Page) {
+  await page.getByLabel('Email').fill('new.user@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('correct horse battery');
+  await page.getByLabel('Confirm password').fill('correct horse battery');
+  await page.getByRole('checkbox').check();
+}
+
+test('signup sends the CAPTCHA token and asks for a new one after a refusal', async ({ page }) => {
+  await mockServer(page, { authenticated: false, captchaSiteKey: 'site-key' });
+  await page.route('https://challenges.cloudflare.com/**', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `let n = 0; window.turnstile = { remove() {}, render(el, o) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = 'solve ' + o.sitekey + ' ' + o.action;
+        b.onclick = () => o.callback('token-' + ++n); el.append(b); return 'w'; } };`,
+    }),
+  );
+  await page.goto('/signup');
+  await fillSignup(page);
+  const solve = page.getByRole('button', { name: 'solve site-key signup' });
+  await expect(solve).toBeVisible();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('Complete the security check.')).toBeVisible();
+  await solve.click();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByText('The security check failed or expired.')).toBeVisible();
+  await solve.click();
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+});
+
+test('signup says so when the CAPTCHA is blocked', async ({ page }) => {
+  await mockServer(page, { authenticated: false, captchaSiteKey: 'site-key' });
+  await page.route('https://challenges.cloudflare.com/**', (route) => route.abort());
+  await page.goto('/signup');
+  await expect(page.getByText('The security check could not load.')).toBeVisible();
 });
 
 test('machines update live from the events socket and the action menu opens in a portal', async ({ page }) => {
@@ -299,7 +337,7 @@ test('a chunk missing after a redeploy reloads once, then explains the update', 
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
 });
 
-async function chooseOperation(page: import('@playwright/test').Page, startsWith: string) {
+async function chooseOperation(page: Page, startsWith: string) {
   const select = page.getByLabel('API operation');
   const value = await select.evaluate(
     (el, prefix) =>

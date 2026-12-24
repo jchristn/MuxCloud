@@ -182,6 +182,8 @@ export const core = {
       Invalid: 'This value is not valid.',
       InvalidEmail: 'Enter an email address like name@example.com.',
       DisposableEmail: 'This email provider is not accepted. Use a permanent email address.',
+      CaptchaRequired: 'Complete the security check. If you do not see one, reload the page.',
+      CaptchaFailed: 'The security check failed or expired. Try it again.',
       UndeliverableEmail: 'This email domain cannot receive email. Check the address.',
       InvalidTimestamp: 'Enter a valid date and time.',
       InvalidJson: 'The request is not valid JSON.',

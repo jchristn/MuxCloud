@@ -121,6 +121,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: 'رفض البريد المؤقت أو غير القابل للتسليم',
       signup_blockedEmailDomains: 'نطاقات البريد المحظورة',
       signup_allowedEmailDomains: 'نطاقات البريد المسموح بها',
+      signup_captchaSiteKey: 'مفتاح موقع CAPTCHA ‏(Cloudflare Turnstile)',
+      signup_captchaSecretKey: 'المفتاح السري لـ CAPTCHA ‏(Cloudflare Turnstile)',
       invitations_maxPerUserPerWeek: 'الدعوات لكل مستخدم كل 7 أيام',
       notifications_recipients: 'عناوين بريد المشغّلين',
       notifications_signupAlertsPerHour: 'تنبيهات التسجيل في الساعة',

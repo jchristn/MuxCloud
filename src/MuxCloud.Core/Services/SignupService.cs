@@ -32,6 +32,7 @@ namespace MuxCloud.Core.Services
         private readonly AttemptLimiter _AnonymousLimiter;
         private readonly AnonymousEmailGuard _Guard;
         private readonly EmailDomainScreen _Screen;
+        private readonly SignupCaptcha _Captcha;
         private readonly AdminNotificationService _Admins;
 
         #endregion
@@ -50,9 +51,10 @@ namespace MuxCloud.Core.Services
         /// <param name="anonymousLimiter">Per-IP limiter for unauthenticated requests, shared with <see cref="PasswordService"/>.</param>
         /// <param name="guard">Signup and anonymous email limits, shared with <see cref="PasswordService"/>.</param>
         /// <param name="screen">Email domain screen.</param>
+        /// <param name="captcha">CAPTCHA check.</param>
         /// <param name="admins">Operator notifications.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public SignupService(DatabaseDriverBase db, MuxCloudSettings settings, IAccountNotifier notifier, AuditService audit, PasswordService passwords, OneTimeTokenService oneTimeTokens, AttemptLimiter anonymousLimiter, AnonymousEmailGuard guard, EmailDomainScreen screen, AdminNotificationService admins)
+        public SignupService(DatabaseDriverBase db, MuxCloudSettings settings, IAccountNotifier notifier, AuditService audit, PasswordService passwords, OneTimeTokenService oneTimeTokens, AttemptLimiter anonymousLimiter, AnonymousEmailGuard guard, EmailDomainScreen screen, SignupCaptcha captcha, AdminNotificationService admins)
         {
             ArgumentNullException.ThrowIfNull(db);
             ArgumentNullException.ThrowIfNull(settings);
@@ -63,6 +65,7 @@ namespace MuxCloud.Core.Services
             ArgumentNullException.ThrowIfNull(anonymousLimiter);
             ArgumentNullException.ThrowIfNull(guard);
             ArgumentNullException.ThrowIfNull(screen);
+            ArgumentNullException.ThrowIfNull(captcha);
             ArgumentNullException.ThrowIfNull(admins);
             _Db = db;
             _Settings = settings;
@@ -73,6 +76,7 @@ namespace MuxCloud.Core.Services
             _AnonymousLimiter = anonymousLimiter;
             _Guard = guard;
             _Screen = screen;
+            _Captcha = captcha;
             _Admins = admins;
         }
 
@@ -83,7 +87,7 @@ namespace MuxCloud.Core.Services
         /// <summary>
         /// Create a user with a personal account and tenant, subscribe it to the free plan, send the verification email, and
         /// tell the operators. Refuses disposable and undeliverable email domains, and more accounts per hour than the settings
-        /// allow from one IP or for one address.
+        /// allow from one IP or for one address. Requires a CAPTCHA when one is configured.
         /// </summary>
         /// <param name="request">Signup request.</param>
         /// <param name="sourceIp">Requester IP.</param>
@@ -106,17 +110,9 @@ namespace MuxCloud.Core.Services
             string first = AccountInput.Limit(request.FirstName, 100, "firstName");
             string last = AccountInput.Limit(request.LastName, 100, "lastName");
             string normalized = AccountInput.NormalizeEmail(email);
+            await RequireAsync(() => _Captcha.RequireAsync(request.CaptchaToken, token), email, sourceIp, token).ConfigureAwait(false);
             if (await _Db.Users.ReadByEmailAsync(normalized, token).ConfigureAwait(false) != null) throw new ConflictException(ErrorCodes.EmailInUse, "An account with this email already exists.");
-
-            try
-            {
-                await _Screen.RequireAcceptableAsync(email, token).ConfigureAwait(false);
-            }
-            catch (InvalidInputException)
-            {
-                await _Admins.RefusedAsync(email, sourceIp, token).ConfigureAwait(false);
-                throw;
-            }
+            await RequireAsync(() => _Screen.RequireAcceptableAsync(email, token), email, sourceIp, token).ConfigureAwait(false);
 
             _Guard.ReserveSignup(sourceIp, normalized);
             User user;
@@ -148,6 +144,19 @@ namespace MuxCloud.Core.Services
 
             await _Admins.RegisteredAsync(user, sourceIp, token).ConfigureAwait(false);
             return user;
+        }
+
+        private async Task RequireAsync(Func<Task> check, string email, string sourceIp, CancellationToken token)
+        {
+            try
+            {
+                await check().ConfigureAwait(false);
+            }
+            catch (InvalidInputException)
+            {
+                await _Admins.RefusedAsync(email, sourceIp, token).ConfigureAwait(false);
+                throw;
+            }
         }
 
         private async Task<User> CreateAsync(SignupRequest request, string email, string normalized, string first, string last, CancellationToken token)

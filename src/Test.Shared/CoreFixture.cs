@@ -52,6 +52,11 @@ namespace Test.Shared
         public FakeMailDomainResolver Resolver { get; } = new FakeMailDomainResolver();
 
         /// <summary>
+        /// CAPTCHA provider used by signup.
+        /// </summary>
+        public FakeCaptchaVerifier Captcha { get; } = new FakeCaptchaVerifier();
+
+        /// <summary>
         /// Session service.
         /// </summary>
         public SessionService Sessions { get; }
@@ -88,7 +93,7 @@ namespace Test.Shared
             AttemptLimiter anonymousLimiter = new AttemptLimiter(settings.Auth.AnonymousRequestsPerHour, TimeSpan.FromHours(1), TimeSpan.FromHours(1));
             Sessions = new SessionService(db, settings, protector, audit);
             Passwords = new PasswordService(db, settings, Notifier, audit, Sessions, oneTimeTokens, anonymousLimiter, guard, Admins);
-            Signups = new SignupService(db, settings, Notifier, audit, Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(settings, Resolver), Admins);
+            Signups = new SignupService(db, settings, Notifier, audit, Passwords, oneTimeTokens, anonymousLimiter, guard, new EmailDomainScreen(settings, Resolver), new SignupCaptcha(settings, Captcha), Admins);
             Accounts = new AccountService(db, Notifier, audit);
             Machines = new MachineService(db, settings, protector, Sessions, Entitlements, Notifier, audit);
         }

@@ -68,7 +68,9 @@
     "UnverifiedLifetimeMinutes": 60,
     "ScreenEmailDomains": true,
     "BlockedEmailDomains": [],
-    "AllowedEmailDomains": []
+    "AllowedEmailDomains": [],
+    "CaptchaSiteKey": "",
+    "CaptchaSecretKey": ""
   },
   "Invitations": {
     "MaxPerUserPerWeek": 10

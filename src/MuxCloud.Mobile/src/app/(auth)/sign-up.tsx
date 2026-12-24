@@ -35,6 +35,9 @@ export default function SignUp() {
     setBusy(true);
     setError(null);
     try {
+      // The app cannot show the CAPTCHA, so the web page takes over when the server requires one.
+      const options = await authApi.signupOptions(auth.client).catch(() => null);
+      if (options?.captchaSiteKey) return await Linking.openURL(auth.client.baseUrl + '/signup');
       await authApi.signup(auth.client, { email: email.trim(), password, firstName: firstName.trim() || undefined, lastName: lastName.trim() || undefined, acceptTerms: true });
       router.replace({ pathname: '/verify', params: { email: email.trim(), sent: '1' } });
     } catch (e) {

@@ -182,6 +182,8 @@ export const core: Translated<CoreArea> = {
       Invalid: 'यह मान मान्य नहीं है।',
       InvalidEmail: 'name@example.com जैसा ईमेल पता डालें।',
       DisposableEmail: 'यह ईमेल प्रदाता स्वीकार नहीं है। स्थायी ईमेल पता इस्तेमाल करें।',
+      CaptchaRequired: 'सुरक्षा जाँच पूरी करें। अगर वह नहीं दिखती, तो पेज दोबारा लोड करें।',
+      CaptchaFailed: 'सुरक्षा जाँच विफल हुई या उसकी समय सीमा समाप्त हो गई। फिर से कोशिश करें।',
       UndeliverableEmail: 'यह डोमेन ईमेल प्राप्त नहीं कर सकता। पता जाँचें।',
       InvalidTimestamp: 'मान्य तारीख और समय डालें।',
       InvalidJson: 'अनुरोध मान्य JSON नहीं है।',

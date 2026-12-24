@@ -186,6 +186,8 @@ export const core: Translated<CoreArea> = {
       Invalid: 'Este valor no es válido.',
       InvalidEmail: 'Escribe un correo como nombre@example.com.',
       DisposableEmail: 'Este proveedor de correo no se acepta. Usa una dirección permanente.',
+      CaptchaRequired: 'Completa la verificación de seguridad. Si no la ves, recarga la página.',
+      CaptchaFailed: 'La verificación de seguridad falló o caducó. Inténtalo de nuevo.',
       UndeliverableEmail: 'Este dominio no puede recibir correo. Revisa la dirección.',
       InvalidTimestamp: 'Escribe una fecha y hora válidas.',
       InvalidJson: 'La solicitud no es JSON válido.',

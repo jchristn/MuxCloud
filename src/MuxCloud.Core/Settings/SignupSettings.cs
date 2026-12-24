@@ -2,6 +2,7 @@ namespace MuxCloud.Core.Settings
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.Json.Serialization;
 
     /// <summary>
     /// Limits that keep self-service signup from being abused.
@@ -56,6 +57,34 @@ namespace MuxCloud.Core.Settings
             set { _AllowedEmailDomains = value ?? new List<string>(); }
         }
 
+        /// <summary>
+        /// Cloudflare Turnstile site key, which is public. Default empty. Signup requires a CAPTCHA while this and
+        /// <see cref="CaptchaSecretKey"/> are both set. Null stores an empty string.
+        /// </summary>
+        public string CaptchaSiteKey
+        {
+            get { return _CaptchaSiteKey; }
+            set { _CaptchaSiteKey = value?.Trim() ?? String.Empty; }
+        }
+
+        /// <summary>
+        /// Cloudflare Turnstile secret key. Secret. Default empty. Null stores an empty string.
+        /// </summary>
+        public string CaptchaSecretKey
+        {
+            get { return _CaptchaSecretKey; }
+            set { _CaptchaSecretKey = value?.Trim() ?? String.Empty; }
+        }
+
+        /// <summary>
+        /// Whether signup requires a CAPTCHA: true when both keys are set.
+        /// </summary>
+        [JsonIgnore]
+        public bool CaptchaEnabled
+        {
+            get { return _CaptchaSiteKey.Length > 0 && _CaptchaSecretKey.Length > 0; }
+        }
+
         #endregion
 
         #region Private-Members
@@ -64,6 +93,8 @@ namespace MuxCloud.Core.Settings
         private int _UnverifiedLifetimeMinutes = 60;
         private List<string> _BlockedEmailDomains = new List<string>();
         private List<string> _AllowedEmailDomains = new List<string>();
+        private string _CaptchaSiteKey = String.Empty;
+        private string _CaptchaSecretKey = String.Empty;
 
         #endregion
     }

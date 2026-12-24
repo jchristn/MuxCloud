@@ -27,6 +27,8 @@ export const auth: Translated<AuthArea> = {
     acceptTerms:
       "J'accepte les <terms>Conditions d'utilisation</terms> et la <privacy>Politique de confidentialité</privacy>.",
     acceptTermsRequired: "Acceptez les Conditions d'utilisation et la Politique de confidentialité pour continuer.",
+    captchaUnavailable:
+      "Le contrôle de sécurité n'a pas pu se charger. Autorisez challenges.cloudflare.com dans votre navigateur ou votre bloqueur de publicités, puis rechargez la page.",
     createButton: 'Créer le compte',
     creating: 'Création...',
     checkEmailTitle: 'Vérifiez vos e-mails',

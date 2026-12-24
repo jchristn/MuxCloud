@@ -124,6 +124,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: 'Tolak e-mel pakai buang atau tidak boleh dihantar',
       signup_blockedEmailDomains: 'Domain e-mel disekat',
       signup_allowedEmailDomains: 'Domain e-mel dibenarkan',
+      signup_captchaSiteKey: 'Kunci tapak CAPTCHA (Cloudflare Turnstile)',
+      signup_captchaSecretKey: 'Kunci rahsia CAPTCHA (Cloudflare Turnstile)',
       invitations_maxPerUserPerWeek: 'Jemputan setiap pengguna dalam 7 hari',
       notifications_recipients: 'Alamat e-mel pengendali',
       notifications_signupAlertsPerHour: 'Amaran pendaftaran sejam',

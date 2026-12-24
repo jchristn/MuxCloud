@@ -38,6 +38,8 @@ export interface MockOptions {
   dropEvents?: boolean;
   /** Make named panels' routes fail with 500: 'stats', 'summary', 'failures'. */
   failPanels?: string[];
+  /** Require a CAPTCHA at signup. Only the second token is accepted. */
+  captchaSiteKey?: string;
 }
 
 export interface MockHandle {
@@ -191,8 +193,12 @@ export async function mockServer(pw: Page, options: MockOptions = {}): Promise<M
       authenticated = false;
       return route.fulfill({ status: 204 });
     }
+    if (path === '/v3.0/api/auth/signup' && method === 'GET')
+      return json(route, 200, { captchaSiteKey: options.captchaSiteKey ?? null });
     if (path === '/v3.0/api/auth/signup') {
-      const body = request.postDataJSON() as { email: string };
+      const body = request.postDataJSON() as { email: string; captchaToken?: string };
+      if (options.captchaSiteKey && body.captchaToken !== 'token-2')
+        return json(route, 400, { code: 'BadRequest', field: 'captchaToken', detailCode: 'CaptchaFailed' });
       if (body.email === 'taken@example.com') return json(route, 409, { code: 'EmailInUse' });
       return json(route, 201, { userId: 'usr_new', email: body.email, status: 'pending_verification' });
     }

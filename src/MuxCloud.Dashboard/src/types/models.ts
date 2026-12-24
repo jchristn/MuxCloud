@@ -86,6 +86,13 @@ export interface SignupRequest {
   firstName?: string;
   lastName?: string;
   acceptTerms: boolean;
+  /** From the CAPTCHA widget, when `SignupOptionsResponse.captchaSiteKey` is set. */
+  captchaToken?: string;
+}
+
+export interface SignupOptionsResponse {
+  /** Cloudflare Turnstile site key, or null when signup needs no CAPTCHA. */
+  captchaSiteKey: string | null;
 }
 
 export interface SignupResponse {

@@ -4,6 +4,7 @@ namespace MuxCloud.Server.Services
     using System.Collections.Generic;
     using System.IO;
     using System.Threading.Tasks;
+    using MuxCloud.Core.Settings;
     using WatsonWebserver.Core;
 
     /// <summary>
@@ -35,10 +36,16 @@ namespace MuxCloud.Server.Services
         /// </summary>
         public const string ContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'self'";
 
+        /// <summary>
+        /// The same policy with Cloudflare Turnstile's script and frame allowed, sent while signup requires a CAPTCHA.
+        /// </summary>
+        public const string CaptchaContentSecurityPolicy = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'self'";
+
         #endregion
 
         #region Private-Members
 
+        private readonly MuxCloudSettings _Settings;
         private static readonly Dictionary<string, string> _Types = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             { ".html", "text/html; charset=utf-8" }, { ".js", "text/javascript; charset=utf-8" }, { ".mjs", "text/javascript; charset=utf-8" },
@@ -55,9 +62,13 @@ namespace MuxCloud.Server.Services
         /// <summary>
         /// Instantiate.
         /// </summary>
-        /// <param name="directory">Dashboard directory; relative paths resolve against the working directory, then the app directory.</param>
-        public DashboardFiles(string directory)
+        /// <param name="settings">Settings. A relative dashboard directory resolves against the working directory, then the app directory.</param>
+        /// <exception cref="ArgumentNullException">settings is null.</exception>
+        public DashboardFiles(MuxCloudSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
+            _Settings = settings;
+            string directory = settings.Server.DashboardDirectory;
             string candidate = Path.GetFullPath(String.IsNullOrWhiteSpace(directory) ? "./dashboard" : directory);
             if (!Directory.Exists(candidate) && !Path.IsPathRooted(directory ?? String.Empty))
             {
@@ -108,7 +119,7 @@ namespace MuxCloud.Server.Services
             ctx.Response.Headers.Add("X-Content-Type-Options", "nosniff");
             if (!isFile || ext.Equals(".html", StringComparison.OrdinalIgnoreCase))
             {
-                ctx.Response.Headers.Add("Content-Security-Policy", ContentSecurityPolicy);
+                ctx.Response.Headers.Add("Content-Security-Policy", _Settings.Signup.CaptchaEnabled ? CaptchaContentSecurityPolicy : ContentSecurityPolicy);
                 ctx.Response.Headers.Add("X-Frame-Options", "SAMEORIGIN");
                 ctx.Response.Headers.Add("Referrer-Policy", "same-origin");
             }

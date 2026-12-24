@@ -26,6 +26,8 @@ export const auth = {
     passwordTooShort: 'Use at least 10 characters.',
     acceptTerms: 'I agree to the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>.',
     acceptTermsRequired: 'Accept the Terms of Service and Privacy Policy to continue.',
+    captchaUnavailable:
+      'The security check could not load. Allow challenges.cloudflare.com in your browser or ad blocker, then reload the page.',
     createButton: 'Create account',
     creating: 'Creating...',
     checkEmailTitle: 'Check your email',

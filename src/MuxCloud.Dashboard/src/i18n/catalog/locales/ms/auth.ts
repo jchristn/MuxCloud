@@ -26,6 +26,8 @@ export const auth: Translated<AuthArea> = {
     passwordTooShort: 'Gunakan sekurang-kurangnya 10 aksara.',
     acceptTerms: 'Saya bersetuju dengan <terms>Terma Perkhidmatan</terms> dan <privacy>Dasar Privasi</privacy>.',
     acceptTermsRequired: 'Terima Terma Perkhidmatan dan Dasar Privasi untuk meneruskan.',
+    captchaUnavailable:
+      'Semakan keselamatan tidak dapat dimuatkan. Benarkan challenges.cloudflare.com dalam pelayar atau penyekat iklan anda, kemudian muat semula halaman.',
     createButton: 'Cipta akaun',
     creating: 'Sedang mencipta...',
     checkEmailTitle: 'Semak e-mel anda',

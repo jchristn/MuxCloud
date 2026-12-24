@@ -162,6 +162,8 @@ namespace MuxCloud.Core.Settings
                 Flag("signup.screenEmailDomains", Live, s => s.Signup.ScreenEmailDomains, (s, v) => s.Signup.ScreenEmailDomains = v, "Refuse disposable email providers and domains that cannot receive email.", null),
                 Domains("signup.blockedEmailDomains", s => s.Signup.BlockedEmailDomains, (s, v) => s.Signup.BlockedEmailDomains = v, "Extra email domains refused at signup, with their subdomains."),
                 Domains("signup.allowedEmailDomains", s => s.Signup.AllowedEmailDomains, (s, v) => s.Signup.AllowedEmailDomains = v, "Email domains always accepted at signup, with their subdomains."),
+                Text("signup.captchaSiteKey", Live, s => s.Signup.CaptchaSiteKey, (s, v) => s.Signup.CaptchaSiteKey = v, "Cloudflare Turnstile site key. Signup requires a CAPTCHA while both keys are set.", SettingsTextFormatEnum.Any, "MUXCLOUD_CAPTCHA_SITE_KEY"),
+                Secret("signup.captchaSecretKey", Live, s => s.Signup.CaptchaSecretKey, (s, v) => s.Signup.CaptchaSecretKey = v, "Cloudflare Turnstile secret key.", SettingsTextFormatEnum.Any, "MUXCLOUD_CAPTCHA_SECRET_KEY"),
 
                 Number("invitations.maxPerUserPerWeek", Live, 0, 100000, s => s.Invitations.MaxPerUserPerWeek, (s, v) => s.Invitations.MaxPerUserPerWeek = (int)v, "Team invitations one user may send in any 7 days, across all teams. 0 stops invitations.", null),
 

@@ -26,6 +26,8 @@ export const auth: Translated<AuthArea> = {
     passwordTooShort: '10 文字以上にしてください。',
     acceptTerms: '<terms>利用規約</terms>と<privacy>プライバシーポリシー</privacy>に同意します。',
     acceptTermsRequired: '続行するには利用規約とプライバシーポリシーに同意してください。',
+    captchaUnavailable:
+      'セキュリティ確認を読み込めませんでした。ブラウザーまたは広告ブロッカーで challenges.cloudflare.com を許可し、ページを再読み込みしてください。',
     createButton: 'アカウントを作成',
     creating: '作成中...',
     checkEmailTitle: 'メールを確認してください',

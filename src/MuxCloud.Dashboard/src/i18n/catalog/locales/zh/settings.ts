@@ -120,6 +120,8 @@ export const settings: Translated<SettingsArea> = {
       signup_screenEmailDomains: '拒绝一次性或无法送达的邮箱',
       signup_blockedEmailDomains: '屏蔽的邮箱域名',
       signup_allowedEmailDomains: '允许的邮箱域名',
+      signup_captchaSiteKey: 'CAPTCHA 站点密钥（Cloudflare Turnstile）',
+      signup_captchaSecretKey: 'CAPTCHA 私密密钥（Cloudflare Turnstile）',
       invitations_maxPerUserPerWeek: '每位用户每 7 天的邀请数',
       notifications_recipients: '运营人员邮箱',
       notifications_signupAlertsPerHour: '每小时注册提醒数',

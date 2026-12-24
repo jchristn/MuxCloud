@@ -94,6 +94,29 @@
       "description": "Sign up, verify, sign in, refresh, sign out, and password reset. Login with client \"mobile\" returns tokens in the body (saved to collection variables by the test script); client \"web\" sets HttpOnly cookies instead.",
       "item": [
         {
+          "name": "What the signup form needs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/v3.0/api/auth/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "v3.0",
+                "api",
+                "auth",
+                "signup"
+              ]
+            },
+            "description": "GET /v3.0/api/auth/signup. Anonymous. captchaSiteKey is the Cloudflare Turnstile site key, or null when signup needs no CAPTCHA.",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Sign up",
           "request": {
             "method": "POST",

@@ -183,6 +183,8 @@ export const core: Translated<CoreArea> = {
       Invalid: 'Dieser Wert ist ungültig.',
       InvalidEmail: 'Gib eine E-Mail-Adresse wie name@example.com ein.',
       DisposableEmail: 'Dieser E-Mail-Anbieter wird nicht akzeptiert. Verwende eine dauerhafte Adresse.',
+      CaptchaRequired: 'Schließe die Sicherheitsprüfung ab. Wenn du keine siehst, lade die Seite neu.',
+      CaptchaFailed: 'Die Sicherheitsprüfung ist fehlgeschlagen oder abgelaufen. Versuche es erneut.',
       UndeliverableEmail: 'Diese Domain kann keine E-Mails empfangen. Prüfe die Adresse.',
       InvalidTimestamp: 'Gib ein gültiges Datum mit Uhrzeit ein.',
       InvalidJson: 'Die Anfrage ist kein gültiges JSON.',

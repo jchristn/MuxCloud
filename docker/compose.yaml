@@ -14,6 +14,7 @@
 #   MUXCLOUD_TRUST_FORWARDED_HEADERS  true behind a load balancer or reverse proxy that sets X-Forwarded-For/-Proto
 #   MUXCLOUD_EMAIL_PROVIDER           File (the muxcloud.json default, writes to ./email-outbox) or Mailgun
 #   MUXCLOUD_MAILGUN_API_KEY          Mailgun key when the provider is Mailgun
+#   MUXCLOUD_CAPTCHA_SITE_KEY, MUXCLOUD_CAPTCHA_SECRET_KEY  optional, Cloudflare Turnstile keys; signup needs a CAPTCHA with both
 #   MUXCLOUD_EXPO_ACCESS_TOKEN        optional, for mobile push notifications
 #   MUXCLOUD_PORT                     host port (default 8800)
 #   MUXCLOUD_SERVER_IMAGE             server image (default jchristn77/muxcloud-server:v3.1.1)
@@ -136,6 +137,8 @@ services:
       MUXCLOUD_TRUST_FORWARDED_HEADERS: ${MUXCLOUD_TRUST_FORWARDED_HEADERS:-}
       MUXCLOUD_EMAIL_PROVIDER: ${MUXCLOUD_EMAIL_PROVIDER:-}
       MUXCLOUD_MAILGUN_API_KEY: ${MUXCLOUD_MAILGUN_API_KEY:-}
+      MUXCLOUD_CAPTCHA_SITE_KEY: ${MUXCLOUD_CAPTCHA_SITE_KEY:-}
+      MUXCLOUD_CAPTCHA_SECRET_KEY: ${MUXCLOUD_CAPTCHA_SECRET_KEY:-}
       MUXCLOUD_EXPO_ACCESS_TOKEN: ${MUXCLOUD_EXPO_ACCESS_TOKEN:-}
       MUXCLOUD_OTLP_ENDPOINT: ${MUXCLOUD_OTLP_ENDPOINT:-}
       MUXCLOUD_OTLP_TRACES_ONLY: ${MUXCLOUD_OTLP_TRACES_ONLY:-}

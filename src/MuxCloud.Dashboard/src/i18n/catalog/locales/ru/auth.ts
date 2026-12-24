@@ -26,6 +26,8 @@ export const auth: Translated<AuthArea> = {
     passwordTooShort: 'Используйте не менее 10 символов.',
     acceptTerms: 'Я принимаю <terms>Условия использования</terms> и <privacy>Политику конфиденциальности</privacy>.',
     acceptTermsRequired: 'Чтобы продолжить, примите Условия использования и Политику конфиденциальности.',
+    captchaUnavailable:
+      'Не удалось загрузить проверку безопасности. Разрешите challenges.cloudflare.com в браузере или блокировщике рекламы и обновите страницу.',
     createButton: 'Создать аккаунт',
     creating: 'Создание...',
     checkEmailTitle: 'Проверьте почту',

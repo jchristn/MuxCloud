@@ -26,6 +26,7 @@ export const auth: Translated<AuthArea> = {
     passwordTooShort: '请至少使用 10 个字符。',
     acceptTerms: '我同意<terms>服务条款</terms>和<privacy>隐私政策</privacy>。',
     acceptTermsRequired: '请接受服务条款和隐私政策后继续。',
+    captchaUnavailable: '无法加载安全验证。请在浏览器或广告拦截器中允许 challenges.cloudflare.com，然后重新加载页面。',
     createButton: '创建账户',
     creating: '正在创建...',
     checkEmailTitle: '请查收邮件',
