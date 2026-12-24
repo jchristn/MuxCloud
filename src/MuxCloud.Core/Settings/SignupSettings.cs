@@ -39,6 +39,16 @@ namespace MuxCloud.Core.Settings
         public bool ScreenEmailDomains { get; set; } = true;
 
         /// <summary>
+        /// Hours between downloads of the public lists of temporary email services. 0 uses only the list built into the
+        /// server. Default 24. Minimum 0, maximum 720.
+        /// </summary>
+        public int EmailDomainListRefreshHours
+        {
+            get { return _EmailDomainListRefreshHours; }
+            set { _EmailDomainListRefreshHours = Math.Clamp(value, 0, 720); }
+        }
+
+        /// <summary>
         /// Extra email domains refused at signup, including their subdomains. Default empty. Null stores an empty list.
         /// </summary>
         public List<string> BlockedEmailDomains
@@ -91,6 +101,7 @@ namespace MuxCloud.Core.Settings
 
         private int _MaxPerAddressPerHour = 1;
         private int _UnverifiedLifetimeMinutes = 60;
+        private int _EmailDomainListRefreshHours = 24;
         private List<string> _BlockedEmailDomains = new List<string>();
         private List<string> _AllowedEmailDomains = new List<string>();
         private string _CaptchaSiteKey = String.Empty;

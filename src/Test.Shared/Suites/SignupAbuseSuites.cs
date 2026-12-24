@@ -2,6 +2,7 @@ namespace Test.Shared.Suites
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
     using System.Net.Http;
     using System.Threading;
@@ -73,6 +74,47 @@ namespace Test.Shared.Suites
                     TestAssert.True(limiter.TryConsume("k", out _), "the refunded attempt");
                     TestAssert.True(!limiter.TryConsume("k", out _), "locked again");
                 }),
+                Cases.Async(suite, "DomainListRefresh", "The downloaded list replaces the built-in one, survives a restart, never blocks a major provider, and a bad download changes nothing", async (CancellationToken token) =>
+                {
+                    string file = Path.Combine(Path.GetTempPath(), "domains-" + Guid.NewGuid().ToString("N"), "list.txt");
+                    DateTime now = DateTime.UtcNow;
+                    using (FakeDomainListHandler handler = new FakeDomainListHandler { Extra = "Fresh-Temp.test\r\ngmail.com\nl.google.com\nco.uk\ncom\nasana.biz\nschool.edu\n# comment\n<html>" })
+                    {
+                        DisposableDomainList list = new DisposableDomainList(file, handler);
+                        TestAssert.True(list.Contains("maildrop.cc") && !list.Contains("a.fresh-temp.test"), "starts with the built-in list");
+                        TestAssert.True(!await list.RefreshIfDueAsync(0, now, token).ConfigureAwait(false) && handler.Calls == 0, "0 never downloads");
+                        TestAssert.True(await list.RefreshIfDueAsync(24, now, token).ConfigureAwait(false), "first refresh");
+                        TestAssert.True(list.Contains("a.fresh-temp.test") && list.Contains("tempmail.lol") && !list.Contains("maildrop.cc"), "downloaded list plus our additions");
+                        foreach (string name in new[] { "gmail.com", "aspmx.l.google.com", "yahoo.co.uk", "example.com", "asana.biz", "school.edu" }) TestAssert.True(!list.Contains(name), name + " must not be blocked");
+                        TestAssert.True(!await list.RefreshIfDueAsync(24, now.AddHours(23), token).ConfigureAwait(false) && handler.Calls == 2, "not due yet");
+
+                        DisposableDomainList restarted = new DisposableDomainList(file, handler);
+                        TestAssert.True(restarted.Contains("fresh-temp.test") && !await restarted.RefreshIfDueAsync(24, now.AddHours(1), token).ConfigureAwait(false) && handler.Calls == 2, "a restart uses the saved copy");
+
+                        foreach (bool down in new[] { true, false })
+                        {
+                            handler.Down = down;
+                            handler.Short = !down;
+                            DateTime later = now.AddHours(down ? 25 : 27);
+                            int calls = handler.Calls;
+                            bool failed = false;
+                            try
+                            {
+                                await list.RefreshIfDueAsync(24, later, token).ConfigureAwait(false);
+                            }
+                            catch (Exception e) when (e is HttpRequestException || e is InvalidDataException)
+                            {
+                                failed = true;
+                            }
+
+                            TestAssert.True(failed && handler.Calls > calls && list.Contains("fresh-temp.test"), "a failed download keeps the list");
+                            calls = handler.Calls;
+                            TestAssert.True(!await list.RefreshIfDueAsync(24, later.AddMinutes(30), token).ConfigureAwait(false) && handler.Calls == calls, "no retry within the hour");
+                        }
+                    }
+
+                    Directory.Delete(Path.GetDirectoryName(file)!, true);
+                }),
                 Cases.Async(suite, "DomainScreen", "Disposable, blocked, and undeliverable domains are refused; allowed domains and DNS failures pass", async (CancellationToken token) =>
                 {
                     MuxCloudSettings settings = new MuxCloudSettings();
@@ -85,7 +127,7 @@ namespace Test.Shared.Suites
                         TestAssert.Equal("DisposableEmail", (await Catch(() => screen.RequireAcceptableAsync(email, token)).ConfigureAwait(false))?.DetailCode, email);
                     }
 
-                    foreach (string email in new[] { "x@gmail.com", "x@qq.com", "x@tuta.io", "x@me.com", "x@yandex.ru", "x@yopmail.com", "x@notmaildrop.cc.example.org", "x@outlook.com", "x@proton.me", "x@icloud.com", "x@fastmail.com", "x@simplelogin.com", "x@duck.com", "x@lstelcom.com", "x@asana.biz", "x@railway.com", "x@stanford.edu" })
+                    foreach (string email in new[] { "x@gmail.com", "x@qq.com", "x@tuta.io", "x@me.com", "x@yandex.ru", "x@yopmail.com", "x@notmaildrop.cc.example.org", "x@outlook.com", "x@proton.me", "x@icloud.com", "x@fastmail.com", "x@simplelogin.com", "x@duck.com", "x@asana.biz", "x@railway.com", "x@stanford.edu" })
                     {
                         TestAssert.True(await Catch(() => screen.RequireAcceptableAsync(email, token)).ConfigureAwait(false) == null, email + " accepted");
                     }

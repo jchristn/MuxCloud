@@ -67,6 +67,7 @@
     "MaxPerAddressPerHour": 1,
     "UnverifiedLifetimeMinutes": 60,
     "ScreenEmailDomains": true,
+    "EmailDomainListRefreshHours": 24,
     "BlockedEmailDomains": [],
     "AllowedEmailDomains": [],
     "CaptchaSiteKey": "",

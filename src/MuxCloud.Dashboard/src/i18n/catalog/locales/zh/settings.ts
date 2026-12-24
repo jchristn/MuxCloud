@@ -118,6 +118,7 @@ export const settings: Translated<SettingsArea> = {
       signup_maxPerAddressPerHour: '每小时每个地址的注册数',
       signup_unverifiedLifetimeMinutes: '删除未验证账户的时限（分钟）',
       signup_screenEmailDomains: '拒绝一次性或无法送达的邮箱',
+      signup_emailDomainListRefreshHours: '临时邮箱列表更新间隔（小时）',
       signup_blockedEmailDomains: '屏蔽的邮箱域名',
       signup_allowedEmailDomains: '允许的邮箱域名',
       signup_captchaSiteKey: 'CAPTCHA 站点密钥（Cloudflare Turnstile）',

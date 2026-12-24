@@ -120,6 +120,7 @@ export const settings: Translated<SettingsArea> = {
       signup_maxPerAddressPerHour: 'Registros por dirección y hora',
       signup_unverifiedLifetimeMinutes: 'Eliminar cuentas sin verificar tras (minutos)',
       signup_screenEmailDomains: 'Rechazar correos desechables o que no reciben',
+      signup_emailDomainListRefreshHours: 'Actualizar lista de correo temporal cada (horas)',
       signup_blockedEmailDomains: 'Dominios de correo bloqueados',
       signup_allowedEmailDomains: 'Dominios de correo permitidos',
       signup_captchaSiteKey: 'Clave de sitio del CAPTCHA (Cloudflare Turnstile)',

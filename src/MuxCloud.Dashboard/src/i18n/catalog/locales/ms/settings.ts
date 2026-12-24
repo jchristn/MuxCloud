@@ -122,6 +122,7 @@ export const settings: Translated<SettingsArea> = {
       signup_maxPerAddressPerHour: 'Pendaftaran setiap alamat sejam',
       signup_unverifiedLifetimeMinutes: 'Padam akaun belum disahkan selepas (minit)',
       signup_screenEmailDomains: 'Tolak e-mel pakai buang atau tidak boleh dihantar',
+      signup_emailDomainListRefreshHours: 'Muat turun senarai e-mel sementara setiap (jam)',
       signup_blockedEmailDomains: 'Domain e-mel disekat',
       signup_allowedEmailDomains: 'Domain e-mel dibenarkan',
       signup_captchaSiteKey: 'Kunci tapak CAPTCHA (Cloudflare Turnstile)',

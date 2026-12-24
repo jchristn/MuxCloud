@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Refresh the embedded list of temporary email domains: two public lists (disposable-email-domains, CC0 1.0, and
 # disposable/disposable-email-domains, MIT), plus disposable-domains-include.txt, minus disposable-domains-exclude.txt.
+# The server downloads the same lists every day; this list is what it uses until the first download, or without internet.
 # Review the diff, run the tests, and commit the result.
 set -euo pipefail
 export LC_ALL=C
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-OUT="$HERE/../src/MuxCloud.Core/Resources/disposable-email-domains.txt"
+RES="$(cd "$HERE/../src/MuxCloud.Core/Resources" && pwd)"
+OUT="$RES/disposable-email-domains.txt"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fetch() { # name, minimum lines, url
@@ -15,8 +17,8 @@ fetch() { # name, minimum lines, url
 }
 fetch a 10000 https://raw.githubusercontent.com/disposable-email-domains/disposable-email-domains/main/disposable_email_blocklist.conf
 fetch b 60000 https://raw.githubusercontent.com/disposable/disposable-email-domains/master/domains.txt
-grep -v '^#' "$HERE/disposable-domains-include.txt" | sort -u > "$TMP/include"
-grep -v '^#' "$HERE/disposable-domains-exclude.txt" | sort -u > "$TMP/exclude"
+grep -v '^#' "$RES/disposable-domains-include.txt" | sort -u > "$TMP/include"
+grep -v '^#' "$RES/disposable-domains-exclude.txt" | sort -u > "$TMP/exclude"
 # Accredited schools and governments use these endings, and the larger list contains some of them.
 grep -vE '\.(edu|gov|mil)$|\.(ac|gov)\.[a-z]{2}$' "$TMP/b" > "$TMP/b2"
 sort -u "$TMP/a" "$TMP/b2" "$TMP/include" | comm -23 - "$TMP/exclude" > "$TMP/out"

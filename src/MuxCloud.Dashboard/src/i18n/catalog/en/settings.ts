@@ -120,6 +120,7 @@ export const settings = {
       signup_maxPerAddressPerHour: 'Signups per address per hour',
       signup_unverifiedLifetimeMinutes: 'Delete unverified accounts after (minutes)',
       signup_screenEmailDomains: 'Refuse disposable and undeliverable email',
+      signup_emailDomainListRefreshHours: 'Refresh temporary email list every (hours)',
       signup_blockedEmailDomains: 'Blocked email domains',
       signup_allowedEmailDomains: 'Allowed email domains',
       signup_captchaSiteKey: 'CAPTCHA site key (Cloudflare Turnstile)',

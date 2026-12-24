@@ -142,6 +142,7 @@ Settings live in `muxcloud.json` (path from `--config`, then `MUXCLOUD_SETTINGS_
 | `Signup.MaxPerAddressPerHour` | `1` (per source IP, and per email address) | |
 | `Signup.UnverifiedLifetimeMinutes` | `60` (an account not verified by then is deleted) | |
 | `Signup.ScreenEmailDomains` | `true` (refuse temporary email services, by domain and by mail server, and domains that cannot receive email) | |
+| `Signup.EmailDomainListRefreshHours` | `24` (download the public lists of temporary email services daily; `0` uses only the built-in list) | |
 | `Signup.BlockedEmailDomains`, `Signup.AllowedEmailDomains` | none (your own additions and exceptions) | |
 | `Signup.CaptchaSiteKey` | none (Cloudflare Turnstile, free; signup needs a CAPTCHA while both keys are set) | `MUXCLOUD_CAPTCHA_SITE_KEY` |
 | `Signup.CaptchaSecretKey` | none | `MUXCLOUD_CAPTCHA_SECRET_KEY` |

@@ -6,11 +6,12 @@ namespace MuxCloud.Server.Services
     using System.Threading.Tasks;
     using MuxCloud.Core.Database;
     using MuxCloud.Core.Services;
+    using MuxCloud.Core.Settings;
     using MuxCloud.Core.Telemetry;
 
     /// <summary>
     /// Housekeeping, starting immediately. Every minute: deletes accounts not verified in time and sends the operators'
-    /// notifications that are due. Every hour: prunes request history, old signup events, and old invitation records of
+    /// notifications that are due, and refreshes the list of temporary email services when it is due. Every hour: prunes request history, old signup events, and old invitation records of
     /// deleted tenants, and deletes one-time tokens that expired more than a day ago. A failed pass is logged and the loop continues.
     /// Thread safety: run one loop per instance.
     /// </summary>
@@ -24,6 +25,8 @@ namespace MuxCloud.Server.Services
         private readonly Action<string> _LogError;
         private readonly SignupService _Signups;
         private readonly AdminNotificationService _Admins;
+        private readonly MuxCloudSettings _Settings;
+        private readonly DisposableDomainList _DisposableDomains;
         private const int _MinutesPerPrune = 60;
         private static readonly TimeSpan _Interval = TimeSpan.FromMinutes(1);
 
@@ -38,21 +41,27 @@ namespace MuxCloud.Server.Services
         /// <param name="requestHistory">Request history service.</param>
         /// <param name="signups">Signup service.</param>
         /// <param name="admins">Operator notifications.</param>
+        /// <param name="settings">Settings, read on every pass.</param>
+        /// <param name="disposableDomains">Temporary email services, refreshed when due.</param>
         /// <param name="log">Informational log sink.</param>
         /// <param name="logError">Error log sink.</param>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
-        public MaintenanceLoop(DatabaseDriverBase db, RequestHistoryService requestHistory, SignupService signups, AdminNotificationService admins, Action<string> log, Action<string> logError)
+        public MaintenanceLoop(DatabaseDriverBase db, RequestHistoryService requestHistory, SignupService signups, AdminNotificationService admins, MuxCloudSettings settings, DisposableDomainList disposableDomains, Action<string> log, Action<string> logError)
         {
             ArgumentNullException.ThrowIfNull(db);
             ArgumentNullException.ThrowIfNull(requestHistory);
             ArgumentNullException.ThrowIfNull(signups);
             ArgumentNullException.ThrowIfNull(admins);
+            ArgumentNullException.ThrowIfNull(settings);
+            ArgumentNullException.ThrowIfNull(disposableDomains);
             ArgumentNullException.ThrowIfNull(log);
             ArgumentNullException.ThrowIfNull(logError);
             _Db = db;
             _RequestHistory = requestHistory;
             _Signups = signups;
             _Admins = admins;
+            _Settings = settings;
+            _DisposableDomains = disposableDomains;
             _Log = log;
             _LogError = logError;
         }
@@ -78,6 +87,11 @@ namespace MuxCloud.Server.Services
                         long expired = await RunTaskAsync("unverified_account_delete", async () => await _Signups.DeleteExpiredAsync(DateTime.UtcNow, token).ConfigureAwait(false)).ConfigureAwait(false);
                         if (expired > 0) _Log("deleted " + expired + " accounts not verified in time");
                         await RunTaskAsync("operator_notifications", async () => await _Admins.RunDueAsync(DateTime.UtcNow, token).ConfigureAwait(false)).ConfigureAwait(false);
+                        await RunTaskAsync("email_domain_list_refresh", async () =>
+                        {
+                            if (_Settings.Signup.ScreenEmailDomains && await _DisposableDomains.RefreshIfDueAsync(_Settings.Signup.EmailDomainListRefreshHours, DateTime.UtcNow, token).ConfigureAwait(false)) _Log("downloaded the list of temporary email services, " + _DisposableDomains.Count + " domains");
+                            return 0;
+                        }).ConfigureAwait(false);
                         if (minute++ % _MinutesPerPrune != 0) continue;
                         long pruned = await RunTaskAsync("request_history_prune", async () => await _RequestHistory.PruneAsync(token).ConfigureAwait(false)).ConfigureAwait(false);
                         if (pruned > 0) _Log("pruned " + pruned + " request history entries");

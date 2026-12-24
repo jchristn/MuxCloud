@@ -14,7 +14,9 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
   show the check: they say to create the account on the web, and signing in is unchanged.
 - Signup refuses far more temporary email services: the embedded list went from 12,717 to about 111,000 domains, and a domain
   whose mail server belongs to such a service is refused too, because these services change domains often. Privacy aliases
-  and private mail providers are still accepted. `scripts/update-disposable-domains.sh` refreshes the list.
+  and private mail providers are still accepted. The server downloads the lists again every day
+  (`Signup.EmailDomainListRefreshHours`, 0 to turn off) and keeps them in `data/`. Major mail providers can never be blocked
+  by a download, and a failed or damaged download changes nothing.
 - Each user keeps the IP address they signed up from (`signupIp`, shown to administrators under Users). Migration 7 fills it
   in for existing users from the audit log.
 
