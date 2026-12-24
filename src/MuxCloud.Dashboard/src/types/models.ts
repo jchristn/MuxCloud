@@ -66,6 +66,8 @@ export interface User {
   lastLoginUtc?: string;
   /** Language of the user's email, one of the 12 supported locale codes. */
   locale?: string;
+  /** IP address the user signed up from; absent when unknown. */
+  signupIp?: string;
 }
 
 export interface EntitlementFeature {

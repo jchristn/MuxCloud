@@ -22,7 +22,7 @@
 
 ### 2.1 Information you give us
 
-- **Account information.** Your email address, your first and last name if you provide them, and a password. We store passwords only as a salted one-way hash (PBKDF2); we never store or see your password in readable form.
+- **Account information.** Your email address, the IP address you signed up from, your first and last name if you provide them, and a password. We store passwords only as a salted one-way hash (PBKDF2); we never store or see your password in readable form.
 - **Legal acceptances.** Which version of the Terms of Service and Privacy Policy you accepted, and when.
 - **Communications with us.** Emails you send to hello@latticetech.ai and anything you include.
 

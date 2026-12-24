@@ -251,6 +251,7 @@ namespace Test.Shared.Suites
                         TestAssert.Equal(201, await HttpSignupAsync(f, "b@example.com", "203.0.113.10", token).ConfigureAwait(false), "another client");
                         PagedResult<AuditRecord> emails = await f.Server.Database.Audit.EnumerateAsync(new AuditFilter { EventType = SignupEvents.EmailSent }, new ListQuery(), token).ConfigureAwait(false);
                         TestAssert.True(emails.Items.Any(r => r.Message == "a@example.com" && r.ResourceId == "verify_email" && r.Result == "success" && r.TenantId.Length == 0), "email recorded outside any tenant");
+                        TestAssert.Equal("203.0.113.9", (await f.Server.Database.Users.ReadByEmailAsync("a@example.com", token).ConfigureAwait(false))?.SignupIp, "the user keeps the address the load balancer saw");
                     }
                 })
             });

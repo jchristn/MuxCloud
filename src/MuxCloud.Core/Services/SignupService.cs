@@ -124,7 +124,7 @@ namespace MuxCloud.Core.Services
                     if (!_Guard.TryReserveSend(OneTimeTokenPurposeEnum.EmailVerification, out int retry)) throw new RateLimitedException(retry);
                 }
 
-                user = await CreateAsync(request, email, normalized, first, last, token).ConfigureAwait(false);
+                user = await CreateAsync(request, email, normalized, first, last, sourceIp, token).ConfigureAwait(false);
             }
             catch (Exception)
             {
@@ -159,7 +159,7 @@ namespace MuxCloud.Core.Services
             }
         }
 
-        private async Task<User> CreateAsync(SignupRequest request, string email, string normalized, string first, string last, CancellationToken token)
+        private async Task<User> CreateAsync(SignupRequest request, string email, string normalized, string first, string last, string sourceIp, CancellationToken token)
         {
             DateTime now = DateTime.UtcNow;
             Account account = new Account { Name = email };
@@ -176,6 +176,7 @@ namespace MuxCloud.Core.Services
                 TermsAcceptedUtc = now,
                 IsTenantAdmin = true,
                 Locale = SupportedLocales.Normalize(request.Locale),
+                SignupIp = sourceIp,
                 EmailVerifiedUtc = _Settings.Auth.RequireEmailVerification ? null : now
             };
             _Passwords.ApplyPassword(user, request.Password!);

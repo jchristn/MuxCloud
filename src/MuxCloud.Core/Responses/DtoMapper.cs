@@ -33,7 +33,8 @@ namespace MuxCloud.Core.Responses
                 AccountId = user.AccountId,
                 LastLoginUtc = user.LastLoginUtc,
                 CreatedUtc = user.CreatedUtc,
-                Locale = user.Locale
+                Locale = user.Locale,
+                SignupIp = user.SignupIp.Length == 0 ? null : user.SignupIp
             };
         }
 

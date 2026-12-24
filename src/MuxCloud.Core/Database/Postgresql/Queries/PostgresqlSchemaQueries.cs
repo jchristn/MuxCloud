@@ -252,7 +252,9 @@ namespace MuxCloud.Core.Database.Postgresql.Queries
                 new SchemaMigration(3, "Schema hygiene, session and audit columns", Migration3()),
                 new SchemaMigration(4, "Tenancy, roles, credentials, and MFA", PostgresqlMigration4Queries.Statements()),
                 new SchemaMigration(5, "User locale", new List<string> { "ALTER TABLE users ADD COLUMN IF NOT EXISTS locale VARCHAR(16) NOT NULL DEFAULT 'en'" }),
-                new SchemaMigration(6, "Index invitations by sender", new List<string> { "CREATE INDEX IF NOT EXISTS ix_invitations_sender ON invitations (invited_by_user_id, created_utc)" })
+                new SchemaMigration(6, "Index invitations by sender", new List<string> { "CREATE INDEX IF NOT EXISTS ix_invitations_sender ON invitations (invited_by_user_id, created_utc)" }),
+                // Existing users get the address their signup was audited with.
+                new SchemaMigration(7, "User signup address", new List<string> { "ALTER TABLE users ADD COLUMN IF NOT EXISTS signup_ip VARCHAR(64) NOT NULL DEFAULT ''", "UPDATE users SET signup_ip = COALESCE((SELECT MAX(a.source_ip) FROM audit_records a WHERE a.event_type = 'auth.signup' AND a.resource_id = users.id), '') WHERE signup_ip = ''" })
             };
         }
 

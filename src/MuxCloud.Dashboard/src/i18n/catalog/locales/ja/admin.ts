@@ -27,6 +27,7 @@ export const admin: Translated<AdminArea> = {
     colAdmin: '管理者',
     colActive: '有効',
     colCreated: '作成日時',
+    colSignupIp: '登録時の IP',
     editUser: 'ユーザーを編集',
     userSaved: 'ユーザーを保存しました。',
     active: '有効',

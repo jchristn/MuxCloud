@@ -12,6 +12,8 @@ requires a `## [<version>]` section here (see `.github/workflows/release.yml`).
   `Signup.CaptchaSecretKey` are both set, and can be turned on or off in Settings without a restart. The server checks the
   token before it looks the address up. `GET /v3.0/api/auth/signup` gives the site key. Mobile apps already released cannot
   show the check: they say to create the account on the web, and signing in is unchanged.
+- Each user keeps the IP address they signed up from (`signupIp`, shown to administrators under Users). Migration 7 fills it
+  in for existing users from the audit log.
 
 ## [3.1.1] - 2026-12-24
 

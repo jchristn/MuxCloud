@@ -27,6 +27,7 @@ export const admin = {
     colAdmin: 'Admin',
     colActive: 'Active',
     colCreated: 'Created',
+    colSignupIp: 'Signup IP',
     editUser: 'Edit user',
     userSaved: 'User saved.',
     active: 'Active',

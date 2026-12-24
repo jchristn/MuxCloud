@@ -28,6 +28,7 @@ export const admin: Translated<AdminArea> = {
     colAdmin: 'Admin',
     colActive: 'Aktiv',
     colCreated: 'Erstellt',
+    colSignupIp: 'Registrierungs-IP',
     editUser: 'Benutzer bearbeiten',
     userSaved: 'Benutzer gespeichert.',
     active: 'Aktiv',
