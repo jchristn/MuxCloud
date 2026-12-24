@@ -14,8 +14,9 @@ namespace MuxCloud.Core.Services
     using MuxCloud.Core.Settings;
 
     /// <summary>
-    /// Refuses signups from disposable email providers and from domains that cannot receive email. The list of providers is
-    /// the public domain disposable-email-domains list, embedded at build time; settings add and exempt domains.
+    /// Refuses signups from temporary email services, by domain and by mail server, and from domains that cannot receive
+    /// email. The list is merged from public lists by scripts/update-disposable-domains.sh and embedded at build time;
+    /// settings add and exempt domains.
     /// Thread safety: safe to call concurrently.
     /// </summary>
     public class EmailDomainScreen
@@ -66,11 +67,16 @@ namespace MuxCloud.Core.Services
             bool screen = signup.ScreenEmailDomains;
             if (Matches(domain, signup.BlockedEmailDomains) || (screen && IsDisposable(domain))) throw InvalidInputException.ForField("email", "DisposableEmail", "This email provider is not accepted. Use a permanent email address.");
             if (!screen) return;
-            if (domain.Length == 0 || await _Resolver.ResolveAsync(domain, token).ConfigureAwait(false) == MailDomainStatusEnum.Undeliverable) throw InvalidInputException.ForField("email", "UndeliverableEmail", "The domain of this email address cannot receive email.");
+            if (domain.Length == 0) throw InvalidInputException.ForField("email", "UndeliverableEmail", "The domain of this email address cannot receive email.");
+            MailDomainLookup lookup = await _Resolver.ResolveAsync(domain, token).ConfigureAwait(false);
+            if (lookup.Status == MailDomainStatusEnum.Undeliverable) throw InvalidInputException.ForField("email", "UndeliverableEmail", "The domain of this email address cannot receive email.");
+
+            // Temporary email services change domains often but keep their mail servers.
+            if (lookup.Exchanges.Any(e => IsDisposable(e))) throw InvalidInputException.ForField("email", "DisposableEmail", "This email provider is not accepted. Use a permanent email address.");
         }
 
         /// <summary>
-        /// Whether a domain, or a parent of it, is on the embedded list of disposable email providers.
+        /// Whether a domain or mail server, or a parent of it, is on the embedded list of disposable email providers.
         /// </summary>
         /// <param name="domain">Lower-case domain.</param>
         /// <returns>True when listed.</returns>

@@ -159,7 +159,7 @@ namespace MuxCloud.Core.Settings
 
                 Number("signup.maxPerAddressPerHour", Restart, 1, 100000, s => s.Signup.MaxPerAddressPerHour, (s, v) => s.Signup.MaxPerAddressPerHour = (int)v, "Accounts created per hour from one IP address, and for one email address.", null),
                 Number("signup.unverifiedLifetimeMinutes", Live, 5, 43200, s => s.Signup.UnverifiedLifetimeMinutes, (s, v) => s.Signup.UnverifiedLifetimeMinutes = (int)v, "Minutes an account may stay unverified before it is deleted.", null),
-                Flag("signup.screenEmailDomains", Live, s => s.Signup.ScreenEmailDomains, (s, v) => s.Signup.ScreenEmailDomains = v, "Refuse disposable email providers and domains that cannot receive email.", null),
+                Flag("signup.screenEmailDomains", Live, s => s.Signup.ScreenEmailDomains, (s, v) => s.Signup.ScreenEmailDomains = v, "Refuse temporary email services and domains that cannot receive email.", null),
                 Domains("signup.blockedEmailDomains", s => s.Signup.BlockedEmailDomains, (s, v) => s.Signup.BlockedEmailDomains = v, "Extra email domains refused at signup, with their subdomains."),
                 Domains("signup.allowedEmailDomains", s => s.Signup.AllowedEmailDomains, (s, v) => s.Signup.AllowedEmailDomains = v, "Email domains always accepted at signup, with their subdomains."),
                 Text("signup.captchaSiteKey", Live, s => s.Signup.CaptchaSiteKey, (s, v) => s.Signup.CaptchaSiteKey = v, "Cloudflare Turnstile site key. Signup requires a CAPTCHA while both keys are set.", SettingsTextFormatEnum.Any, "MUXCLOUD_CAPTCHA_SITE_KEY"),
